@@ -92,6 +92,10 @@ try:
     foto('4-indonesia')
     cek('ganti bahasa', user32.FindWindowW(None, 'Pengaturan Susur'))
     cek('masih berjalan', susur.poll() is None, susur.poll())
+    if nama == 'terpasang':     # susur-romaji ikut dipasang
+        r = subprocess.run([*perintah, '--romaji'], input='["\\u591c\\u7a7a\\u306b\\u661f\\u304c\\u5149\\u308b"]',
+                           capture_output=True, text=True, timeout=30)
+        cek('romaji', r.stdout == '["yozora ni hoshi ga hikaru"]', (r.stdout, r.stderr[-500:]))
 finally:
     putar.kill()
     print('tombol yang diterima pemutar:', putar.stdout.read().split('\n'))

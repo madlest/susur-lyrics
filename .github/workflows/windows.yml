@@ -58,7 +58,7 @@ jobs:
         if: success() || failure()
         run: |
           # GTK dari luar disingkirkan, supaya yang diuji benar-benar isi pemasangnya
-          Rename-Item C:\gtk C:\gtk-lain; $env:GI_TYPELIB_PATH = ''; $env:PYGI_DLL_PATH = ''
+          Rename-Item C:\gtk C:\gtk-lain; Remove-Item Env:GI_TYPELIB_PATH, Env:PYGI_DLL_PATH
           foreach ($f in Get-ChildItem dist\*-setup.exe) { Start-Process $f.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
           $app = "$env:LOCALAPPDATA\Programs\Susur"
           Get-ChildItem $app; Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Susur*

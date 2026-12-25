@@ -26,6 +26,20 @@ rm -f ~/.config/autostart/{susur,lirik-notch}.desktop ~/.local/share/application
 
 Pengaturan, preset, dan simpanan lirik tetap dipakai. `pykakasi` yang sudah dipasang `pasang.sh` juga tetap dipakai, jadi `susur-romaji` tidak wajib.
 
+### Di Windows (percobaan)
+
+Windows 10 versi 1809 ke atas, 64-bit. Jalankan `susur-…-setup.exe`; pemasangannya hanya untuk akun Anda dan tidak butuh izin administrator. Jalankan juga `susur-romaji-…-setup.exe` kalau ingin romaji untuk lirik Jepang yang tidak menyertakannya.
+
+Pemasangnya tidak bertanda tangan digital, jadi Windows SmartScreen mungkin memperingatkan. Pilih "More info", lalu "Run anyway".
+
+Bedanya dengan Linux:
+
+- Susur mengikuti pemutar yang muncul di kontrol media Windows. Pemutar yang tidak melaporkan posisi lagunya tidak ditampilkan.
+- File `.lrc` di sebelah lagu tidak dipakai, karena Windows tidak memberi tahu file mana yang diputar.
+- Jendela pengaturan tidak punya tombol untuk mengambil warna dari layar.
+
+Untuk menghapusnya, tutup Susur, lalu hapus "Susur romaji" dan kemudian "Susur" di pengaturan Windows, bagian aplikasi terpasang. Pengaturan Anda tertinggal di folder `.config\susur` dan `.cache\susur` di dalam folder pengguna.
+
 ### Dari kode sumber
 
 ```

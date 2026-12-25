@@ -28,6 +28,20 @@ rm -f ~/.config/autostart/{susur,lirik-notch}.desktop ~/.local/share/application
 
 Your settings, presets, and cached lyrics are kept. The `pykakasi` that `pasang.sh` installed also keeps working, so `susur-romaji` is optional.
 
+### On Windows (experimental)
+
+Windows 10 version 1809 or newer, 64-bit. Run `susur-…-setup.exe`; it installs for your account only and doesn't need administrator rights. Also run `susur-romaji-…-setup.exe` if you want romaji for Japanese lyrics that come without it.
+
+The installers aren't signed, so Windows SmartScreen may warn you. Choose "More info", then "Run anyway".
+
+Differences from Linux:
+
+- Susur follows the players that appear in the Windows media controls. Players that don't report the position of the song are not shown.
+- `.lrc` files next to the song are not used, because Windows doesn't tell Susur which file is playing.
+- The settings window has no button to pick a color from the screen.
+
+To uninstall, close Susur and remove "Susur romaji" and then "Susur" in the Windows settings, under installed apps. Your settings stay in the `.config\susur` and `.cache\susur` folders inside your user folder.
+
 ### From source
 
 ```
