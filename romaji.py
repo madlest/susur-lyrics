@@ -8,7 +8,9 @@ Masukan dan keluaran: daftar baris lirik dalam JSON. Butuh pykakasi, dari paket 
 """
 import json, os, re, sys, unicodedata
 
-LIB = [os.path.join(os.path.dirname(os.path.realpath(__file__)), 'lib'),
+# di Windows, Susur dibungkus menjadi susur.exe
+LIB = [os.path.join(os.path.dirname(sys.executable if getattr(sys, 'frozen', False) else
+                                    os.path.realpath(__file__)), 'lib'),
        os.path.expanduser('~/.local/share/susur/lib')]
 JEPANG = re.compile('[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff々]')
 KANJI = re.compile('[\u3400-\u4dbf\u4e00-\u9fff々]')
@@ -86,8 +88,12 @@ def romaji(convert, line):
     return re.sub(r'"\s*([^"]*?)\s*"', r'"\1"', re.sub(r'\s+', ' ', s)).strip()
 
 
-if __name__ == '__main__':
+def main():
     sys.path[:0] = LIB
     import pykakasi
     convert = pykakasi.kakasi().convert
     json.dump([romaji(convert, s) for s in json.load(sys.stdin)], sys.stdout)
+
+
+if __name__ == '__main__':
+    main()

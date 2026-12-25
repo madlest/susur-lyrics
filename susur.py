@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Susur: notch lirik untuk pemutar musik apa pun yang mendukung MPRIS (X11). Sumber liriknya ada di sumber.py.
+"""Susur: notch lirik untuk pemutar musik apa pun yang mendukung MPRIS (X11) atau SMTC (Windows). Sumber liriknya ada di sumber.py.
 
 Tahan Ctrl dengan kursor di atas notch untuk mengatur: tarik tepi kiri, kanan, atau bawah
 untuk mengubah ukuran, tarik bagian lain untuk menggeser atau menempelkannya ke sisi layar, gulir untuk ukuran huruf, klik ikon pin untuk selalu di atas atau tidak,
@@ -8,14 +8,20 @@ klik ikon gear untuk semua pengaturan, ikon dua panah untuk menyembunyikan, dan 
 susur.py --pengaturan membuka jendela pengaturan, juga kalau notch sudah berjalan.
 """
 import bisect, collections, hashlib, itertools, json, math, os, re, signal, sqlite3, subprocess, sys, threading, time
-import tomllib, urllib.parse
+import pathlib, tomllib
 from types import SimpleNamespace
+WINDOWS = sys.platform == 'win32'
+if '--romaji' in sys.argv:      # dipanggil make_romaji() di Windows, karena susur.exe tidak bisa menjalankan file .py
+    import romaji
+    sys.exit(romaji.main())
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
-gi.require_version('GdkX11', '3.0')
+if not WINDOWS:
+    gi.require_version('GdkX11', '3.0')
+    from gi.repository import GdkX11
 gi.require_version('PangoCairo', '1.0')
-from gi.repository import Gtk, Gdk, GdkX11, GLib, Gio, Pango, PangoCairo
+from gi.repository import Gtk, Gdk, GLib, Gio, Pango, PangoCairo
 import cairo
 try:
     gi.require_version('Wnck', '3.0')
@@ -23,6 +29,8 @@ try:
 except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
     Wnck = None
 import bahasa, sumber
+if WINDOWS:
+    import windows
 from bahasa import tr
 from pengaturan import Pengaturan
 
@@ -246,6 +254,12 @@ def enabled(pid, players):
 
 def only_one():
     """Keluar kalau notch lain sudah berjalan, termasuk yang masih memakai nama lama."""
+    if WINDOWS:
+        if windows.sudah_ada:
+            if '--pengaturan' in sys.argv:
+                windows.minta_pengaturan()
+            sys.exit()
+        return
     for name in (NAMA, NAMA_LAMA):
         # 4 = jangan antre; jawaban 1 = nama didapat, berarti belum ada notch lain
         if call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
@@ -272,13 +286,14 @@ def move_old_data():
 
 
 NAMA, NAMA_LAMA = 'io.github.susur', 'io.github.lirik_notch'     # nama di D-Bus
-bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+bus = None if WINDOWS else Gio.bus_get_sync(Gio.BusType.SESSION, None)
 only_one()
 move_old_data()
 sides = load_sides()
 cfg = load_config()     # selalu diganti utuh, jadi aman dibaca dari utas watch()
 os.makedirs(sumber.CACHE, exist_ok=True)
-LIMUSIC_DB = os.path.expanduser('~/.local/share/com.limusic.desktop/limusic.sqlite')
+LIMUSIC_DB = os.path.join(os.environ.get('APPDATA', '') if WINDOWS else os.path.expanduser('~/.local/share'),
+                          'com.limusic.desktop', 'limusic.sqlite')
 ROMAJI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'romaji.py')
 st = dict(status='', name=None, key=None, track=None, artist='', title='', searching=False,
           times=[], texts=[], romaji=[], idx=-1, anim=0.0, turn=0)
@@ -287,6 +302,8 @@ Track = collections.namedtuple('Track', 'pid artist title album dur url')
 
 
 def prop(name, p, iface='org.mpris.MediaPlayer2.Player'):
+    if WINDOWS:
+        return windows.prop(name, p)
     return call(name, '/org/mpris/MediaPlayer2', 'org.freedesktop.DBus.Properties', 'Get',
                 GLib.Variant('(ss)', (iface, p)), '(v)')[0]
 
@@ -295,7 +312,7 @@ def limusic_lyrics(artist, title, dur):
     """Lirik yang disimpan Limusic: (waktu, teks, romaji), atau None kalau belum ada."""
     if not os.path.exists(LIMUSIC_DB):
         return None
-    db = sqlite3.connect('file:' + urllib.parse.quote(LIMUSIC_DB) + '?mode=ro', uri=True, timeout=1)
+    db = sqlite3.connect(pathlib.Path(LIMUSIC_DB).as_uri() + '?mode=ro', uri=True, timeout=1)
     try:
         # MPRIS tidak memberi id lagu, jadi dicari lewat antrean putar
         rows = db.execute('''
@@ -374,8 +391,13 @@ def fetch(turn, key, track, settle):
 def make_romaji(texts):
     """Romaji buatan sendiri, di proses terpisah supaya animasi tidak tertahan."""
     try:
-        r = subprocess.run(['nice', sys.executable, ROMAJI], input=json.dumps(texts),
-                           capture_output=True, text=True, timeout=30, check=True)
+        if WINDOWS:
+            command = [sys.executable, *([] if getattr(sys, 'frozen', False) else [__file__]), '--romaji']
+            extra = {'creationflags': subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW}
+        else:
+            command, extra = ['nice', sys.executable, ROMAJI], {}
+        r = subprocess.run(command, input=json.dumps(texts),
+                           capture_output=True, text=True, timeout=30, check=True, **extra)
         roman = json.loads(r.stdout)
         return roman if len(roman) == len(texts) else None
     except subprocess.CalledProcessError as e:
@@ -446,7 +468,8 @@ def scout():
     names, status, start, stop = {}, {}, {}, {}
     while True:
         try:
-            found = [n for n in call('org.freedesktop.DBus', '/org/freedesktop/DBus',
+            found = list(windows.pemutar) if WINDOWS else [
+                     n for n in call('org.freedesktop.DBus', '/org/freedesktop/DBus',
                                      'org.freedesktop.DBus', 'ListNames', None, '(as)')[0]
                      # playerctld hanya meneruskan pemutar lain, termasuk yang dimatikan di sini
                      if n.startswith(MPRIS) and player_id(n) != 'playerctld']
@@ -527,7 +550,9 @@ def watch():
 
 def control(method):
     """Kirim perintah ke pemutar tanpa menunggu jawabannya."""
-    if st['name']:
+    if st['name'] and WINDOWS:
+        windows.kendali(st['name'], method)
+    elif st['name']:
         bus.call(st['name'], '/org/mpris/MediaPlayer2', 'org.mpris.MediaPlayer2.Player', method,
                  None, None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, None)
 
@@ -622,7 +647,7 @@ class Notch(Gtk.Window):
         self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
                         Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.SCROLL_MASK)
         self.connect('draw', self.on_draw)
-        self.connect('realize', lambda w: w.input_shape_combine_region(cairo.Region()))
+        self.connect('realize', lambda w: w.clickable(False))
         self.connect('button-press-event', self.on_press)
         self.connect('button-release-event', self.on_release)
         self.connect('motion-notify-event', self.on_motion)
@@ -651,6 +676,13 @@ class Notch(Gtk.Window):
         self.layouts, self.drawn, self.fill = {}, None, 0
         self.place()
         self.add_tick_callback(self.tick)     # mengikuti refresh layar
+
+    def clickable(self, on):
+        """on: notch menerima klik. Kalau tidak, semua klik tembus ke jendela di bawahnya."""
+        if WINDOWS:
+            windows.tembus(windows.jendela(self.get_title()), not on)
+        else:
+            self.input_shape_combine_region(None if on else cairo.Region())
 
     def area(self):
         """(layar, layar tanpa panel) tempat notch berada."""
@@ -749,6 +781,8 @@ class Notch(Gtk.Window):
         if playing and not self.get_visible():
             self.show()
             self.place()
+            if WINDOWS:     # GTK bisa mengatur ulang gaya jendela saat ditampilkan
+                self.clickable(self.edit)
         elif not playing and self.get_visible() and not self.edit:   # Ctrl ditahan: bisa dilanjutkan
             self.set_edit(False)
             self.hide()
@@ -757,6 +791,8 @@ class Notch(Gtk.Window):
     def grab(self):
         """Ambil alih mouse. Tanpa ini klik di daerah panel ditangkap Cinnamon,
         walaupun notch tergambar di atas panel."""
+        if WINDOWS:
+            return
         self.grabbed = self.seat.grab(self.get_window(), Gdk.SeatCapabilities.ALL_POINTING, True,
                                       None, None, None) == Gdk.GrabStatus.SUCCESS
 
@@ -771,14 +807,17 @@ class Notch(Gtk.Window):
         self.edit = on
         if not on:
             self.drag = self.pressed = None
-        # di luar mode atur semua klik tembus ke jendela di bawahnya
-        self.input_shape_combine_region(None if on else cairo.Region())
+        self.clickable(on)
         if not on:
             GLib.idle_add(self.refresh)     # mungkin lagunya tadi dijeda dari sini
 
     def covered(self):
         """Pin dilepas: apakah ada jendela yang menempati daerah notch?"""
-        if cfg.pinned or not Wnck:
+        if cfg.pinned:
+            return False
+        if WINDOWS:
+            return windows.tertutup(windows.jendela(self.get_title()), self.box, self.get_scale_factor())
+        if not Wnck:
             return False
         if not self.windows:
             self.windows = Wnck.Screen.get_default()
@@ -950,7 +989,7 @@ class Notch(Gtk.Window):
             _, px, py, mods = self.root.get_device_position(self.pointer)
             x, y, w, h = self.box
             self.inside = x <= px < x + w and y <= py < y + h
-            ctrl = bool(mods & Gdk.ModifierType.CONTROL_MASK)
+            ctrl = windows.ctrl() if WINDOWS else bool(mods & Gdk.ModifierType.CONTROL_MASK)
             # yang sedang hilang tertutup tidak ikut mencegat klik
             self.set_edit(bool(self.drag or self.pressed) or
                           (self.inside and (ctrl or cfg.collapsed) and (self.edit or not self.hidden)))
@@ -1336,8 +1375,8 @@ def list_players():
     """[(id, nama, diikuti)] untuk jendela pengaturan."""
     out = {}
     for pid, (name, desktop) in PEMUTAR.items():
-        try:
-            installed = bool(Gio.DesktopAppInfo.new(desktop + '.desktop'))
+        try:        # di Windows hanya yang sedang berjalan yang didaftar
+            installed = not WINDOWS and bool(Gio.DesktopAppInfo.new(desktop + '.desktop'))
         except TypeError:
             installed = False
         if installed or pid in running:
@@ -1363,7 +1402,7 @@ def close_notch():
         GLib.source_remove(win.save_timer)
         win.save_now()
     try:
-        call('org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications',
+        WINDOWS or call('org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications',
              'Notify', GLib.Variant('(susssasa{sv}i)', (
                  'Susur', 0, 'audio-x-generic', tr('Susur ditutup'),
                  tr('Untuk membukanya lagi, cari "Susur" di menu aplikasi.'), [], {}, 8000)), '(u)')
@@ -1430,7 +1469,10 @@ def open_settings(when=0):
                               {k: v[0] for k, v in sumber.LAYANAN.items()}, close_notch)
         settings.connect('destroy', closed)
     settings.realize()
-    settings.present_with_time(when or GdkX11.x11_get_server_time(settings.get_window()))
+    if WINDOWS:
+        settings.present()
+    else:
+        settings.present_with_time(when or GdkX11.x11_get_server_time(settings.get_window()))
 
 
 def reload_config():
@@ -1458,12 +1500,18 @@ Gtk.init(None)
 settings, asked = None, cfg.sources
 win = Notch()
 pending = 0
+if WINDOWS:     # folder yang belum ada tidak bisa dipantau di sana
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
 # realpath: kalau config.toml berupa symlink, yang berubah adalah file tujuannya
 monitor = Gio.File.new_for_path(os.path.realpath(CONFIG)).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
 monitor.connect('changed', config_changed)
 win.get_screen().connect('monitors-changed', lambda *_: win.place())
-bus.signal_subscribe(None, NAMA, 'OpenSettings', '/', None, Gio.DBusSignalFlags.NONE,
-                     lambda *_: open_settings())
+if WINDOWS:
+    windows.mulai()
+    GLib.timeout_add(300, lambda: windows.diminta() and open_settings() or True)
+else:
+    bus.signal_subscribe(None, NAMA, 'OpenSettings', '/', None, Gio.DBusSignalFlags.NONE,
+                         lambda *_: open_settings())
 if '--pengaturan' in sys.argv:
     GLib.idle_add(open_settings)
 threading.Thread(target=scout, daemon=True).start()

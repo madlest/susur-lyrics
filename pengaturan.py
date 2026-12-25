@@ -1,5 +1,5 @@
 """Jendela pengaturan notch. Setiap perubahan langsung dipakai dan disimpan."""
-import math
+import math, sys
 
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
@@ -201,7 +201,8 @@ class Warna(Gtk.Box):
         ambil.set_tooltip_text(tr('Ambil warna dari layar (Esc untuk batal)'))
         ambil.connect('clicked', self.ambil)
         self.pack_start(pilih, False, False, 0)
-        self.pack_start(ambil, False, False, 0)
+        if sys.platform != 'win32':     # di sana klik di jendela lain tidak bisa ditangkap
+            self.pack_start(ambil, False, False, 0)
 
     def tampil(self, nilai):
         self.nilai = list(nilai)
@@ -407,7 +408,9 @@ class Pengaturan(Gtk.Window):
         baris.pack_start(tombol, True, True, 0)
         tombol = Gtk.Button(label=tr('Tutup notch'))
         tombol.connect('clicked', lambda _: tanya(
-            self, tr('Tutup notch?'), tr('Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.'),
+            self, tr('Tutup notch?'), tr('Notch berhenti berjalan. Buka lagi dari "Susur" di menu Start.')
+            if sys.platform == 'win32' else
+            tr('Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.'),
             tr('Tutup'), tutup))
         baris.pack_start(tombol, True, True, 0)
         self.sync()

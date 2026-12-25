@@ -1,0 +1,217 @@
+"""Bagian khusus Windows: membaca pemutar, klik tembus, dan mencegah Susur berjalan dua kali.
+
+Pemutar dibaca lewat System Media Transport Controls (SMTC), yang juga dipakai panel media Windows.
+Isinya disajikan seperti MPRIS, supaya susur.py memperlakukan kedua sistem dengan cara yang sama.
+"""
+import asyncio, ctypes, re, sys, threading, time
+from ctypes import wintypes
+
+from gi.repository import GLib
+from winrt.windows.media.control import (
+    GlobalSystemMediaTransportControlsSessionManager as Manager,
+    GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status)
+
+AWALAN = 'org.mpris.MediaPlayer2.'
+# potongan id aplikasi: (id, nama). Id browser harus dikenali BROWSER di susur.py
+APLIKASI = {'limusic': ('limusic', 'Limusic'), 'spotify': ('spotify', 'Spotify'),
+            'msedge': ('msedge', 'Microsoft Edge'), 'firefox': ('firefox', 'Firefox'),
+            'brave': ('brave', 'Brave'), 'vivaldi': ('vivaldi', 'Vivaldi'), 'opera': ('opera', 'Opera'),
+            'chrome': ('chrome', 'Google Chrome'), 'zunemusic': ('mediaplayer', 'Media Player'),
+            'zunevideo': ('mediaplayer', 'Media Player'), 'applemusic': ('applemusic', 'Apple Music'),
+            'itunes': ('itunes', 'iTunes'), 'vlc': ('vlc', 'VLC'), 'foobar2000': ('foobar2000', 'foobar2000')}
+pemutar = {}        # {nama seperti di MPRIS: keadaan terakhir}, selalu diganti utuh
+loop = None
+
+
+# ---------- pemutar ----------
+def kenali(aumid):
+    """(id, nama) dari AppUserModelID, misalnya Spotify.exe atau SpotifyAB.SpotifyMusic_zpd...!Spotify"""
+    kecil = aumid.lower()
+    if re.fullmatch('[0-9a-f]{16}', kecil):     # Firefox dan turunannya memakai hash folder pemasangannya
+        return APLIKASI['firefox']
+    for potongan, hasil in APLIKASI.items():
+        if potongan in kecil:
+            return hasil
+    paket, _, app = re.split(r'[\\/]', aumid)[-1].partition('!')
+    nama = paket.split('_')[0].split('.')[-1] if app.lower() in ('app', 'main') else app or paket
+    nama = re.sub(r'(?i)\.exe$', '', nama) or 'pemutar'
+    return re.sub(r'[^\w-]+', '-', nama.lower()), nama
+
+
+async def baca(sesi):
+    info, waktu = sesi.get_playback_info(), sesi.get_timeline_properties()
+    md = await sesi.try_get_media_properties_async()
+    status = {Status.PLAYING: 'Playing', Status.PAUSED: 'Paused'}.get(info.playback_status, 'Stopped')
+    pos, akhir = waktu.position.total_seconds(), waktu.end_time.total_seconds()
+    return {'PlaybackStatus': status, 'sesi': sesi,
+            'Metadata': {'xesam:title': md.title, 'xesam:artist': md.artist, 'xesam:album': md.album_title,
+                         'mpris:length': (akhir - waktu.start_time.total_seconds()) * 1e6} if md else {},
+            # tanpa posisi dan panjang berarti pemutarnya tidak melaporkan waktu
+            'waktu': (pos, waktu.last_updated_time.timestamp(), info.playback_rate or 1.0, akhir)
+            if pos > 0 or akhir > 0 else None}
+
+
+async def pantau():
+    global pemutar
+    manager = await Manager.request_async()
+    while True:
+        baru = {}
+        for sesi in manager.get_sessions():
+            try:
+                kode, nama = kenali(sesi.source_app_user_model_id)
+                isi = await baca(sesi)
+            except OSError:         # pemutarnya baru saja ditutup
+                continue
+            isi['Identity'] = nama
+            kunci, n = AWALAN + kode, 2
+            while kunci in baru:
+                kunci, n = f'{AWALAN}{kode}.instance{n}', n + 1
+            baru[kunci] = isi
+        pemutar = baru
+        await asyncio.sleep(0.25)
+
+
+def mulai():
+    """Jalankan pemantau pemutar di utasnya sendiri."""
+    def jalan():
+        global loop, pemutar
+        while True:
+            loop = asyncio.new_event_loop()
+            try:
+                loop.run_until_complete(pantau())
+            except Exception as e:      # layanan media Windows bisa berhenti sebentar
+                print('SMTC:', repr(e), file=sys.stderr)
+            loop.close()
+            pemutar = {}
+            time.sleep(2)
+
+    threading.Thread(target=jalan, daemon=True).start()
+
+
+def prop(name, p):
+    """Pengganti Properties.Get milik MPRIS."""
+    isi = pemutar.get(name)
+    if not isi:
+        raise GLib.Error(f'{name} tidak ada')
+    if p != 'Position':
+        return isi[p]
+    if not isi['waktu']:
+        raise GLib.Error(f'{name} tidak melaporkan posisi')
+    pos, saat, laju, akhir = isi['waktu']
+    if isi['PlaybackStatus'] == 'Playing' and saat > 0:     # Windows hanya mencatat posisi sesekali
+        pos += max(0.0, time.time() - saat) * laju
+    return (min(pos, akhir) if akhir > 0 else pos) * 1e6
+
+
+def kendali(name, method):
+    isi = pemutar.get(name)
+    if not isi or not loop:
+        return
+    sesi = isi['sesi']
+
+    async def kirim():
+        await {'Previous': sesi.try_skip_previous_async, 'Next': sesi.try_skip_next_async,
+               'PlayPause': sesi.try_toggle_play_pause_async}[method]()
+
+    asyncio.run_coroutine_threadsafe(kirim(), loop)
+
+
+# ---------- jendela ----------
+user32 = ctypes.WinDLL('user32', use_last_error=True)
+kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+dwmapi = ctypes.WinDLL('dwmapi')
+PERIKSA = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+for f, hasil, *isi in (
+        (user32.EnumWindows, wintypes.BOOL, PERIKSA, wintypes.LPARAM),
+        (user32.EnumThreadWindows, wintypes.BOOL, wintypes.DWORD, PERIKSA, wintypes.LPARAM),
+        (user32.GetWindowTextW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int),
+        (user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int),
+        (user32.GetWindowLongPtrW, ctypes.c_ssize_t, wintypes.HWND, ctypes.c_int),
+        (user32.SetWindowLongPtrW, ctypes.c_ssize_t, wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t),
+        (user32.SetWindowPos, wintypes.BOOL, wintypes.HWND, wintypes.HWND, *[ctypes.c_int] * 4, wintypes.UINT),
+        (user32.GetWindowRect, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.RECT)),
+        (user32.IsWindowVisible, wintypes.BOOL, wintypes.HWND),
+        (user32.IsIconic, wintypes.BOOL, wintypes.HWND),
+        (user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int),
+        (user32.AllowSetForegroundWindow, wintypes.BOOL, wintypes.DWORD),
+        (dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD),
+        (kernel32.CreateMutexW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR),
+        (kernel32.CreateEventW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR),
+        (kernel32.SetEvent, wintypes.BOOL, wintypes.HANDLE),
+        (kernel32.WaitForSingleObject, wintypes.DWORD, wintypes.HANDLE, wintypes.DWORD)):
+    f.restype, f.argtypes = hasil, isi
+EXSTYLE, TRANSPARENT, LAYERED, NOACTIVATE = -20, 0x20, 0x80000, 0x8000000
+LATAR = {'Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd'}      # desktop dan taskbar
+
+
+def tulisan(ambil, hwnd):
+    isi = ctypes.create_unicode_buffer(256)
+    ambil(hwnd, isi, 256)
+    return isi.value
+
+
+def jendela(judul):
+    """HWND milik utas ini dengan judul itu, atau None."""
+    dapat = []
+
+    def periksa(hwnd, _):
+        if tulisan(user32.GetWindowTextW, hwnd) == judul:
+            dapat.append(hwnd)
+        return True
+
+    user32.EnumThreadWindows(kernel32.GetCurrentThreadId(), PERIKSA(periksa), 0)
+    return dapat[0] if dapat else None
+
+
+def tembus(hwnd, ya):
+    """Teruskan semua klik ke jendela di bawahnya, dan taruh notch di atas jendela lain."""
+    lama = user32.GetWindowLongPtrW(hwnd, EXSTYLE)
+    baru = (lama | TRANSPARENT if ya else lama & ~TRANSPARENT) | LAYERED | NOACTIVATE
+    if baru != lama:
+        user32.SetWindowLongPtrW(hwnd, EXSTYLE, baru)
+    # -1: paling atas; 0x13: ukuran, letak, dan jendela aktif tidak berubah
+    user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x13)
+
+
+def ctrl():
+    """Ctrl sedang ditekan, juga kalau jendela lain yang aktif."""
+    return bool(user32.GetAsyncKeyState(0x11) & 0x8000)
+
+
+def tertutup(sendiri, box, skala):
+    """Apakah ada jendela yang menempati daerah box?"""
+    bx, by, bw, bh = (v * skala for v in box)
+    kena = []
+
+    def periksa(hwnd, _):
+        if hwnd == sendiri or not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
+            return True
+        gaib = wintypes.DWORD()         # jendela di desktop virtual lain, atau aplikasi yang ditidurkan
+        dwmapi.DwmGetWindowAttribute(hwnd, 14, ctypes.byref(gaib), 4)
+        if (gaib.value or user32.GetWindowLongPtrW(hwnd, EXSTYLE) & TRANSPARENT
+                or tulisan(user32.GetClassNameW, hwnd) in LATAR):
+            return True
+        r = wintypes.RECT()
+        user32.GetWindowRect(hwnd, ctypes.byref(r))
+        if min(r.right, bx + bw) - max(r.left, bx) > 8 and min(r.bottom, by + bh) - max(r.top, by) > 8:
+            kena.append(hwnd)
+        return not kena
+
+    user32.EnumWindows(PERIKSA(periksa), 0)
+    return bool(kena)
+
+
+# ---------- satu notch saja ----------
+kunci = kernel32.CreateMutexW(None, False, 'SusurBerjalan')     # nama ini juga dipakai pemasangnya
+sudah_ada = ctypes.get_last_error() == 183
+acara = kernel32.CreateEventW(None, False, False, 'SusurPengaturan')
+
+
+def minta_pengaturan():
+    """Suruh notch yang sudah berjalan membuka jendela pengaturan."""
+    user32.AllowSetForegroundWindow(0xFFFFFFFF)     # supaya jendelanya boleh muncul paling depan
+    kernel32.SetEvent(acara)
+
+
+def diminta():
+    return kernel32.WaitForSingleObject(acara, 0) == 0

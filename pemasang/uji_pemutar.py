@@ -1,0 +1,33 @@
+"""Pemutar tiruan untuk uji di Windows: melapor ke SMTC seperti pemutar musik sungguhan."""
+import ctypes, datetime, time
+ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Uji.Pemutar')
+from winrt.windows.media import MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControlsTimelineProperties
+from winrt.windows.media.playback import MediaPlayer
+
+pemutar = MediaPlayer()
+pemutar.command_manager.is_enabled = False
+s = pemutar.system_media_transport_controls
+s.is_enabled = s.is_play_enabled = s.is_pause_enabled = s.is_next_enabled = s.is_previous_enabled = True
+
+
+def tombol(_, e):
+    print('tombol', e.button, flush=True)
+    s.playback_status = (MediaPlaybackStatus.PAUSED if s.playback_status == MediaPlaybackStatus.PLAYING
+                         else MediaPlaybackStatus.PLAYING)
+
+
+s.add_button_pressed(tombol)
+u = s.display_updater
+u.type = MediaPlaybackType.MUSIC
+u.music_properties.title, u.music_properties.artist = 'Uji', 'Tes'
+u.update()
+s.playback_status = MediaPlaybackStatus.PLAYING
+awal = time.time()
+print('mulai', flush=True)
+while True:
+    t = SystemMediaTransportControlsTimelineProperties()
+    t.start_time = t.min_seek_time = datetime.timedelta()
+    t.end_time = t.max_seek_time = datetime.timedelta(seconds=180)
+    t.position = datetime.timedelta(seconds=(time.time() - awal) % 180)
+    s.update_timeline_properties(t)
+    time.sleep(4)

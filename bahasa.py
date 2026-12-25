@@ -83,6 +83,8 @@ INGGRIS = {
     'Tutup notch?': 'Close notch?',
     'Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.':
         'The notch will stop running. Open it again from "Susur" in the application menu.',
+    'Notch berhenti berjalan. Buka lagi dari "Susur" di menu Start.':
+        'The notch will stop running. Open it again from "Susur" in the Start menu.',
     'Tutup': 'Close',
     # pemberitahuan
     'Susur ditutup': 'Susur is closed',

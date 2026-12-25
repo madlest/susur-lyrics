@@ -1,0 +1,78 @@
+# Buat dan uji pemasang Windows. Hasilnya diunduh dari halaman Actions, tidak dirilis otomatis.
+name: Windows
+on:
+  push:
+    branches: [windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pemasang:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: 1
+      GTK: GTK3_Gvsbuild_2026.12.0_x64.zip
+      GTK_SHA256: 1539a6210b9b07790087c8075683d4d8d6911cfdee062663e8602e5e2d8f8e36
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.15'
+      - name: GTK
+        shell: bash
+        run: |
+          curl -fsSL -o gtk.zip "https://github.com/wingtk/gvsbuild/releases/download/2026.12.0/$GTK"
+          echo "$GTK_SHA256 *gtk.zip" | sha256sum --check
+          7z x -y -bso0 -o/c/gtk gtk.zip '-xr!*.pdb' '-xr!include'
+          rm gtk.zip
+          echo 'C:\gtk\bin' >> "$GITHUB_PATH"
+          echo 'GI_TYPELIB_PATH=C:\gtk\lib\girepository-1.0' >> "$GITHUB_ENV"
+      - name: Pustaka Python
+        shell: bash
+        run: |
+          pip install --no-deps /c/gtk/wheels/*.whl
+          pip install -r pemasang/requirements.txt
+          pip install --no-deps --only-binary :all: --platform any --target build/lib -r pemasang/romaji.txt
+          rm -rf build/lib/bin
+      - name: Uji dari kode sumber
+        run: python pemasang/uji.py sumber python susur.py
+      - name: Bungkus
+        shell: bash
+        run: |
+          versi=$(sed -n 's/^versi=//p' buat-deb.sh)
+          python pemasang/ikon.py
+          pyinstaller --noconfirm pemasang/susur.spec
+          mkdir -p build/licenses/gtk
+          cp LICENSE build/licenses/LICENSE.txt
+          cp pemasang/THIRD-PARTY.txt build/licenses/
+          (cd /c/gtk/share/doc && find . -type f \( -iname 'COPYING*' -o -iname 'LICENSE*' \) -exec cp --parents {} "$GITHUB_WORKSPACE/build/licenses/gtk/" \;)
+          du -sh dist/susur; du -a dist/susur | sort -rn | sed -n 1,40p
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$versi" 'pemasang\susur.iss'
+          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp /DVersi=2.3.0 'pemasang\susur-romaji.iss'
+          sha256sum dist/*.exe; ls -l dist
+      - name: Pasang dan uji hasilnya
+        if: success() || failure()
+        run: |
+          # GTK dari luar disingkirkan, supaya yang diuji benar-benar isi pemasangnya
+          Rename-Item C:\gtk C:\gtk-lain; $env:GI_TYPELIB_PATH = ''
+          foreach ($f in Get-ChildItem dist\*-setup.exe) { Start-Process $f.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
+          $app = "$env:LOCALAPPDATA\Programs\Susur"
+          Get-ChildItem $app; Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Susur*
+          python pemasang\uji.py terpasang "$app\susur.exe"; $kode = $LASTEXITCODE
+          foreach ($f in "$app\lib\unins000.exe", "$app\unins000.exe") { Start-Process $f '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
+          Start-Sleep 3
+          if (Test-Path "$app\susur.exe") { throw 'susur.exe masih ada setelah dihapus' }
+          Get-ChildItem $app -Recurse -ErrorAction SilentlyContinue
+          exit $kode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uji
+          path: build/uji
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pemasang
+          path: dist/*.exe

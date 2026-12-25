@@ -1,0 +1,14 @@
+Susur for Windows is MIT licensed (see LICENSE.txt) and includes these components, unmodified:
+
+GTK 3, GLib, Pango, Cairo, GdkPixbuf, HarfBuzz and the libraries they need, from
+  https://github.com/wingtk/gvsbuild (release 2026.12.0). Most are LGPL-2.1-or-later;
+  their license files are in the "gtk" folder next to this file. The DLLs in
+  _internal can be replaced with your own builds.
+  Source code: the versions and download addresses are listed in gvsbuild at that release.
+PyGObject (LGPL-2.1-or-later)  https://gitlab.gnome.org/GNOME/pygobject
+pycairo (LGPL-2.1 or MPL-1.1)  https://github.com/pygobject/pycairo
+Adwaita icon theme (LGPL-3.0 or CC-BY-SA-3.0)  https://gitlab.gnome.org/GNOME/adwaita-icon-theme
+Python (PSF license)  https://www.python.org
+PyWinRT (MIT)  https://github.com/pywinrt/pywinrt
+PyInstaller bootloader (GPL-2.0-or-later with an exception that allows this use)
+  https://pyinstaller.org
