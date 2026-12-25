@@ -61,13 +61,20 @@ KOREKSI_SUDACHI = (*KOREKSI_LAIN, *zip(*[iter("""私 わたし 貴女 あなた 
                    ('兄(?=さん|ちゃん|様)', 'にい'), ('姉(?=さん|ちゃん|様)', 'ねえ'),
                    ('一昨(?=日)', 'おと'), ('(?<=一昨)日', 'とい'),
                    ('三本', 'さんぼん'), ('三百', 'さんびゃく'))      # nama orang menurut kamusnya
-# bilangan: Sudachi membaca angka dan satuannya sendiri-sendiri, 一回 menjadi ichi + kai
+# bilangan: kamus sering membaca angka dan satuannya sendiri-sendiri, 一回 menjadi ichi + kai
 ANGKA = [(re.compile(pola), ganti) for pola, ganti in (
     ('ロクヒャク', 'ロッピャク'), ('ハチヒャク', 'ハッピャク'), ('サンヒャク', 'サンビャク'), ('サンセン', 'サンゼン'),
+    ('ナンヒャク', 'ナンビャク'), ('ナンセン', 'ナンゼン'),
     ('(イ|ハ)チセン', r'\1ッセン'), ('(イ|ハ)チ(?=チョウ)', r'\1ッ'), ('ジュウ(?=チョウ)', 'ジュッ'))]
 SATUAN = {'本': 'ホン', '杯': 'ハイ'}          # bunyi dasarnya; kamus memilih pon dan bai
 SATUAN_ASLI = {'粒', '組', '束', '切れ', '晩', '吹き'}   # 一粒 hitotsubu, bukan ichitsubu
 SATUAN_LAIN = {'曲', '世紀', '客'}             # menurut Sudachi kata benda biasa
+# untuk pykakasi, yang tidak menandai bilangan; 分 tidak ikut, karena 十分 biasanya juubun
+DIGIT = dict(zip('一二三四五六七八九十百千万何数', 'イチ ニ サン ヨン ゴ ロク ナナ ハチ キュウ ジュウ ヒャク セン マン ナン スウ'.split()))
+HITUNGAN = dict(zip(*[iter("""回 カイ 階 カイ 個 コ 本 ホン 杯 ハイ 匹 ヒキ 歩 ホ 発 ハツ 歳 サイ 曲 キョク 週間 シュウカン 点 テン 度 ド 枚 マイ
+秒 ビョウ 冊 サツ 粒 ツブ ヶ月 カゲツ ケ月 カゲツ か月 カゲツ カ月 カゲツ ヵ月 カゲツ""".split())] * 2))
+BILANGAN = (f'(?:(?<![{H}])|(?<=[第約]))(?!二十歳|千歳|万歳)[{"".join(DIGIT)}]+(?:{"|".join(HITUNGAN)})'
+            f'目?(?![{H}])')
 LUNAK = dict(zip('ハヒフヘホカキクケコ', 'バビブベボガギグゲゴ'))
 LETUP = dict(zip('ハヒフヘホ', 'パピプペポ'))
 GABUNG = {('いつ', 'も'), ('で', 'も'), ('か', 'な'), ('ん', 'だ'),
@@ -112,7 +119,7 @@ def koreksi():
     isi = dict(zip(KOREKSI[::2], KOREKSI[1::2]))
     for tulisan, bunyi, akhir in zip(*[iter(KOREKSI_KERJA)] * 3):
         isi |= {tulisan + a: bunyi + a for a in BARIS[akhir]}
-    semua_pola = [('を', 'を'), *sorted(isi.items(), key=lambda x: -len(x[0])), *KOREKSI_LAIN]
+    semua_pola = [(BILANGAN, ''), ('を', 'を'), *sorted(isi.items(), key=lambda x: -len(x[0])), *KOREKSI_LAIN]
     return (re.compile('|'.join(f'({p})' for p, _ in semua_pola)),
             {n: latin(b) for n, (_, b) in enumerate(semua_pola, 1)})
 
@@ -129,7 +136,7 @@ def potongan(convert, line):
                 orig, rom = 'は', 'ha'
             yield orig, rom
         if m:
-            yield m[0], bunyi[m.lastindex]
+            yield m[0], bunyi[m.lastindex] or baca_bilangan(m[0])
             awal = m.end()
 
 
@@ -315,6 +322,16 @@ def bilangan(angka, satuan, kana):
     if angka[-1] == 'ン' and awal in LETUP and satuan[0] in '分泊発' or angka[-2:] in ('サン', 'ナン') and satuan in '歩片品':
         return angka, LETUP.get(awal, awal) + kana[1:]
     return angka, kana
+
+
+def baca_bilangan(s):
+    """Romaji untuk angka kanji dan satuannya, misalnya 二十回 nijukkai."""
+    s, ke = s.removesuffix('目'), 'メ' if s.endswith('目') else ''        # 何度目
+    n = next(n for n, c in enumerate(s) if c not in DIGIT)
+    angka = ''.join(DIGIT[c] for c in s[:n])
+    for p, b in ANGKA:
+        angka = p.sub(b, angka)
+    return latin(''.join(bilangan(angka, s[n:], HITUNGAN[s[n:]])) + ke)
 
 
 def kelompok(morfem):
