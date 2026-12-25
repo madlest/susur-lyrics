@@ -12,6 +12,10 @@ INGGRIS = {
     'Romanisasi (romaji, pinyin)': 'Romanization (romaji, pinyin)',
     'Hanya romanisasi, tanpa tulisan asli': 'Romanization only, no original text',
     'Baris panjang bergeser mengikuti lagu': 'Scroll long lines with the song',
+    'Kalau lirik tidak ditemukan': 'When no lyrics are found',
+    'Kabarkan sebentar': 'Tell me briefly',
+    'Tampilkan terus': 'Keep showing',
+    'Sembunyikan notch': 'Hide notch',
     'Geser waktu lirik (detik)': 'Lyrics time offset (seconds)',
     'Huruf': 'Font',
     'Jenis huruf': 'Font family',
@@ -36,7 +40,6 @@ INGGRIS = {
     'Kiri': 'Left',
     'Kanan': 'Right',
     'Bebas': 'None (floating)',
-    'Sembunyikan notch': 'Hide notch',
     'Selalu paling atas': 'Always on top',
     'Bisa digeser (Ctrl + tarik)': 'Movable (Ctrl + drag)',
     'Dari kiri layar': 'From left of screen',
@@ -50,11 +53,16 @@ INGGRIS = {
         'Browsers are off by default, because the titles you play are sent to the lyrics services that are on.',
     'Layanan lirik': 'Lyrics services',
     'Ditanya dari atas kalau lirik tidak ada di Limusic atau di file .lrc. Judul, artis, '
-    'album, dan durasi lagu dikirim ke layanan yang menyala.':
+    'album, dan durasi lagu dikirim ke layanan yang menyala. Liriknya milik pihak ketiga, bukan '
+    'dari Susur, dan bisa saja salah atau tidak lengkap.':
         'Asked from the top when Limusic or an .lrc file has no lyrics. The title, artist, '
-        'album, and duration of the song are sent to the services that are on.',
+        'album, and duration of the song are sent to the services that are on. Lyrics come from '
+        'third parties, not from Susur, and may be wrong or incomplete.',
     'Tanyai lebih dulu': 'Ask earlier',
     'Tanyai belakangan': 'Ask later',
+    # di notch
+    'Lirik tidak ditemukan': 'Lyrics not found',
+    'Layanan lirik tidak bisa dihubungi': "Can't reach the lyrics services",
     # preset
     'Preset gaya': 'Style presets',
     'kosong': 'empty',

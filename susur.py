@@ -102,6 +102,7 @@ SETTINGS = {
     'romaji_only': (False, saklar),         # hanya itu yang tampil, tanpa tulisan aslinya
     'scroll': (True, saklar),               # baris panjang bergeser; False: mengecil agar muat
     'movable': (True, saklar),              # bisa digeser dengan Ctrl + tarik
+    'no_lyrics': ('brief', lambda v: v in ('brief', 'always', 'never')),    # kabar kalau lirik tidak ditemukan
     'collapsed': (False, saklar),           # disembunyikan: tinggal pegangan kecil di sisi layar
     'pinned': (True, saklar),               # False: menghilang saat tertutup jendela lain
 }
@@ -296,6 +297,7 @@ LIMUSIC_DB = os.path.join(os.environ.get('APPDATA', '') if WINDOWS else os.path.
                           'com.limusic.desktop', 'limusic.sqlite')
 ROMAJI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'romaji.py')
 st = dict(status='', name=None, key=None, track=None, artist='', title='', searching=False,
+          missing='', missing_at=0.0,       # lirik tidak ada: 'none', 'failed' kalau layanannya tidak bisa dihubungi
           times=[], texts=[], romaji=[], idx=-1, anim=0.0, turn=0)
 running = {}        # pemutar yang sedang berjalan: {id: nama}
 Track = collections.namedtuple('Track', 'pid artist title album dur url')
@@ -358,7 +360,9 @@ def fetch(turn, key, track, settle):
 
     # radio: posisinya sejak tersambung, bukan sejak lagunya mulai, jadi liriknya pasti meleset
     radio = not track.dur and track.url.startswith('http') and not BROWSER.search(track.pid)
-    shown, made, failed = None, False, not radio
+    # yang tidak dicari juga tidak perlu dikabarkan tidak ditemukan
+    skipped = radio or not track.title or track.dur > sumber.TERPANJANG
+    shown, made, failed, told = None, False, not radio, ''
     for n, wait in enumerate(itertools.chain((0, 1.5, 3, 5), itertools.repeat(10))):
         time.sleep(wait)
         if not current():
@@ -380,6 +384,11 @@ def fetch(turn, key, track, settle):
             GLib.idle_add(apply, turn, got)
         if not n:
             GLib.idle_add(searched, turn, bool(shown))
+        if n >= (3 if track.pid == 'limusic' else 0):       # Limusic mungkin masih mengambil liriknya sendiri
+            missing = '' if shown or skipped else 'failed' if failed else 'none'
+            if missing != told:
+                told = missing
+                GLib.idle_add(report, turn, missing)
         if (shown and cfg.romaji and not made and not any(shown[2])
                 and any(map(sumber.BUKAN_LATIN.search, shown[1]))):
             made = True
@@ -410,6 +419,14 @@ def make_romaji(texts):
 def apply(turn, got):
     if st['turn'] == turn:
         st['times'], st['texts'], st['romaji'] = got
+        st['missing'] = ''
+    return False
+
+
+def report(turn, missing):
+    """Kabarkan di notch bahwa liriknya tidak ada."""
+    if st['turn'] == turn:
+        st.update(missing=missing, missing_at=time.monotonic())
     return False
 
 
@@ -597,7 +614,7 @@ def update(info, pos, when):
     if new != old:
         key = new and hashlib.md5(f'{new.artist}|{new.title}|{new.dur}'.encode()).hexdigest()
         st.update(key=key, track=new, artist=new.artist if new else '', title=new.title if new else '',
-                  times=[], texts=[], romaji=[], idx=-1,
+                  times=[], texts=[], romaji=[], idx=-1, missing='',
                   # di antara dua lagu dari pemutar yang sama notch tidak perlu hilang dulu
                   searching=bool(new and old and new.pid == old.pid and win.get_visible()))
         if new:
@@ -610,13 +627,19 @@ def update(info, pos, when):
     return False
 
 
+BRIEF = 6       # lama kabar lirik tidak ditemukan (detik)
+
+
 def worth_showing():
     """Limusic selalu tampil. Pemutar lain juga dipakai untuk video, jadi hanya kalau ada liriknya
-    dan posisinya diketahui."""
+    dan posisinya diketahui, atau untuk mengabarkan bahwa liriknya tidak ada."""
     if not st['track']:
         return False
     if st['track'].pid == 'limusic' or st['searching']:
         return True
+    if st['missing']:
+        return cfg.no_lyrics == 'always' or (cfg.no_lyrics == 'brief'
+                                             and time.monotonic() - st['missing_at'] < BRIEF)
     stuck = clock.last == 0 and time.monotonic() - clock.seen > 4
     return bool(st['texts']) and clock.base is not None and not stuck
 
@@ -1022,7 +1045,7 @@ class Notch(Gtk.Window):
         moving = now if now - st['anim'] < cfg.anim + 0.05 else 0
         fill = round(self.progress(i) * cfg.width * 8)
         state = (i, moving, self.alpha, self.edit, st['title'], st['artist'], id(st['texts']),
-                 id(st['romaji']), st['status'])
+                 id(st['romaji']), st['status'], st['missing'], bahasa.kode)
         if state != self.drawn:
             self.queue_draw()
             self.drawn, self.fill = state, fill
@@ -1286,6 +1309,19 @@ class Notch(Gtk.Window):
         t = (self.now - st['anim']) / cfg.anim
         self.moving = bool(texts) and 0 <= t < 1
         head = ' — '.join(x for x in (st['title'], st['artist']) if x)
+        note = {'none': tr('Lirik tidak ditemukan'),
+                'failed': tr('Layanan lirik tidak bisa dihubungi')}.get(st['missing'], '')
+        if not texts and note:
+            if H < cfg.size * 3:
+                self.text(cr, note, H / 2, 0.8, cfg.sung_color)
+            elif H < cfg.size * 5 or not st['artist']:
+                self.text(cr, '♪ ' + head, H / 2 - cfg.size * 0.8, 0.9, cfg.sung_color)
+                self.text(cr, note, H / 2 + cfg.size * 0.9, 0.8, cfg.title_color)
+            else:
+                self.text(cr, '♪ ' + st['title'], H / 2 - cfg.size * 1.7, 1.0, cfg.sung_color)
+                self.text(cr, st['artist'], H / 2, 0.8, cfg.title_color)
+                self.text(cr, note, H / 2 + cfg.size * 1.8, 0.8, cfg.text_color)
+            return
         if not texts and H < cfg.size * 3:
             self.text(cr, '♪ ' + head, H / 2, 0.8, cfg.sung_color)
             return

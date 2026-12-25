@@ -13,6 +13,8 @@ KOLOM = [[
         ('romaji', 'Romanisasi (romaji, pinyin)', 'saklar'),
         ('romaji_only', 'Hanya romanisasi, tanpa tulisan asli', 'saklar'),
         ('scroll', 'Baris panjang bergeser mengikuti lagu', 'saklar'),
+        ('no_lyrics', 'Kalau lirik tidak ditemukan', 'pilihan', [
+            ('brief', 'Kabarkan sebentar'), ('always', 'Tampilkan terus'), ('never', 'Sembunyikan notch')]),
         ('offset', 'Geser waktu lirik (detik)', 'angka', -600, 600, 0.1, 2),
     ]),
     ('Huruf', [
@@ -382,7 +384,8 @@ class Pengaturan(Gtk.Window):
                     'Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik yang menyala.')),
                 (tr('Layanan lirik'), self.layanan, tr(
                     'Ditanya dari atas kalau lirik tidak ada di Limusic atau di file .lrc. Judul, artis, '
-                    'album, dan durasi lagu dikirim ke layanan yang menyala.'))):
+                    'album, dan durasi lagu dikirim ke layanan yang menyala. Liriknya milik pihak ketiga, bukan '
+                    'dari Susur, dan bisa saja salah atau tidak lengkap.'))):
             label = Gtk.Label(xalign=0, margin_top=6)
             label.set_markup(f'<b>{judul}</b>')
             box.pack_start(label, False, False, 0)

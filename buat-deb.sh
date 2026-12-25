@@ -103,6 +103,8 @@ Description: synced lyrics that sit on the edge of the screen
  It needs an X11 session. The interface is in English or Indonesian. Install
  susur-romaji to get romaji for Japanese lyrics and pinyin for Mandarin lyrics
  that come without them. Korean romanization is built in.
+ .
+ Lyrics come from third parties, such as LRCLIB, and belong to their owners.
 EOF
 echo /etc/xdg/autostart/susur.desktop > "$a/DEBIAN/conffiles"
 bungkus susur "$versi"

@@ -101,7 +101,7 @@ Notch mengikuti pemutar yang sedang memutar lagu. Kalau ada beberapa, yang diiku
 
 Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik. Selama mati, notch tidak membaca apa yang diputar browser.
 
-Limusic selalu menampilkan notch. Untuk pemutar lain, notch hanya muncul kalau liriknya ditemukan, supaya tidak mengganggu saat menonton video.
+Limusic selalu menampilkan notch. Untuk pemutar lain, notch muncul kalau liriknya ditemukan. Kalau tidak, notch mengabarkan "Lirik tidak ditemukan" selama 6 detik lalu menghilang, supaya tidak mengganggu saat menonton video. Di jendela pengaturan, "Kalau lirik tidak ditemukan" bisa diganti supaya notch tampil terus atau tidak muncul sama sekali (`no_lyrics` di `config.toml`: `"brief"`, `"always"`, atau `"never"`). Kalau yang muncul "Layanan lirik tidak bisa dihubungi", periksa sambungan internet; Susur mencobanya lagi beberapa kali.
 
 Di `config.toml`, `players = ["firefox", "-vlc"]` berarti Firefox diikuti dan VLC tidak. Isian lama `player` masih dibaca: pemutar yang disebut di sana dinyalakan, tetapi yang lain juga diikuti.
 
@@ -114,6 +114,12 @@ Di `config.toml`, `players = ["firefox", "-vlc"]` berarti Firefox diikuti dan VL
 Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai salah satunya punya lirik. Hasilnya disimpan di `~/.cache/susur`.
 
 Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio dan rekaman di atas satu jam tidak dicari.
+
+### Penafian: lirik berasal dari pihak ketiga
+
+Susur hanya menampilkan lirik, tidak menulis, memiliki, atau menyimpannya di server sendiri. Liriknya berasal dari layanan pihak ketiga di atas, dari Limusic, atau dari file `.lrc` Anda sendiri, dan haknya milik pemegang haknya masing-masing. Isi dan waktunya bisa salah, tidak lengkap, atau hilang sewaktu-waktu.
+
+Susur tidak berafiliasi dengan layanan-layanan itu, dan masing-masing punya ketentuan sendiri. Lisensi MIT berlaku untuk kode Susur, bukan untuk liriknya.
 
 ## Romanisasi
 

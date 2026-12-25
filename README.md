@@ -101,7 +101,7 @@ The notch follows whichever player is playing. If several are playing, it follow
 
 Browsers are off by default, because the titles you play are sent to the lyrics services. While a browser is off, Susur doesn't read what it is playing.
 
-The notch always appears for Limusic. For other players it only appears when lyrics are found, so it stays out of the way while you watch videos.
+The notch always appears for Limusic. For other players it appears when lyrics are found. When there are none, it says "Lyrics not found" for 6 seconds and then disappears, so it stays out of the way while you watch videos. With "When no lyrics are found" in the settings window, you can keep the notch visible or not show it at all (`no_lyrics` in `config.toml`: `"brief"`, `"always"`, or `"never"`). If it says "Can't reach the lyrics services", check your internet connection; Susur tries again a few times.
 
 In `config.toml`, `players = ["firefox", "-vlc"]` means follow Firefox and ignore VLC.
 
@@ -114,6 +114,12 @@ In `config.toml`, `players = ["firefox", "-vlc"]` means follow Firefox and ignor
 The song's title, artist, album, and duration are sent to the services that are on, one after another, until one of them has lyrics. Results are cached in `~/.cache/susur`.
 
 Songs without tags are identified from their file name, for example `03 - Artist - Title (Official Video).mp3`. If the artist or duration is unknown, lyrics are only used when the title clearly belongs to a single artist. Radio streams and recordings longer than one hour are not looked up.
+
+### Disclaimer: lyrics come from third parties
+
+Susur only displays lyrics. It doesn't write, own, or host them. They come from the third-party services above, from Limusic, or from your own `.lrc` files, and the rights belong to their respective owners. Lyrics and timing can be wrong, incomplete, or disappear at any time.
+
+Susur is not affiliated with any of these services, and each has its own terms of use. The MIT license covers Susur's code, not the lyrics.
 
 ## Romanization
 
