@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Romaji cadangan untuk lagu yang romajinya tidak disimpan Limusic.
+"""Romaji untuk lirik Jepang yang tidak disertai romaji dari sumbernya.
 
 Dijalankan lirik-notch.py sebagai proses terpisah, karena memuat kamus bisa menahan animasi.
 Masukan dan keluaran: daftar baris lirik dalam JSON. Butuh pykakasi di LIB:

@@ -22,7 +22,7 @@ else
         "$python" -m pip install --quiet --target "$lib" pykakasi || gagal=1
     fi
     if [ -n "${gagal:-}" ]; then
-        echo 'pykakasi gagal dipasang. Notch tetap jalan, tetapi hanya memakai romaji dari Limusic.'
+        echo 'pykakasi gagal dipasang. Notch tetap jalan, tetapi romaji hanya ada kalau sumber liriknya punya.'
     fi
 fi
 
@@ -33,7 +33,7 @@ tulis() {   # tulis FILE NAMA KETERANGAN PERINTAH BARIS_TAMBAHAN
     echo "ditulis: $1"
 }
 tulis "$HOME/.config/autostart/lirik-notch.desktop" 'Lirik Notch' \
-    'Muncul saat Limusic memutar lagu' "$python \"$folder/lirik-notch.py\"" \
+    'Muncul saat lagu diputar' "$python \"$folder/lirik-notch.py\"" \
     'X-GNOME-Autostart-enabled=true'
 tulis "$HOME/.local/share/applications/lirik-notch.desktop" 'Lirik Notch' \
     'Buka pengaturan notch lirik' "$python \"$folder/lirik-notch.py\" --pengaturan" \

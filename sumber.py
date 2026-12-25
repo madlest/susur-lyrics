@@ -1,0 +1,383 @@
+"""Sumber lirik: file .lrc di sebelah lagu, dan layanan lirik di internet.
+
+Semua fungsi di sini dipanggil dari utas terpisah, jadi boleh menunggu jaringan.
+Lirik selalu berbentuk (waktu dalam detik, teks, romaji), tiga daftar yang sama panjang.
+"""
+import base64, collections, json, os, re, sys, unicodedata
+import urllib.error, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
+
+CACHE = os.path.expanduser('~/.cache/conky-lirik')
+LRC = re.compile(r'((?:\[\d+:\d+(?:[.:]\d+)?\]\s*)+)(.*)')
+TAG = re.compile(r'\[(\d+):(\d+)(?:[.:](\d+))?\]')
+OFFSET = re.compile(r'(?im)^\s*\[offset:\s*([+-]?\d+)\s*\]')
+KATA = re.compile(r'<\d+:\d+(?:[.:]\d+)?>\s?')         # waktu per kata di dalam baris
+KANA = re.compile('[\u3041-\u3096\u30a1-\u30fa]')     # pembeda lagu Jepang dari Mandarin
+TERPANJANG = 3600       # detik; yang lebih panjang pasti bukan lagu, dan ditolak lrclib
+SELISIH = 3             # beda durasi yang masih dianggap rekaman yang sama
+Lagu = collections.namedtuple('Lagu', 'artis judul album durasi')
+
+
+# ---------- membaca lirik ----------
+def parse(raw):
+    rows = []
+    for line in raw.splitlines():
+        m = LRC.match(line.strip())
+        if m:
+            for a, b, c in TAG.findall(m.group(1)):
+                rows.append((int(a) * 60 + float(f'{b}.{c or 0}'),
+                             KATA.sub('', m.group(2)).strip() or '♪'))
+    rows.sort(key=lambda r: r[0])
+    return [r[0] for r in rows], [r[1] for r in rows], [''] * len(rows)
+
+
+def berwaktu(lirik):
+    """Lirik itu sendiri kalau baris-barisnya benar-benar punya waktu, selain itu None."""
+    return lirik if lirik and len(set(lirik[0])) > 1 else None
+
+
+def baca_teks(path):
+    with open(path, 'rb') as h:
+        data = h.read(1 << 20)
+    if data[:2] in (b'\xff\xfe', b'\xfe\xff'):
+        return data.decode('utf-16', 'replace')
+    try:
+        return data.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        pass
+    try:        # file lama dari Jepang; tanpa kana berarti salah tebak
+        s = data.decode('cp932')
+        if KANA.search(s):
+            return s
+    except UnicodeDecodeError:
+        pass
+    return data.decode('latin-1')
+
+
+def berkas(url):
+    """Letak file dari xesam:url, atau None kalau bukan file di komputer ini."""
+    if url.startswith('file://'):
+        return urllib.parse.unquote(urllib.parse.urlsplit(url.replace('#', '%23').replace('?', '%3F')).path)
+    return url if url.startswith('/') else None
+
+
+def di_sebelah(url):
+    """Lirik dari file .lrc bernama sama di folder lagunya."""
+    path = berkas(url)
+    for akhiran in ('.lrc', '.LRC') if path else ():
+        f = os.path.splitext(path)[0] + akhiran
+        try:
+            if os.path.isfile(f):
+                raw = baca_teks(f)
+                waktu, teks, romaji = parse(raw)
+                m = OFFSET.search(raw)
+                if m:       # menurut kebiasaan LRC, positif berarti lirik lebih cepat
+                    waktu = [max(0.0, w - int(m[1]) / 1000) for w in waktu]
+                if waktu:
+                    return waktu, teks, romaji
+        except OSError as e:
+            print('Gagal membaca', f + ':', e, file=sys.stderr)
+    return None
+
+
+# ---------- mencocokkan judul ----------
+HIASAN = (r'official|video|audio|lyrics?|lirik|karaoke version|mv|m/v|pv|hd|hq|4k|visuali[sz]er|remaster(?:ed)?|explicit|'
+          r'feat|ft|featuring|prod|歌詞|歌ってみた|公式|full ver')
+VERSI = r'live|remix|acoustic|akustik|cover|instrumental|sped|slowed|nightcore|unplugged|demo'
+KURUNG = re.compile(rf'\s*[(\[（【〔](?![^)\]）】〕]*\b(?:{VERSI})\b)(?=[^)\]）】〕]*(?<![a-z])(?:{HIASAN})(?![a-z]))'
+                    r'[^)\]）】〕]*[)\]）】〕]', re.I)
+EKOR = re.compile(r'\s+(?:[-–—|]\s*(?:official\b|lyrics?\b|(?:\d{4}\s+)?remaster).*|(?:feat|ft)\.?\s.*)$', re.I)
+PISAH = re.compile(r'\s+[-–—―]\s+')
+ANTAR = re.compile(r'\s*(?:[,;&/×、・]|\bfeat\.?|\bft\.?|\bfeaturing\b|\band\b|\bx\b)\s*', re.I)
+TAK_DIKENAL = {'unknown', 'unknown artist', '<unknown>', 'various artists', 'tidak diketahui',
+               'tak diketahui', 'artis tidak diketahui'}
+
+
+def bersih(judul):
+    """Judul tanpa hiasan seperti (Official Video). Remix dan Live tetap, karena waktunya lain."""
+    s = EKOR.sub('', KURUNG.sub('', unicodedata.normalize('NFKC', judul))).strip()
+    return s or judul
+
+
+def inti(s):
+    s = unicodedata.normalize('NFKC', s).casefold()
+    return re.sub(r'[\W_]+', '', s) or s.strip()
+
+
+def para_artis(s):
+    s = re.sub(r'\s+-\s+topic$|vevo$', '', s.strip(), flags=re.I)
+    return {inti(x) for x in [s, *ANTAR.split(s)] if x.strip()}
+
+
+def artis_sama(a, b):
+    a, b = para_artis(a), para_artis(b)
+    return bool(a & b) or any(len(x) > 3 and len(y) > 3 and (x in y or y in x) for x in a for y in b)
+
+
+def dari_nama_file(url):
+    """Judul dari nama file, untuk lagu tanpa tag."""
+    path = berkas(url)
+    if not path:
+        return ''
+    s = os.path.splitext(os.path.basename(path))[0]
+    s = s if ' ' in s else s.replace('_', ' ')
+    return re.sub(r'^(?:\d{1,3}\s*[-.)]\s*|0\d\s+)(?=\S)', '', s).strip() or s
+
+
+def tebakan(lagu):
+    """Pasangan (artis, judul) yang mungkin, dari yang paling masuk akal."""
+    judul = bersih(lagu.judul)
+    out = [] if not judul else [(lagu.artis, judul)]
+    kiri, *kanan = PISAH.split(judul, maxsplit=1)
+    if kanan and kiri and kanan[0]:
+        belah = [(kiri, bersih(kanan[0])), (bersih(kanan[0]), kiri)]
+        out = out + belah[:1] if lagu.artis else belah + out
+    return out
+
+
+def pilih(calon, artis, judul, durasi):
+    """Isi calon yang cocok, atau None. calon: [(judul, artis, durasi, isi)].
+    Lebih baik tanpa lirik daripada lirik lagu lain."""
+    calon = [c for c in calon if inti(bersih(c[0] or '')) == inti(judul)]
+    if durasi:
+        calon = sorted((c for c in calon if c[2] and abs(c[2] - durasi) <= SELISIH),
+                       key=lambda c: abs(c[2] - durasi))
+    if artis:
+        calon = [c for c in calon if artis_sama(artis, c[1] or '')]
+    elif any(not artis_sama(calon[0][1] or '', c[1] or '') for c in calon[1:]):
+        return None     # judul yang sama dipakai beberapa artis, tidak bisa dipastikan
+    if calon and not durasi:    # rekaman yang paling umum
+        ramai = collections.Counter(round((c[2] or 0) / 4) for c in calon).most_common(1)[0][0]
+        calon = [c for c in calon if round((c[2] or 0) / 4) == ramai]
+    return calon[0][3] if calon else None
+
+
+# ---------- layanan di internet ----------
+def ambil(url, data=None, **kepala):
+    if data is not None:
+        data = urllib.parse.urlencode(data).encode()
+    req = urllib.request.Request(url, data, {'User-Agent': 'lirik-notch/0.1', **kepala})
+    with urllib.request.urlopen(req, timeout=8) as r:
+        return json.loads(r.read(1 << 22).decode('utf-8', 'replace'))
+
+
+def query(alamat, **q):
+    return alamat + '?' + urllib.parse.urlencode({k: v for k, v in q.items() if v not in ('', 0)})
+
+
+def lrclib(lagu, masih):
+    api = 'https://lrclib.net/api/'
+    artis, judul, album, durasi = lagu
+
+    def cari(judul, artis):
+        return [d for d in ambil(query(api + 'search', track_name=judul, artist_name=artis))
+                if d.get('syncedLyrics')]
+
+    lengkap = artis and judul and durasi
+    if lengkap:
+        try:
+            d = ambil(query(api + 'get', track_name=judul, artist_name=artis, album_name=album,
+                            duration=durasi))
+            if d.get('syncedLyrics'):
+                return d['syncedLyrics']
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+        hits = [d for d in cari(judul, artis) if abs((d.get('duration') or 0) - durasi) <= SELISIH]
+        if hits:
+            return min(hits, key=lambda d: abs(d['duration'] - durasi))['syncedLyrics']
+    for a, j in tebakan(lagu):
+        if lengkap and (a, j) == (artis, judul):
+            continue        # baru saja dicari
+        if not masih():
+            return None
+        dapat = pilih([(d.get('trackName'), d.get('artistName'), d.get('duration'), d['syncedLyrics'])
+                       for d in cari(j, a)], a, j, durasi)
+        if dapat:
+            return dapat
+    return None
+
+
+def detik(s):
+    """'1:02.5', '62.5s', atau 62.5 menjadi detik."""
+    total = 0.0
+    for bagian in str(s).rstrip('s').split(':'):
+        total = total * 60 + float(bagian)
+    return total
+
+
+def lyricsplus(lagu, masih):
+    for a, j in tebakan(lagu):
+        if not a or not masih():
+            continue
+        try:
+            d = ambil(query('https://lyricsplus.binimum.org/v2/lyrics/get', title=j, artist=a,
+                            album=lagu.album, duration=lagu.durasi))
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            continue
+        m = d.get('metadata') or {}
+        panjang = detik(m['totalDuration']) if m.get('totalDuration') else lagu.durasi
+        baris = pilih([(m.get('title') or j, m.get('artist') or a, panjang, d.get('lyrics'))],
+                      a, j, lagu.durasi)
+        if baris:
+            baris = sorted((b for b in baris if b.get('time') is not None), key=lambda b: b['time'])
+            teks = [(b.get('text') or '').strip() or '♪' for b in baris]
+            baca = [((b.get('transliteration') or {}).get('text') or '').strip() for b in baris]
+            return ([b['time'] / 1000 for b in baris], teks,
+                    ['' if r.lower() == t.lower() else r for r, t in zip(baca, teks)])
+    return None
+
+
+def ttml(raw):
+    baris = []
+    for p in ET.fromstring(raw).iter('{http://www.w3.org/ns/ttml}p'):
+        if p.get('begin'):
+            baris.append((detik(p.get('begin')), ' '.join(''.join(p.itertext()).split()) or '♪'))
+    baris.sort(key=lambda b: b[0])
+    return [b[0] for b in baris], [b[1] for b in baris], [''] * len(baris)
+
+
+def unison(lagu, masih):
+    for a, j in tebakan(lagu):
+        if not a or not masih():
+            continue
+        try:
+            d = ambil(query('https://unison.betterlyrics.org/lyrics', song=j, artist=a,
+                            duration=lagu.durasi))['data']
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            continue
+        if pilih([(d.get('song'), d.get('artist'), d.get('duration') or lagu.durasi, True)],
+                 a, j, lagu.durasi) and d.get('format') != 'plain':
+            return (ttml if d.get('format') == 'ttml' else parse)(d['lyrics'])
+    return None
+
+
+def tanpa_kredit(raw):
+    """Buang baris seperti '作词 : ...' yang ditaruh layanan Tiongkok di awal lagu."""
+    return '\n'.join(b for b in raw.splitlines()
+                     if not re.match(r'\s*(?:\[[\d:.]+\])+\s*(?:[\u4e00-\u9fff/ ]{1,8}|\w+ by)\s*[:：]', b))
+
+
+def katalog(cari, lirik):
+    """Layanan yang dicari dulu daftarnya, lalu diambil liriknya dengan nomor lagu."""
+    def tanya(lagu, masih):
+        for a, j in tebakan(lagu):
+            if not masih():
+                return None
+            nomor = pilih(cari(f'{j} {a}'.strip()), a, j, lagu.durasi)
+            if nomor:
+                return parse(tanpa_kredit(lirik(nomor) or ''))
+        return None
+    return tanya
+
+
+def netease_cari(q):
+    d = ambil('https://music.163.com/api/search/get', {'s': q, 'type': 1, 'limit': 10, 'offset': 0},
+              Referer='https://music.163.com/')
+    return [(s.get('name'), ', '.join(a.get('name') or '' for a in s.get('artists') or []),
+             (s.get('duration') or 0) / 1000, s.get('id')) for s in (d.get('result') or {}).get('songs') or []]
+
+
+def netease_lirik(nomor):
+    d = ambil(query('https://music.163.com/api/song/lyric', id=nomor, lv=1, kv=1, tv=-1),
+              Referer='https://music.163.com/')
+    return (d.get('lrc') or {}).get('lyric')
+
+
+def qq_cari(q):
+    asal = {'Referer': 'https://y.qq.com/'}
+    d = ambil(query('https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg', format='json', key=q), **asal)
+    nomor = [s['mid'] for s in ((d.get('data') or {}).get('song') or {}).get('itemlist') or [] if s.get('mid')]
+    if not nomor:
+        return []
+    d = ambil(query('https://c.y.qq.com/v8/fcg-bin/fcg_play_single_song.fcg', format='json',
+                    songmid=','.join(nomor)), **asal)
+    return [(s.get('name'), ', '.join(a.get('name') or '' for a in s.get('singer') or []),
+             s.get('interval'), s.get('mid')) for s in d.get('data') or []]
+
+
+def qq_lirik(nomor):
+    s = ambil(query('https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg', songmid=nomor,
+                    format='json', nobase64=1), Referer='https://y.qq.com/').get('lyric') or ''
+    return s if '[' in s else base64.b64decode(s).decode('utf-8', 'replace')
+
+
+def kugou_cari(q):
+    d = ambil(query('https://songsearch.kugou.com/song_search_v2', keyword=q, page=1, pagesize=10))
+    polos = lambda s: re.sub(r'</?em>', '', s or '')
+    return [(polos(s.get('SongName')), polos(s.get('SingerName')), s.get('Duration'), s.get('FileHash'))
+            for s in (d.get('data') or {}).get('lists') or []]
+
+
+def kugou_lirik(nomor):
+    calon = ambil(query('https://krcs.kugou.com/search', ver=1, man='yes', client='mobi',
+                        hash=nomor)).get('candidates')
+    if not calon:
+        return None
+    d = ambil(query('https://lyrics.kugou.com/download', ver=1, client='pc', id=calon[0]['id'],
+                    accesskey=calon[0]['accesskey'], fmt='lrc'))
+    return base64.b64decode(d.get('content') or '').decode('utf-8', 'replace')
+
+
+# kode di config.toml: (nama, fungsi). Fungsinya memberi teks LRC, lirik jadi, atau None.
+LAYANAN = {
+    'lrclib': ('LRCLIB', lrclib),
+    'lyricsplus': ('LyricsPlus', lyricsplus),
+    'unison': ('Unison', unison),
+    'netease': ('Netease Cloud Music', katalog(netease_cari, netease_lirik)),
+    'qq': ('QQ Music', katalog(qq_cari, qq_lirik)),
+    'kugou': ('Kugou', katalog(kugou_cari, kugou_lirik)),
+}
+BAWAAN = ['lrclib', '-lyricsplus', '-unison', '-netease', '-qq', '-kugou']
+
+
+def urutan(nilai):
+    """[(kode, menyala)] menurut urutan pengguna. Yang tidak disebut ada di akhir dan mati."""
+    out = {v.lstrip('-'): not v.startswith('-') for v in nilai}
+    return [*out.items(), *((k, False) for k in LAYANAN if k not in out)]
+
+
+# ---------- pencarian ----------
+nihil = set()       # (kode, kunci) yang sudah pasti tidak ada, selama notch berjalan
+
+
+def simpanan(kode, kunci):
+    # lrclib memakai nama lama supaya simpanan yang sudah ada tetap terpakai
+    return os.path.join(CACHE, kunci + ('.lrc' if kode == 'lrclib' else f'.{kode}.json'))
+
+
+def cari(nilai, kunci, lagu, masih):
+    """Tanyai layanan yang menyala satu per satu. masih(): False kalau lagunya sudah berganti.
+    Hasil: (lirik atau None, True kalau ada layanan yang gagal dihubungi)."""
+    lagu = lagu._replace(artis='' if lagu.artis.casefold() in TAK_DIKENAL else lagu.artis)
+    gagal = False
+    for kode, nyala in urutan(nilai):
+        if not nyala or (kode, kunci) in nihil:
+            continue
+        f = simpanan(kode, kunci)
+        try:
+            if os.path.exists(f) and os.path.getsize(f):
+                with open(f, encoding='utf-8') as h:
+                    lirik = parse(h.read()) if kode == 'lrclib' else json.load(h)
+                if berwaktu(lirik):
+                    return tuple(lirik), gagal
+            if not lagu.judul or lagu.durasi > TERPANJANG:
+                continue
+            if not masih():
+                return None, gagal
+            dapat = LAYANAN[kode][1](lagu, masih)
+            lirik = berwaktu(parse(dapat) if isinstance(dapat, str) else dapat)
+            if lirik:
+                with open(f, 'w', encoding='utf-8') as h:
+                    h.write(dapat) if kode == 'lrclib' else json.dump(lirik, h, ensure_ascii=False)
+                return lirik, gagal
+            if masih():
+                nihil.add((kode, kunci))
+        except Exception as e:      # layanan bisa mati atau berubah bentuk kapan saja
+            gagal = True
+            print(f'Gagal mengambil lirik dari {LAYANAN[kode][0]}:', e, file=sys.stderr)
+    return None, gagal

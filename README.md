@@ -1,6 +1,6 @@
 # Lirik Notch
 
-Notch lirik berjalan untuk [Limusic](https://github.com/SimoHypers/limusic) di Linux Mint (Cinnamon, X11). Notch muncul saat lagu diputar, menampilkan lirik dan romaji mengikuti lagu, dan hilang saat lagu dijeda.
+Notch lirik berjalan untuk Linux Mint (Cinnamon, X11). Notch muncul saat lagu diputar, menampilkan lirik dan romaji mengikuti lagu, dan hilang saat lagu dijeda. Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Spotify, Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS.
 
 ## Pasang
 
@@ -23,8 +23,9 @@ Klik biasa menembus notch ke jendela di bawahnya. Tahan **Ctrl** dengan kursor d
 | Tarik bagian tengah | geser notch di sepanjang sisi layar |
 | Tarik bagian tengah menjauh dari sisi layar | lepaskan notch |
 | Tarik notch sampai kursor di tepi layar | tempelkan ke sisi itu |
+| Geser notch di sepanjang sisi sampai melewati pojok | pindahkan ke sisi sebelahnya |
 | Gulir | ubah ukuran huruf |
-| Tombol di kiri | lagu sebelumnya, jeda, lagu berikutnya (lebar minimal 190) |
+| Tombol di kiri | lagu sebelumnya, jeda, lagu berikutnya (lebar minimal 190); kalau ditarik, notch yang bergeser |
 | Ikon gear | buka pengaturan |
 | Ikon pin | selalu paling atas, atau hilang saat tertutup jendela lain |
 
@@ -38,14 +39,29 @@ Pada notch yang pendek, judul lalu romaji otomatis tidak ditampilkan supaya bari
 
 Semua tersimpan di `~/.config/lirik-notch/config.toml` dan langsung dipakai begitu file disimpan. Nilai yang salah atau tidak ada diganti nilai bawaan. Daftar lengkapnya ada di `SETTINGS` dalam `lirik-notch.py`.
 
-Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/lirik-notch/presets.json`.
+Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, layanan lirik, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/lirik-notch/presets.json`.
+
+## Pemutar
+
+Notch mengikuti pemutar yang sedang memutar lagu. Kalau ada beberapa, yang diikuti adalah yang terakhir mulai. Tiap pemutar bisa dimatikan di jendela pengaturan; pemutar yang belum ada di daftar muncul di sana selama ia berjalan.
+
+Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik. Selama mati, notch tidak membaca apa yang diputar browser.
+
+Limusic selalu menampilkan notch. Untuk pemutar lain, notch hanya muncul kalau liriknya ditemukan, supaya tidak mengganggu saat menonton video.
+
+Di `config.toml`, `players = ["firefox", "-vlc"]` berarti Firefox diikuti dan VLC tidak. Isian lama `player` masih dibaca: pemutar yang disebut di sana dinyalakan, tetapi yang lain juga diikuti.
 
 ## Sumber lirik
 
-1. Database Limusic (hanya dibaca), termasuk romaji dan koreksi waktu per lagu.
-2. [lrclib.net](https://lrclib.net) kalau Limusic tidak punya. Judul, artis, album, dan durasi lagu dikirim ke sana. Hasilnya disimpan di `~/.cache/conky-lirik`.
+1. Database Limusic (hanya dibaca), kalau yang memutar Limusic. Termasuk romaji dan koreksi waktu per lagu.
+2. File `.lrc` dengan nama yang sama di folder lagu, kalau pemutar lain memutar file di komputer ini.
+3. Layanan lirik di internet, ditanya berurutan. Yang menyala secara bawaan hanya [LRCLIB](https://lrclib.net). LyricsPlus, Unison, Netease Cloud Music, QQ Music, dan Kugou bisa dinyalakan dan diurutkan di jendela pengaturan, atau lewat `sources` di `config.toml` (tanda `-` di depan berarti mati).
 
-Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hanya romaji" dinyalakan. Kalau lagu Jepang tidak punya romaji di Limusic, `romaji.py` membuatnya dengan `pykakasi`. Hasilnya bisa keliru, terutama pada spasi dan cara baca kanji.
+Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai salah satunya punya lirik. Hasilnya disimpan di `~/.cache/conky-lirik`.
+
+Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio dan rekaman di atas satu jam tidak dicari.
+
+Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hanya romaji" dinyalakan. Kalau lirik Jepang dari sumber mana pun tidak punya romaji, `romaji.py` membuatnya dengan `pykakasi`. Hasilnya bisa keliru, terutama pada spasi dan cara baca kanji.
 
 ## Hapus
 
