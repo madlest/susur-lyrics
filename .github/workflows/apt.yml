@@ -30,7 +30,7 @@ jobs:
         run: |
           export GNUPGHOME=$(mktemp -d)
           gpg --batch --quiet --import <<< "$APT_KEY"
-          ./buat-apt.sh deb situs
+          ./pemasang/buat-apt.sh deb situs
           rm -rf "$GNUPGHOME"
       - uses: actions/upload-pages-artifact@v3
         with:

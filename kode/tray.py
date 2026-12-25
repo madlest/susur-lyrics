@@ -17,8 +17,8 @@ import bahasa
 from bahasa import tr
 
 def ikon(nama):
-    """Nama ikon kalau sudah terpasang di tema (paket .deb), selain itu letak filenya di folder ini."""
-    file = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'ikon', nama + '.svg')
+    """Nama ikon kalau sudah terpasang di tema (paket .deb), selain itu letak filenya di folder ikon."""
+    file = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'ikon', nama + '.svg')
     return nama if Gtk.IconTheme.get_default().has_icon(nama) or not os.path.exists(file) else file
 
 

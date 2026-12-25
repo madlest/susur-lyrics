@@ -527,7 +527,7 @@ class Daftar(Gtk.Grid):
 
 class LaguIni(Gtk.Box):
     """Halaman "Lagu ini": untuk lirik yang salah. Isinya mengikuti lagu yang sedang diputar.
-    lagu: Song dari susur.py; state() memberi keadaannya, yang lain dipanggil saat tombolnya ditekan."""
+    lagu: Song dari utama.py; state() memberi keadaannya, yang lain dipanggil saat tombolnya ditekan."""
 
     LANGKAH = 0.5       # detik
 
@@ -663,7 +663,7 @@ class Pengaturan(Gtk.Window):
         siap: [(nama, gaya)] siap pakai. pakai_siap(gaya).
         pemutar(): [(id, nama, diikuti, bisa dihapus)]. ikuti(id, menyala). lupakan(id): hapus dari daftar.
         layanan(): [(kode, menyala)].
-        tutup(): hentikan Susur. pembaruan: utas dari pembaruan.py, atau None. lagu: Song dari susur.py.
+        tutup(): hentikan Susur. pembaruan: utas dari pembaruan.py, atau None. lagu: Song dari utama.py.
         tambahan: Tambahan dari pembaruan.py, atau None."""
         super().__init__(title=tr('Pengaturan Susur'))
         self.pembaruan, self.lagu, self.tambahan = pembaruan, LaguIni(lagu), tambahan

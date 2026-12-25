@@ -57,7 +57,7 @@ cd susur-lyrics
 
 Di Arch, paketnya `python-gobject python-cairo gtk3 libwnck3 gtk-layer-shell`; di Fedora, `python3-gobject python3-cairo gtk3 libwnck3 gtk-layer-shell`. Keduanya belum diuji.
 
-`pasang.sh` memasang autostart, entri menu, serta `pykakasi` dan `pypinyin` lewat `pip` atau `uv`. Jalankan lagi kalau foldernya dipindah. Tanpa memasang, jalankan `/usr/bin/python3 susur.py`. `./buat-deb.sh` membuat paket `.deb` di folder `dist`.
+`pasang.sh` memasang autostart, entri menu, serta `pykakasi` dan `pypinyin` lewat `pip` atau `uv`. Jalankan lagi kalau foldernya dipindah. Tanpa memasang, jalankan `/usr/bin/python3 susur.py`. `./pemasang/buat-deb.sh` membuat paket `.deb` di folder `dist`.
 
 Kalau beralih dari `pasang.sh` ke paket `.deb`, hapus dulu entri lamanya:
 
@@ -100,7 +100,7 @@ Pilihan ini diingat untuk lagu itu dan didahulukan dari semua sumber lain.
 
 ## Pengaturan
 
-Semuanya ada di jendela pengaturan, dan tersimpan di `~/.config/susur/config.toml`. File itu boleh diubah langsung; perubahannya segera dipakai. Daftar isiannya ada di `SETTINGS` dalam `susur.py`.
+Semuanya ada di jendela pengaturan, dan tersimpan di `~/.config/susur/config.toml`. File itu boleh diubah langsung; perubahannya segera dipakai. Daftar isiannya ada di `SETTINGS` dalam `kode/utama.py`.
 
 Beberapa yang sering dicari:
 

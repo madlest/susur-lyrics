@@ -1,6 +1,6 @@
 """Uji Susur di Windows (dipakai GitHub Actions). Memakai mouse dan keyboard, jadi jangan dijalankan di komputer yang dipakai.
 
-    python pemasang/uji.py NAMA PERINTAH...     misalnya: uji.py sumber python susur.py
+    python uji/uji.py NAMA PERINTAH...     misalnya: uji.py sumber python susur.py
 Tangkapan layar masuk ke build/uji.
 """
 import ctypes, hashlib, http.server, json, os, pathlib, subprocess, sys, threading, time, urllib.parse, winreg
@@ -119,7 +119,7 @@ if nama == 'sumber':        # browser dikenali dari pendaftarannya di Windows, b
                        capture_output=True, text=True, timeout=30, env={**os.environ, 'PYTHONPATH': '.'})
     cek('mengenali browser', r.stdout.split() == ['True', 'False', 'False', 'firefox'], (r.stdout, r.stderr[-500:]))
 log = open(hasil / f'{nama}.log', 'w', encoding='utf-8')
-putar = subprocess.Popen([sys.executable, 'pemasang/uji_pemutar.py'], stdout=subprocess.PIPE, stderr=log, text=True)
+putar = subprocess.Popen([sys.executable, 'uji/uji_pemutar.py'], stdout=subprocess.PIPE, stderr=log, text=True)
 susur = None
 try:
     cek('pemutar tiruan', putar.stdout.readline().strip() == 'mulai')

@@ -1,7 +1,7 @@
 """Uji jendela sambutan, tombol pasang tambahan, dan pembaruan otomatis di Windows (dipakai GitHub Actions), dengan rilis
 tiruan di komputer ini sendiri.
 
-    python pemasang/uji_pembaruan.py SUSUR.EXE PEMASANG_BARU PEMASANG_ROMAJI
+    python uji/uji_pembaruan.py SUSUR.EXE PEMASANG_BARU PEMASANG_ROMAJI
 """
 import ctypes, hashlib, http.server, json, os, pathlib, subprocess, sys, threading, time, winreg
 from ctypes import wintypes
@@ -139,7 +139,7 @@ p.kill()
 p.wait()
 
 # buka otomatis: diatur seperti Task Manager, dan pilihannya tetap setelah pembaruan
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'kode'))
 import mulai
 mulai.POLA = str(pathlib.Path(susur).with_name('Susur.lnk'))
 lnk = pathlib.Path(mulai.ENTRI)

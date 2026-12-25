@@ -11,7 +11,7 @@ RILIS = 'https://api.github.com/repos/madlest/susur-lyrics/releases/latest'
 UNDUHAN = 'https://github.com/madlest/susur-lyrics/releases/download/'
 AWAL, JEDA, ULANG = 60, 12 * 3600, 3600     # detik: sebelum pemeriksaan pertama, di antaranya, dan setelah gagal
 uji = re.fullmatch(r'(http://127\.0\.0\.1:\d+/)[\w.-]+', os.environ.get('SUSUR_UJI_RILIS', ''))
-if uji:         # dipakai pemasang/uji_pembaruan.py; hanya bisa menunjuk ke komputer ini sendiri
+if uji:         # dipakai uji/uji_pembaruan.py; hanya bisa menunjuk ke komputer ini sendiri
     RILIS, UNDUHAN, AWAL = uji[0], uji[1], 3
 FOLDER = os.path.expanduser('~/.cache/susur/pembaruan')
 DICOBA = os.path.join(FOLDER, 'dicoba.json')

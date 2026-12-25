@@ -57,7 +57,7 @@ cd susur-lyrics
 
 On Arch the packages are `python-gobject python-cairo gtk3 libwnck3 gtk-layer-shell`; on Fedora, `python3-gobject python3-cairo gtk3 libwnck3 gtk-layer-shell`. Neither has been tested.
 
-`pasang.sh` ("install") sets up autostart, a menu entry, and `pykakasi` and `pypinyin` through `pip` or `uv`. Run it again if you move the folder. To run Susur without installing, use `/usr/bin/python3 susur.py`. `./buat-deb.sh` ("build deb") builds the `.deb` packages in the `dist` folder.
+`pasang.sh` ("install") sets up autostart, a menu entry, and `pykakasi` and `pypinyin` through `pip` or `uv`. Run it again if you move the folder. To run Susur without installing, use `/usr/bin/python3 susur.py`. `./pemasang/buat-deb.sh` ("build deb") builds the `.deb` packages in the `dist` folder.
 
 If you switch from `pasang.sh` to the `.deb` package, delete the old entries first:
 
@@ -100,7 +100,7 @@ These choices are remembered for that song and take priority over every other so
 
 ## Settings
 
-Everything is in the settings window, and stored in `~/.config/susur/config.toml`. You can also edit that file; changes apply right away. The full list is in `SETTINGS` in `susur.py`.
+Everything is in the settings window, and stored in `~/.config/susur/config.toml`. You can also edit that file; changes apply right away. The full list is in `SETTINGS` in `kode/utama.py`.
 
 A few that people often look for:
 

@@ -38,12 +38,12 @@ jobs:
           pip install --no-deps --only-binary :all: --target build/sudachi -r pemasang/sudachi.txt
           rm -rf build/lib/bin build/sudachi/bin
       - name: Uji dari kode sumber
-        run: python pemasang/uji.py sumber python susur.py
+        run: python uji/uji.py sumber python susur.py
       - name: Bungkus
         if: success() || failure()
         shell: bash
         run: |
-          versi=$(sed -n 's/^versi=//p' buat-deb.sh)
+          versi=$(sed -n 's/^versi=//p' pemasang/buat-deb.sh)
           python pemasang/ikon.py
           pyinstaller --noconfirm pemasang/susur.spec
           mkdir -p build/licenses/gtk
@@ -55,7 +55,7 @@ jobs:
           isi=()
           # pemasang Susur hanya menerima file tambahan dengan hash ini, jadi rilis harus memakai semuanya dari hasil yang sama
           for t in Romaji Sudachi; do
-            n=$(sed -n "s/^versi_${t,}=\([^ ]*\).*/\1/p" buat-deb.sh)
+            n=$(sed -n "s/^versi_${t,}=\([^ ]*\).*/\1/p" pemasang/buat-deb.sh)
             MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$n" "pemasang\\susur-${t,}.iss"
             isi+=("/DVersi$t=$n" "/DHash$t=$(sha256sum "dist/susur-${t,}-$n-setup.exe" | cut -d' ' -f1)")
           done
@@ -67,7 +67,7 @@ jobs:
         if: success() || failure()
         run: |
           $versi = @{}
-          foreach ($b in Get-Content buat-deb.sh) { if ($b -match '^(versi|versi_romaji|versi_sudachi)=(\S+)') { $versi[$Matches[1]] = $Matches[2] } }
+          foreach ($b in Get-Content pemasang/buat-deb.sh) { if ($b -match '^(versi|versi_romaji|versi_sudachi)=(\S+)') { $versi[$Matches[1]] = $Matches[2] } }
           $harapan = @{ 'dist\susur\susur.exe' = $versi.versi; "dist\susur-$($versi.versi)-setup.exe" = $versi.versi
                         "dist\susur-romaji-$($versi.versi_romaji)-setup.exe" = $versi.versi_romaji
                         "dist\susur-sudachi-$($versi.versi_sudachi)-setup.exe" = $versi.versi_sudachi }
@@ -86,8 +86,8 @@ jobs:
           foreach ($f in Get-ChildItem dist\*-setup.exe) { Start-Process $f.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
           $app = "$env:LOCALAPPDATA\Programs\Susur"
           Get-ChildItem $app; Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Susur*
-          python pemasang\uji.py terpasang "$app\susur.exe"; $kode = $LASTEXITCODE
-          python pemasang\uji_pembaruan.py "$app\susur.exe" build\baru\susur-99.0.0-setup.exe (Get-Item dist\susur-romaji-*-setup.exe).FullName; $kode += $LASTEXITCODE
+          python uji\uji.py terpasang "$app\susur.exe"; $kode = $LASTEXITCODE
+          python uji\uji_pembaruan.py "$app\susur.exe" build\baru\susur-99.0.0-setup.exe (Get-Item dist\susur-romaji-*-setup.exe).FullName; $kode += $LASTEXITCODE
           foreach ($f in @((Get-ChildItem "$app\lib\unins*.exe").FullName) + "$app\unins000.exe") { Start-Process $f '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
           Start-Sleep 3
           if (Test-Path "$app\susur.exe") { throw 'susur.exe masih ada setelah dihapus' }

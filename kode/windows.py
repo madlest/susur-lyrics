@@ -1,7 +1,7 @@
 """Bagian khusus Windows: membaca pemutar, klik tembus, dan mencegah Susur berjalan dua kali.
 
 Pemutar dibaca lewat System Media Transport Controls (SMTC), yang juga dipakai panel media Windows.
-Isinya disajikan seperti MPRIS, supaya susur.py memperlakukan kedua sistem dengan cara yang sama.
+Isinya disajikan seperti MPRIS, supaya utama.py memperlakukan kedua sistem dengan cara yang sama.
 """
 import asyncio, ctypes, functools, re, sys, threading, time, winreg
 from ctypes import wintypes

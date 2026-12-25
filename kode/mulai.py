@@ -44,7 +44,7 @@ def entri():
 
 def baru():
     kutip = lambda s: '"' + re.sub(r'(["`$\\])', r'\\\\\1', s).replace('%', '%%') + '"'
-    program = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'susur.py')
+    program = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'susur.py')
     return ('[Desktop Entry]\nType=Application\nName=Susur\nComment=Appears when a song plays\n'
             f'Comment[id]=Muncul saat lagu diputar\nIcon=susur\nExec={kutip(sys.executable)} {kutip(program)}\n')
 

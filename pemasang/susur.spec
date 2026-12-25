@@ -17,7 +17,7 @@ modul = {m for m in modul if m.split('.')[0] in sys.stdlib_module_names}
 assert modul and os.path.isdir('build/sudachi'), 'build/lib atau build/sudachi kosong'
 
 # nama dan versi yang tampil di Properties; versinya sama dengan paket .deb dan pemasangnya
-with open(os.path.join(SPECPATH, '..', 'buat-deb.sh'), encoding='utf-8') as h:
+with open(os.path.join(SPECPATH, 'buat-deb.sh'), encoding='utf-8') as h:
     versi = re.search(r'^versi=([\d.]+)', h.read(), re.M)[1]
 nomor = tuple([*map(int, versi.split('.')), 0, 0, 0][:4])
 keterangan = VSVersionInfo(ffi=FixedFileInfo(filevers=nomor, prodvers=nomor), kids=[
@@ -28,7 +28,7 @@ keterangan = VSVersionInfo(ffi=FixedFileInfo(filevers=nomor, prodvers=nomor), ki
     VarFileInfo([VarStruct('Translation', [0x409, 1200])])])
 
 # python3.dll dibutuhkan modul abi3 milik Sudachi
-a = Analysis(['../susur.py'], pathex=['..'], binaries=[(os.path.join(sys.base_prefix, 'python3.dll'), '.')],
+a = Analysis(['../susur.py'], pathex=['../kode'], binaries=[(os.path.join(sys.base_prefix, 'python3.dll'), '.')],
              datas=[('../build/susur.png', '.')], hiddenimports=['romaji', *sorted(modul)],
              hooksconfig={'gi': {'icons': ['Adwaita'], 'themes': ['Adwaita'], 'languages': ['id'],
                                  'module-versions': {'Gtk': '3.0', 'Gdk': '3.0', 'PangoCairo': '1.0'}}},

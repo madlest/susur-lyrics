@@ -12,7 +12,7 @@ tanggal_sudachi=1798207200
 pembuat='Madlest <46026019+madlest@users.noreply.github.com>'
 situs=https://github.com/madlest/susur-lyrics
 
-folder=$(dirname "$(readlink -f "$0")")
+folder=$(dirname "$(dirname "$(readlink -f "$0")")")
 dist=$folder/dist
 python=/usr/bin/python3
 pypi=https://files.pythonhosted.org/packages
@@ -53,7 +53,8 @@ bungkus() {   # bungkus PAKET VERSI [ARSITEKTUR]
 
 # --- susur ---
 a=$kerja/susur
-install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,lagu,gaya,pemutar,pengaturan,sambutan,panduan,mulai,bahasa,romaji,suara,tray}.py
+install -Dm644 -t "$a/usr/share/susur" "$folder"/susur.py
+install -Dm644 -t "$a/usr/share/susur/kode" "$folder"/kode/{utama,sumber,lagu,gaya,pemutar,pengaturan,sambutan,panduan,mulai,bahasa,romaji,suara,tray}.py
 install -Dm644 -t "$a/usr/share/doc/susur" "$folder"/README.md "$folder"/README.id.md
 install -Dm644 -t "$a/usr/share/doc/susur/docs" "$folder"/docs/guide.md "$folder"/docs/guide.id.md
 install -Dm644 -t "$a/usr/share/icons/hicolor/scalable/apps" "$folder"/ikon/susur.svg

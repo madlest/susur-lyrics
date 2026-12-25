@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tulisan Latin untuk lirik Jepang (romaji), Korea, dan Mandarin (pinyin) yang tidak disertai dari sumbernya.
 
-Dijalankan susur.py sebagai proses terpisah, karena memuat kamus bisa menahan animasi.
+Dijalankan utama.py sebagai proses terpisah, karena memuat kamus bisa menahan animasi.
 Masukan dan keluaran: daftar baris lirik dalam JSON; masukannya boleh {"baris": [...], "baca": [...], "sudachi": false} kalau
 ada romaji per suku kata dari Netease, yang lalu disambung per kata. Korea tidak butuh apa-apa. Jepang butuh pykakasi dan
 Mandarin butuh pypinyin, dari paket susur-romaji atau dipasang sendiri di HOME:
@@ -13,7 +13,7 @@ import functools, importlib.util, json, os, re, sys, unicodedata
 
 # di Windows, Susur dibungkus menjadi susur.exe
 LIB = [os.path.join(os.path.dirname(sys.executable if getattr(sys, 'frozen', False) else
-                                    os.path.realpath(__file__)), 'lib'),
+                                    os.path.dirname(os.path.realpath(__file__))), 'lib'),
        os.path.expanduser('~/.local/share/susur/lib')]
 JEPANG = re.compile('[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff々]')
 KANA = re.compile('[\u3041-\u3096\u30a1-\u30fa]')
