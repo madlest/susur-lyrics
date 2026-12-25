@@ -73,3 +73,9 @@ Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hany
 rm ~/.config/autostart/susur.desktop ~/.local/share/applications/susur.desktop
 rm -r ~/.local/share/susur ~/.config/susur ~/.cache/susur
 ```
+
+## Tentang proyek ini
+
+Susur awalnya proyek pribadi, dan dibuat dengan cara *vibe coding*: kodenya ditulis oleh AI (Claude) dari arahan dan percobaan saya. Jadi wajar kalau ada bagian yang janggal atau belum teruji di komputer lain.
+
+Silakan disalin, diubah, atau ditulis ulang sesuka Anda, tanpa perlu minta izin. Lisensinya [MIT](LICENSE): cukup sertakan isi file lisensinya kalau kodenya dibagikan lagi.
