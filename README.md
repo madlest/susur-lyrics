@@ -22,16 +22,18 @@ Klik biasa menembus notch ke jendela di bawahnya. Tahan **Ctrl** dengan kursor d
 | Tarik tepi notch | ubah ukuran; tepi yang menempel ke layar tidak bisa ditarik |
 | Tarik bagian tengah | geser notch di sepanjang sisi layar |
 | Tarik bagian tengah menjauh dari sisi layar | lepaskan notch |
-| Tarik notch sampai kursor di tepi layar | tempelkan ke sisi itu |
+| Tarik notch sampai menyentuh tepi layar | tempelkan ke sisi itu |
 | Geser notch di sepanjang sisi sampai melewati pojok | pindahkan ke sisi sebelahnya |
 | Gulir | ubah ukuran huruf |
 | Tombol di kiri | lagu sebelumnya, jeda, lagu berikutnya (lebar minimal 190); kalau ditarik, notch yang bergeser |
 | Ikon gear | buka pengaturan |
+| Ikon dua panah | sembunyikan notch; yang tersisa pegangan kecil di sisi layar, klik tanpa Ctrl untuk memunculkannya lagi |
+| Ikon silang | tutup notch; buka lagi dari menu aplikasi |
 | Ikon pin | selalu paling atas, atau hilang saat tertutup jendela lain |
 
-Pengaturan juga bisa dibuka dari menu aplikasi, termasuk saat notch tidak terlihat.
+Pengaturan juga bisa dibuka dari menu aplikasi, termasuk saat notch tidak terlihat. Di sana juga ada saklar sembunyi dan tombol tutup, untuk notch yang terlalu kecil untuk memuat ikonnya.
 
-Notch bisa menempel di sisi atas, bawah, kiri, atau kanan layar, atau bebas. Di atas ia menutupi panel; di sisi lain ia menghindari panel. Ukuran dan posisinya diingat untuk tiap sisi di `~/.config/lirik-notch/sisi.json`.
+Notch bisa menempel di sisi atas, bawah, kiri, atau kanan layar, atau bebas. Di atas ia menutupi panel; di sisi lain ia menghindari panel. Ukuran dan posisinya diingat untuk tiap sisi di `~/.config/lirik-notch/sisi.json`. Di kiri dan kanan, ukuran yang lebih pendek dari 60 piksel tidak diingat.
 
 Pada notch yang pendek, judul lalu romaji otomatis tidak ditampilkan supaya baris lirik tetap muat.
 

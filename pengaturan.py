@@ -33,6 +33,7 @@ KOLOM = [[
     ('Posisi dan ukuran', [
         ('edge', 'Menempel di', 'pilihan', [('top', 'Atas'), ('bottom', 'Bawah'), ('left', 'Kiri'),
                                             ('right', 'Kanan'), ('free', 'Bebas')]),
+        ('collapsed', 'Sembunyikan notch', 'saklar'),
         ('pinned', 'Selalu paling atas', 'saklar'),
         ('movable', 'Bisa digeser (Ctrl + tarik)', 'saklar'),
         ('x', 'Dari kiri layar', 'angka', -30000, 30000, 1, 0),
@@ -327,10 +328,11 @@ class Daftar(Gtk.ScrolledWindow):
 
 class Pengaturan(Gtk.Window):
     def __init__(self, get, set_, bawaan, ambil_gaya, pakai_gaya, presets, simpan_presets,
-                 pemutar, ikuti, layanan, nama_layanan):
+                 pemutar, ikuti, layanan, nama_layanan, tutup):
         """get(): nilai sekarang (dict). set_(nama, nilai): pakai dan simpan.
         bawaan(): kembalikan semuanya. ambil_gaya() dan pakai_gaya(preset): untuk slot preset.
-        pemutar(): [(id, nama, diikuti)]. ikuti(id, menyala). layanan(): [(kode, menyala)]."""
+        pemutar(): [(id, nama, diikuti)]. ikuti(id, menyala). layanan(): [(kode, menyala)].
+        tutup(): hentikan notch."""
         super().__init__(title='Pengaturan Lirik Notch')
         self.get, self.set_, self.bawaan, self.busy = get, set_, bawaan, False
         # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
@@ -392,9 +394,16 @@ class Pengaturan(Gtk.Window):
                         for i, data in enumerate(presets)]
         for p in self.presets:
             baris.pack_start(p, True, True, 0)
-        tombol = Gtk.Button(label='Kembalikan ke bawaan', margin_top=12)
+        baris = Gtk.Box(spacing=10, homogeneous=True, margin_top=12)
+        luar.pack_start(baris, False, False, 0)
+        tombol = Gtk.Button(label='Kembalikan ke bawaan')
         tombol.connect('clicked', self.tanya_bawaan)
-        luar.pack_start(tombol, False, False, 0)
+        baris.pack_start(tombol, True, True, 0)
+        tombol = Gtk.Button(label='Tutup notch')
+        tombol.connect('clicked', lambda _: tanya(
+            self, 'Tutup notch?', 'Notch berhenti berjalan. Buka lagi dari "Lirik Notch" di menu aplikasi.',
+            'Tutup', tutup))
+        baris.pack_start(tombol, True, True, 0)
         self.sync()
         luar.show_all()
 
