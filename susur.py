@@ -98,8 +98,8 @@ SETTINGS = {
     'anim': (0.30, angka(0.01, 10)),        # lama pergantian baris (detik)
     'padding': (18, angka(0, 5000)),        # jarak teks dari tepi kiri dan kanan
     'title': (True, saklar),                # judul lagu di bagian atas notch
-    'romaji': (True, saklar),               # romaji di bawah baris aktif
-    'romaji_only': (False, saklar),         # romaji menggantikan tulisan Jepang
+    'romaji': (True, saklar),               # romaji, romanisasi Korea, atau pinyin di bawah baris aktif
+    'romaji_only': (False, saklar),         # hanya itu yang tampil, tanpa tulisan aslinya
     'scroll': (True, saklar),               # baris panjang bergeser; False: mengecil agar muat
     'movable': (True, saklar),              # bisa digeser dengan Ctrl + tarik
     'collapsed': (False, saklar),           # disembunyikan: tinggal pegangan kecil di sisi layar
@@ -381,7 +381,7 @@ def fetch(turn, key, track, settle):
         if not n:
             GLib.idle_add(searched, turn, bool(shown))
         if (shown and cfg.romaji and not made and not any(shown[2])
-                and any(map(sumber.KANA.search, shown[1]))):
+                and any(map(sumber.BUKAN_LATIN.search, shown[1]))):
             made = True
             roman = make_romaji(shown[1])
             if roman:
@@ -389,7 +389,7 @@ def fetch(turn, key, track, settle):
 
 
 def make_romaji(texts):
-    """Romaji buatan sendiri, di proses terpisah supaya animasi tidak tertahan."""
+    """Romaji, romanisasi Korea, atau pinyin buatan sendiri, di proses terpisah supaya animasi tidak tertahan."""
     try:
         if WINDOWS:
             command = [sys.executable, *([] if getattr(sys, 'frozen', False) else [__file__]), '--romaji']
@@ -401,9 +401,9 @@ def make_romaji(texts):
         roman = json.loads(r.stdout)
         return roman if len(roman) == len(texts) else None
     except subprocess.CalledProcessError as e:
-        print(tr('Gagal membuat romaji:'), e.stderr.strip()[-200:], file=sys.stderr)
+        print(tr('Gagal membuat romanisasi:'), e.stderr.strip()[-200:], file=sys.stderr)
     except (OSError, subprocess.TimeoutExpired, ValueError) as e:
-        print(tr('Gagal membuat romaji:'), e, file=sys.stderr)
+        print(tr('Gagal membuat romanisasi:'), e, file=sys.stderr)
     return None
 
 

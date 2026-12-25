@@ -15,6 +15,7 @@ TAG = re.compile(r'\[(\d+):(\d+)(?:[.:](\d+))?\]')
 OFFSET = re.compile(r'(?im)^\s*\[offset:\s*([+-]?\d+)\s*\]')
 KATA = re.compile(r'<\d+:\d+(?:[.:]\d+)?>\s?')         # waktu per kata di dalam baris
 KANA = re.compile('[\u3041-\u3096\u30a1-\u30fa]')     # pembeda lagu Jepang dari Mandarin
+BUKAN_LATIN = re.compile('[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3]')     # Jepang, Mandarin, Korea
 TERPANJANG = 3600       # detik; yang lebih panjang pasti bukan lagu, dan ditolak lrclib
 SELISIH = 3             # beda durasi yang masih dianggap rekaman yang sama
 Lagu = collections.namedtuple('Lagu', 'artis judul album durasi')

@@ -1,7 +1,7 @@
 # Dijalankan oleh .github/workflows/windows.yml: pyinstaller pemasang/susur.spec
 import ast, glob, sys
 
-# pykakasi dipasang terpisah (susur-romaji), jadi PyInstaller tidak tahu modul bawaan Python yang dipakainya
+# pykakasi dan pypinyin dipasang terpisah (susur-romaji), jadi PyInstaller tidak tahu modul bawaan Python yang dipakainya
 modul = set()
 for f in glob.glob('build/lib/**/*.py', recursive=True):
     with open(f, encoding='utf-8') as h:
@@ -16,6 +16,6 @@ assert modul, 'build/lib kosong'
 a = Analysis(['../susur.py'], pathex=['..'], hiddenimports=['romaji', *sorted(modul)],
              hooksconfig={'gi': {'icons': ['Adwaita'], 'themes': ['Adwaita'], 'languages': ['id'],
                                  'module-versions': {'Gtk': '3.0', 'Gdk': '3.0', 'PangoCairo': '1.0'}}},
-             excludes=['tkinter', 'pykakasi', 'wrapt', 'deprecated', 'jaconv'])
+             excludes=['tkinter', 'pykakasi', 'pypinyin', 'wrapt', 'deprecated', 'jaconv'])
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name='susur', console=False, icon='../build/susur.ico')
 COLLECT(exe, a.binaries, a.datas, name='susur')

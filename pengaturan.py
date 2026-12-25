@@ -10,8 +10,8 @@ from bahasa import tr
 KOLOM = [[
     ('Lirik', [
         ('title', 'Tampilkan panel judul', 'saklar'),
-        ('romaji', 'Romaji', 'saklar'),
-        ('romaji_only', 'Hanya romaji, tanpa tulisan Jepang', 'saklar'),
+        ('romaji', 'Romanisasi (romaji, pinyin)', 'saklar'),
+        ('romaji_only', 'Hanya romanisasi, tanpa tulisan asli', 'saklar'),
         ('scroll', 'Baris panjang bergeser mengikuti lagu', 'saklar'),
         ('offset', 'Geser waktu lirik (detik)', 'angka', -600, 600, 0.1, 2),
     ]),

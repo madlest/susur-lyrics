@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pasang Susur: autostart, entri menu, dan pykakasi. Aman dijalankan berulang kali,
+# Pasang Susur: autostart, entri menu, pykakasi, dan pypinyin. Aman dijalankan berulang kali,
 # dan perlu dijalankan lagi kalau folder ini dipindah. Pengaturan yang ada tidak diubah.
 set -eu
 folder=$(dirname "$(readlink -f "$0")")
@@ -18,17 +18,17 @@ if ! "$python" -c 'import tomllib, gi, cairo; gi.require_version("Gtk", "3.0"); 
     exit 1
 fi
 
-if [ -d "$lib/pykakasi" ]; then
-    echo 'pykakasi sudah ada'
+if [ -d "$lib/pykakasi" ] && [ -d "$lib/pypinyin" ]; then
+    echo 'pykakasi dan pypinyin sudah ada'
 else
     mkdir -p "$lib"
     if command -v uv >/dev/null; then
-        uv pip install --quiet --python "$python" --target "$lib" pykakasi || gagal=1
+        uv pip install --quiet --python "$python" --target "$lib" pykakasi pypinyin || gagal=1
     else
-        "$python" -m pip install --quiet --target "$lib" pykakasi || gagal=1
+        "$python" -m pip install --quiet --target "$lib" pykakasi pypinyin || gagal=1
     fi
     if [ -n "${gagal:-}" ]; then
-        echo 'pykakasi gagal dipasang. Notch tetap jalan, tetapi romaji hanya ada kalau sumber liriknya punya.'
+        echo 'pykakasi dan pypinyin gagal dipasang. Notch tetap jalan, tetapi romaji dan pinyin hanya ada kalau sumber liriknya punya.'
     fi
 fi
 
