@@ -3,7 +3,7 @@
     python pemasang/uji.py NAMA PERINTAH...     misalnya: uji.py sumber python susur.py
 Tangkapan layar masuk ke build/uji.
 """
-import ctypes, hashlib, os, pathlib, subprocess, sys, time
+import ctypes, hashlib, os, pathlib, subprocess, sys, time, winreg
 from ctypes import wintypes
 from PIL import ImageGrab
 
@@ -15,6 +15,7 @@ user32.WindowFromPoint.argtypes, user32.WindowFromPoint.restype = [wintypes.POIN
 user32.FindWindowW.restype = wintypes.HWND
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.c_void_p]
+user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 gagal = []
 
 
@@ -26,6 +27,27 @@ def cek(apa, ya, ket=''):
 
 def foto(n):
     ImageGrab.grab(include_layered_windows=True).save(hasil / f'{nama}-{n}.png')
+
+
+def kotak(hwnd):
+    r = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(r))
+    return r
+
+
+def halaman(hwnd, nomor):
+    """Klik satu baris di menu kiri jendela pengaturan."""
+    r = kotak(hwnd)
+    user32.SetCursorPos(r.left + 90, r.top + 68 + 38 * nomor)
+    time.sleep(0.2)
+    user32.mouse_event(2, 0, 0, 0, 0)
+    user32.mouse_event(4, 0, 0, 0, 0)
+    time.sleep(0.8)
+
+
+def tema(terang):
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as k:
+        winreg.SetValueEx(k, 'AppsUseLightTheme', 0, winreg.REG_DWORD, int(terang))
 
 
 # lirik ditaruh di simpanan, supaya uji ini tidak bergantung pada jaringan
@@ -86,11 +108,34 @@ try:
     time.sleep(3)
     foto('3-pengaturan')
     cek('perintah kedua keluar sendiri', kedua.returncode == 0)
-    cek('jendela pengaturan', user32.FindWindowW(None, 'Susur Settings'))
+    atur = user32.FindWindowW(None, 'Susur Settings')
+    cek('jendela pengaturan', atur)
+    r, layar, n = kotak(atur), wintypes.RECT(), kotak(notch)
+    user32.SystemParametersInfoW(0x30, 0, ctypes.byref(layar), 0)       # layar tanpa taskbar
+    cek('jendela pengaturan muat di layar', r.top >= layar.top and r.bottom <= layar.bottom + 8
+        and r.left >= layar.left - 8 and r.right <= layar.right + 8, (r.left, r.top, r.right, r.bottom, layar.bottom))
+    cek('tidak tertutup notch', r.top >= n.bottom, (r.top, n.bottom))
+    for i in (1, 2, 5):
+        halaman(atur, i)
+        foto(f'3-halaman-{i}')
     config.write_text(config.read_text(encoding='utf-8') + 'language = "id"\n', encoding='utf-8')
     time.sleep(2.5)
     foto('4-indonesia')
-    cek('ganti bahasa', user32.FindWindowW(None, 'Pengaturan Susur'))
+    atur = user32.FindWindowW(None, 'Pengaturan Susur')
+    cek('ganti bahasa', atur)
+    user32.PostMessageW(atur, 0x10, 0, 0)       # tutup, lalu buka lagi dengan tema gelap
+    time.sleep(1)
+    cek('jendela pengaturan ditutup', not user32.FindWindowW(None, 'Pengaturan Susur'))
+    tema(False)
+    subprocess.run([*perintah, '--pengaturan'], timeout=20)
+    time.sleep(2)
+    atur = user32.FindWindowW(None, 'Pengaturan Susur')
+    halaman(atur, 3)
+    foto('5-gelap')
+    r = kotak(atur)
+    warna = ImageGrab.grab(include_layered_windows=True).getpixel((r.right - 40, r.bottom - 40))
+    cek('tema gelap', max(warna) < 90, warna)
+    tema(True)
     cek('masih berjalan', susur.poll() is None, susur.poll())
     if nama == 'terpasang':     # susur-romaji ikut dipasang
         r = subprocess.run([*perintah, '--romaji'], input='["\\u591c\\u7a7a\\u306b\\u661f\\u304c\\u5149\\u308b", "\\uc0ac\\ub791\\ud574", "\\u6211\\u7231\\u4f60\\u4eec\\u5927\\u5bb6\\u7684\\u5fc3\\u591c\\u7a7a"]',

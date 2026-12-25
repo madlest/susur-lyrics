@@ -44,7 +44,7 @@ Differences from Linux:
 
 - Susur follows the players that appear in the Windows media controls. Players that don't report the position of the song are not shown.
 - `.lrc` files next to the song are not used, because Windows doesn't tell Susur which file is playing.
-- The settings window has no button to pick a color from the screen.
+- The settings window follows the look of Windows, including dark mode and the accent color, and has no button to pick a color from the screen.
 
 To uninstall, close Susur and remove "Susur romaji" and then "Susur" in the Windows settings, under installed apps. Your settings stay in the `.config\susur` and `.cache\susur` folders inside your user folder.
 

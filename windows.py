@@ -3,7 +3,7 @@
 Pemutar dibaca lewat System Media Transport Controls (SMTC), yang juga dipakai panel media Windows.
 Isinya disajikan seperti MPRIS, supaya susur.py memperlakukan kedua sistem dengan cara yang sama.
 """
-import asyncio, ctypes, re, sys, threading, time
+import asyncio, ctypes, re, sys, threading, time, winreg
 from ctypes import wintypes
 
 from gi.repository import GLib
@@ -135,6 +135,7 @@ for f, hasil, *isi in (
         (user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int),
         (user32.AllowSetForegroundWindow, wintypes.BOOL, wintypes.DWORD),
         (dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD),
+        (dwmapi.DwmSetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD),
         (kernel32.CreateMutexW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR),
         (kernel32.CreateEventW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR),
         (kernel32.SetEvent, wintypes.BOOL, wintypes.HANDLE),
@@ -199,6 +200,32 @@ def tertutup(sendiri, box, skala):
 
     user32.EnumWindows(PERIKSA(periksa), 0)
     return bool(kena)
+
+
+# ---------- tema ----------
+def registri(kunci, nama):
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion' + kunci) as k:
+            return winreg.QueryValueEx(k, nama)[0]
+    except OSError:
+        return None
+
+
+def tema():
+    """(True kalau aplikasi memakai tema gelap, warna aksen '#rrggbb' atau None)."""
+    gelap = registri(r'\Themes\Personalize', 'AppsUseLightTheme') == 0
+    # delapan warna RGBA dari terang ke gelap; seperti Windows 11, tema gelap memakai yang lebih terang
+    palet = registri(r'\Explorer\Accent', 'AccentPalette')
+    awal = 4 if gelap else 16
+    return gelap, '#' + palet[awal:awal + 3].hex() if isinstance(palet, bytes) and len(palet) >= 32 else None
+
+
+def kepala_gelap(hwnd):
+    """Kepala jendela ikut gelap kalau temanya gelap."""
+    ya = ctypes.c_int(tema()[0])
+    if hwnd:        # 19: nomor yang dipakai Windows 10 sebelum versi 2004
+        dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(ya), 4) and \
+            dwmapi.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(ya), 4)
 
 
 # ---------- satu notch saja ----------

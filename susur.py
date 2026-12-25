@@ -14,6 +14,8 @@ WINDOWS = sys.platform == 'win32'
 if '--romaji' in sys.argv:      # dipanggil make_romaji() di Windows, karena susur.exe tidak bisa menjalankan file .py
     import romaji
     sys.exit(romaji.main())
+if WINDOWS:     # kepala jendela asli Windows, bukan buatan GTK
+    os.environ['GTK_CSD'] = '0'
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
@@ -85,7 +87,7 @@ SETTINGS = {
     'y': (0, bulat(-30000, 30000)),         # jarak dari atas layar
     'width': (365, bulat(40, 10000)),
     'height': (128, bulat(16, 10000)),
-    'font': ('M PLUS 1 Code', teks),
+    'font': ('Segoe UI' if WINDOWS else 'M PLUS 1 Code', teks),
     'size': (15, angka(1, 500)),            # ukuran huruf baris aktif (piksel)
     'offset': (0.0, angka(-600, 600)),      # naikkan jika lirik telat, turunkan jika mendahului
     'background': ([0, 0, 0, 0.92], warna),                 # merah, hijau, biru, kepekatan
@@ -1087,6 +1089,11 @@ class Notch(Gtk.Window):
             lay = Pango.Layout.new(self.pango)
             lay.set_text(s, -1)
             fd = Pango.FontDescription(cfg.font + ' Bold')
+            if WINDOWS:     # tanpa ini Windows bisa memilih huruf serif untuk Jepang, Mandarin, dan Korea
+                cjk = ['Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic']
+                if not any(map(sumber.KANA.search, st['texts'])):
+                    cjk[:2] = cjk[1::-1]
+                fd.set_family(','.join([fd.get_family() or 'Segoe UI', *cjk]))
             fd.set_absolute_size(cfg.size * size * Pango.SCALE)
             lay.set_font_description(fd)
             if not full and lay.get_pixel_size()[0] * fit > room:
@@ -1392,10 +1399,12 @@ def reconfigure():
 def retranslate():
     """Buka ulang jendela pengaturan dalam bahasa yang baru, di tempat yang sama."""
     if settings and settings.bahasa != bahasa.kode:
-        place = settings.get_position()
+        place, size = settings.get_position(), settings.get_size()
         settings.destroy()
         open_settings()
         settings.move(*place)
+        if WINDOWS:
+            settings.resize(*size)
     return False
 
 
@@ -1454,6 +1463,24 @@ def set_size(size):
     return new
 
 
+def settings_beside_notch():
+    """Taruh jendela pengaturan di tengah daerah layar yang tidak ditempati notch."""
+    free = win.area()[1]
+    x1, y1, x2, y2 = free.x, free.y, free.x + free.width, free.y + free.height
+    x, y, w, h = win.box
+    if cfg.edge == 'top':
+        y1 = max(y1, y + h)
+    elif cfg.edge == 'bottom':
+        y2 = min(y2, y)
+    elif cfg.edge == 'left':
+        x1 = max(x1, x + w)
+    elif cfg.edge == 'right':
+        x2 = min(x2, x)
+    w, h = min(settings.LEBAR, x2 - x1 - 24), max(320, min(settings.TINGGI, y2 - y1 - 56))    # 56: kepala jendela dan jarak
+    settings.set_default_size(w, h)
+    settings.move(x1 + (x2 - x1 - w) // 2, max(free.y, y1 + (y2 - y1 - h - 32) // 2))
+
+
 def open_settings(when=0):
     """when: waktu klik; tanpa itu jendela bisa muncul di belakang jendela lain."""
     global settings
@@ -1504,6 +1531,8 @@ def open_settings(when=0):
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
                               {k: v[0] for k, v in sumber.LAYANAN.items()}, close_notch)
         settings.connect('destroy', closed)
+        if WINDOWS:
+            settings_beside_notch()
     settings.realize()
     if WINDOWS:
         settings.present()

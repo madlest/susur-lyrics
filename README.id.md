@@ -42,7 +42,7 @@ Bedanya dengan Linux:
 
 - Susur mengikuti pemutar yang muncul di kontrol media Windows. Pemutar yang tidak melaporkan posisi lagunya tidak ditampilkan.
 - File `.lrc` di sebelah lagu tidak dipakai, karena Windows tidak memberi tahu file mana yang diputar.
-- Jendela pengaturan tidak punya tombol untuk mengambil warna dari layar.
+- Jendela pengaturan mengikuti gaya Windows, termasuk mode gelap dan warna aksen, tetapi tidak punya tombol untuk mengambil warna dari layar.
 
 Untuk menghapusnya, tutup Susur, lalu hapus "Susur romaji" dan kemudian "Susur" di pengaturan Windows, bagian aplikasi terpasang. Pengaturan Anda tertinggal di folder `.config\susur` dan `.cache\susur` di dalam folder pengguna.
 
