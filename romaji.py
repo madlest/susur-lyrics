@@ -97,7 +97,14 @@ def rapikan(s):
 def jepang():
     import pykakasi
     convert = pykakasi.kakasi().convert
-    return lambda line: ' '.join(r for _, r in kata(convert, line) if r)
+
+    def baca(line):
+        out = kata(convert, line)
+        # kamus membaca 愛してる sebagai "itoshiteru"; itoshi hanya benar untuk 愛しい dan bentuknya
+        out = [(o, re.sub('^itoshi', 'aishi', r) if re.match('愛し([てたまちなよ]|$)', o) else r) for o, r in out]
+        return ' '.join(r for _, r in out if r)
+
+    return baca
 
 
 def mandarin():
@@ -111,7 +118,8 @@ def mandarin():
                     baca[x.end() - 1] = bunyi
         return ' ' + ' '.join(baca) + ' '
 
-    return lambda line: re.sub(KANJI.pattern + '+', deret, line).translate(TANDA)
+    # の di lirik Mandarin hanya gaya menulis 的
+    return lambda line: re.sub(KANJI.pattern + '+', deret, line.replace('の', '的')).translate(TANDA)
 
 
 # ---------- Korea: Revised Romanization, menurut bunyi dan bukan menurut ejaan ----------
@@ -179,10 +187,6 @@ def korea(line):
     return HANGUL.sub(kata_korea, line).translate(TANDA)
 
 
-def muat_korea():
-    return korea
-
-
 # ---------- memilih bahasa ----------
 def berbahasa_jepang(s):
     """Aksara Han saja bisa Jepang atau Mandarin. Lagu Jepang selalu banyak kananya; satu の sebagai hiasan
@@ -197,14 +201,19 @@ def semua(lines):
     lagu_jepang = berbahasa_jepang(''.join(lines))
     siap, gagal, out = {}, None, []
     for s in lines:
-        buat = (muat_korea if HANGUL.search(s) else None if not JEPANG.search(s) else
-                jepang if lagu_jepang or berbahasa_jepang(s) else mandarin)
-        if buat and buat not in siap:
-            try:
-                siap[buat] = buat()
-            except ImportError as e:
-                siap[buat], gagal = None, e
-        out.append(rapikan(siap[buat](s)) if buat and siap[buat] else '')
+        if not JEPANG.search(s) and not HANGUL.search(s):
+            out.append('')
+            continue
+        baca = korea(s)
+        if JEPANG.search(baca):         # termasuk sisa baris yang bercampur dengan Korea
+            buat = jepang if lagu_jepang or berbahasa_jepang(baca) else mandarin
+            if buat not in siap:
+                try:
+                    siap[buat] = buat()
+                except ImportError as e:
+                    siap[buat], gagal = None, e
+            baca = siap[buat](baca) if siap[buat] else ''
+        out.append(rapikan(baca))
     if gagal and not any(out):
         raise gagal
     return out

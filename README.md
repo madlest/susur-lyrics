@@ -2,7 +2,11 @@
 
 [Bahasa Indonesia](README.id.md)
 
-Synced lyrics that sit on the edge of your screen, for Linux Mint (Cinnamon, X11). Susur is a small notch that you can slide along the screen edge to any side. It appears when a song plays, shows the lyrics and romaji in time with the music, and disappears when you pause. It works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS, such as Spotify.
+*Yet another lyrics viewer on the internet.*
+
+Synced lyrics that sit on the edge of your screen, for Linux Mint (Cinnamon, X11). Susur is a small notch that you can slide along the screen edge to any side. It appears when a song plays, shows the lyrics and their reading in Latin letters (romaji, Korean romanization, and pinyin) in time with the music, and disappears when you pause. It works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS, such as Spotify.
+
+There are plenty of lyrics viewers already, and Susur doesn't do anything unique. Many players show synced lyrics themselves, and projects such as [Pear Desktop](https://github.com/pear-devs/pear-desktop) and [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) do it well. This one just happens to sit on the edge of your screen.
 
 *Susur* is Indonesian for moving along an edge. The interface is in English or Indonesian, depending on your system language. You can also choose it in the settings.
 
@@ -12,7 +16,7 @@ Python 3.11 or later is required, for example Linux Mint 22 or newer.
 
 ### With the .deb package
 
-Download `susur_…_all.deb` from the [releases page](https://github.com/madlest/susur-lyrics/releases). Also download `susur-romaji_…_all.deb` if you want romaji for Japanese lyrics that come without it. Double-click each file and choose "Install Package". The order doesn't matter.
+Download `susur_…_all.deb` from the [releases page](https://github.com/madlest/susur-lyrics/releases). Also download `susur-romaji_…_all.deb` if you want romaji for Japanese lyrics and pinyin for Mandarin lyrics that come without them; Korean romanization is built in. Double-click each file and choose "Install Package". The order doesn't matter.
 
 Or install them from a terminal in the download folder:
 
@@ -28,11 +32,11 @@ Did you install with `pasang.sh` before? The entries it created in your home fol
 rm -f ~/.config/autostart/{susur,lirik-notch}.desktop ~/.local/share/applications/{susur,lirik-notch}.desktop
 ```
 
-Your settings, presets, and cached lyrics are kept. The `pykakasi` that `pasang.sh` installed also keeps working, so `susur-romaji` is optional.
+Your settings, presets, and cached lyrics are kept. The `pykakasi` that `pasang.sh` installed also keeps working, but Mandarin pinyin needs `susur-romaji`.
 
 ### On Windows (experimental)
 
-Windows 10 version 1809 or newer, 64-bit. Run `susur-…-setup.exe`; it installs for your account only and doesn't need administrator rights. Also run `susur-romaji-…-setup.exe` if you want romaji for Japanese lyrics that come without it.
+Windows 10 version 1809 or newer, 64-bit. Run `susur-…-setup.exe`; it installs for your account only and doesn't need administrator rights. Also run `susur-romaji-…-setup.exe` if you want romaji for Japanese lyrics and pinyin for Mandarin lyrics that come without them.
 
 The installers aren't signed, so Windows SmartScreen may warn you. Choose "More info", then "Run anyway".
 
@@ -53,7 +57,7 @@ cd susur-lyrics
 ./pasang.sh
 ```
 
-`pasang.sh` ("install") sets up autostart, a "Susur" entry in the application menu, and `pykakasi` for romaji. Installing `pykakasi` needs `pip` or `uv`; without it, Susur still runs, but romaji only appears when the lyrics source provides it. Run the script again if you move the folder.
+`pasang.sh` ("install") sets up autostart, a "Susur" entry in the application menu, `pykakasi` for romaji, and `pypinyin` for pinyin. Installing them needs `pip` or `uv`; without them, Susur still runs, but romaji and pinyin only appear when the lyrics source provides them. Run the script again if you move the folder.
 
 The menu entry starts Susur if it is not running and opens the settings window. To run it without opening the settings, use `/usr/bin/python3 susur.py`, or `susur` if you installed the package.
 
@@ -111,7 +115,17 @@ The song's title, artist, album, and duration are sent to the services that are 
 
 Songs without tags are identified from their file name, for example `03 - Artist - Title (Official Video).mp3`. If the artist or duration is unknown, lyrics are only used when the title clearly belongs to a single artist. Radio streams and recordings longer than one hour are not looked up.
 
-Romaji appears below the current line, or replaces the Japanese text if you turn on "Romaji only". When Japanese lyrics come without romaji, `romaji.py` generates it with `pykakasi`, from the `susur-romaji` package or from `pasang.sh`. The result can be wrong, especially in word spacing and kanji readings.
+## Romanization
+
+The reading in Latin letters appears below the current line, or replaces the original text if you turn on "Romanization only". When the lyrics source doesn't provide it, `romaji.py` generates it on your computer, without internet:
+
+| Language | Result | Made with |
+|---|---|---|
+| Japanese | Hepburn romaji: *yozora ni hoshi ga hikaru* | `pykakasi`, from `susur-romaji` or `pasang.sh` |
+| Korean | Revised Romanization, by sound: *joahae* | built into Susur |
+| Mandarin | pinyin with tone marks: *wǒ ài nǐ* | `pypinyin`, from `susur-romaji` or `pasang.sh` |
+
+A song counts as Japanese if its lyrics use enough kana; otherwise Chinese characters are read as Mandarin, also in Cantonese songs. The result can be wrong, especially in word spacing, kanji readings, and Chinese characters with several readings.
 
 ## Uninstall
 

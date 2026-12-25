@@ -93,9 +93,12 @@ try:
     cek('ganti bahasa', user32.FindWindowW(None, 'Pengaturan Susur'))
     cek('masih berjalan', susur.poll() is None, susur.poll())
     if nama == 'terpasang':     # susur-romaji ikut dipasang
-        r = subprocess.run([*perintah, '--romaji'], input='["\\u591c\\u7a7a\\u306b\\u661f\\u304c\\u5149\\u308b"]',
+        r = subprocess.run([*perintah, '--romaji'], input='["\\u591c\\u7a7a\\u306b\\u661f\\u304c\\u5149\\u308b", "\\uc0ac\\ub791\\ud574", "\\u6211\\u7231\\u4f60\\u4eec\\u5927\\u5bb6\\u7684\\u5fc3\\u591c\\u7a7a"]',
                            capture_output=True, text=True, timeout=30)
-        cek('romaji', r.stdout == '["yozora ni hoshi ga hikaru"]', (r.stdout, r.stderr[-500:]))
+        # kalimat ketiga tanpa kana, tetapi satu lagu dengan kalimat Jepang; jadi pinyin diuji terpisah
+        cek('romaji dan Korea', r.stdout.startswith('["yozora ni hoshi ga hikaru", "saranghae"'), (r.stdout, r.stderr[-500:]))
+        r = subprocess.run([*perintah, '--romaji'], input='["\\u6211\\u7231\\u4f60"]', capture_output=True, text=True, timeout=30)
+        cek('pinyin', r.stdout == '["w\\u01d2 \\u00e0i n\\u01d0"]', (r.stdout, r.stderr[-500:]))
 finally:
     putar.kill()
     print('tombol yang diterima pemutar:', putar.stdout.read().split('\n'))

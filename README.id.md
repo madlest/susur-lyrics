@@ -2,7 +2,11 @@
 
 [English](README.md)
 
-Lirik berjalan yang menempel di tepi layar, untuk Linux Mint (Cinnamon, X11). Bentuknya notch kecil yang bisa digeser menyusuri tepi ke sisi mana pun. Notch muncul saat lagu diputar, menampilkan lirik dan romaji mengikuti lagu, dan hilang saat lagu dijeda. Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS, misalnya Spotify.
+*Satu lagi penampil lirik di internet.*
+
+Lirik berjalan yang menempel di tepi layar, untuk Linux Mint (Cinnamon, X11). Bentuknya notch kecil yang bisa digeser menyusuri tepi ke sisi mana pun. Notch muncul saat lagu diputar, menampilkan lirik dan cara bacanya dalam huruf Latin (romaji, romanisasi Korea, dan pinyin) mengikuti lagu, dan hilang saat lagu dijeda. Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS, misalnya Spotify.
+
+Penampil lirik sudah banyak, dan Susur memang tidak unik. Banyak pemutar menampilkan lirik berjalan sendiri, dan proyek seperti [Pear Desktop](https://github.com/pear-devs/pear-desktop) dan [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) sudah melakukannya dengan baik. Yang ini kebetulan saja menempel di tepi layar.
 
 ## Pasang
 
@@ -10,7 +14,7 @@ Butuh Python 3.11 ke atas, misalnya Linux Mint 22 atau yang lebih baru.
 
 ### Lewat paket .deb
 
-Unduh `susur_…_all.deb` dari [halaman rilis](https://github.com/madlest/susur-lyrics/releases). Unduh juga `susur-romaji_…_all.deb` kalau ingin romaji untuk lirik Jepang yang tidak menyertakannya. Klik dua kali tiap file, lalu pilih "Install Package" (atau "Pasang Paket"). Urutannya bebas.
+Unduh `susur_…_all.deb` dari [halaman rilis](https://github.com/madlest/susur-lyrics/releases). Unduh juga `susur-romaji_…_all.deb` kalau ingin romaji untuk lirik Jepang dan pinyin untuk lirik Mandarin yang tidak menyertakannya; romanisasi Korea sudah ada di Susur. Klik dua kali tiap file, lalu pilih "Install Package" (atau "Pasang Paket"). Urutannya bebas.
 
 Atau lewat terminal, di folder unduhannya:
 
@@ -26,11 +30,11 @@ Pernah memasang dengan `pasang.sh`? Entri yang dibuatnya di folder home didahulu
 rm -f ~/.config/autostart/{susur,lirik-notch}.desktop ~/.local/share/applications/{susur,lirik-notch}.desktop
 ```
 
-Pengaturan, preset, dan simpanan lirik tetap dipakai. `pykakasi` yang sudah dipasang `pasang.sh` juga tetap dipakai, jadi `susur-romaji` tidak wajib.
+Pengaturan, preset, dan simpanan lirik tetap dipakai. `pykakasi` yang sudah dipasang `pasang.sh` juga tetap dipakai, tetapi pinyin Mandarin baru ada kalau `susur-romaji` dipasang.
 
 ### Di Windows (percobaan)
 
-Windows 10 versi 1809 ke atas, 64-bit. Jalankan `susur-…-setup.exe`; pemasangannya hanya untuk akun Anda dan tidak butuh izin administrator. Jalankan juga `susur-romaji-…-setup.exe` kalau ingin romaji untuk lirik Jepang yang tidak menyertakannya.
+Windows 10 versi 1809 ke atas, 64-bit. Jalankan `susur-…-setup.exe`; pemasangannya hanya untuk akun Anda dan tidak butuh izin administrator. Jalankan juga `susur-romaji-…-setup.exe` kalau ingin romaji untuk lirik Jepang dan pinyin untuk lirik Mandarin yang tidak menyertakannya.
 
 Pemasangnya tidak bertanda tangan digital, jadi Windows SmartScreen mungkin memperingatkan. Pilih "More info", lalu "Run anyway".
 
@@ -51,7 +55,7 @@ cd susur-lyrics
 ./pasang.sh
 ```
 
-`pasang.sh` memasang autostart, entri "Susur" di menu aplikasi, dan `pykakasi` untuk romaji. Memasang `pykakasi` butuh `pip` atau `uv`; tanpa itu Susur tetap jalan, tetapi romaji hanya ada kalau sumber liriknya punya. Jalankan lagi kalau folder ini dipindah.
+`pasang.sh` memasang autostart, entri "Susur" di menu aplikasi, `pykakasi` untuk romaji, dan `pypinyin` untuk pinyin. Memasang keduanya butuh `pip` atau `uv`; tanpa itu Susur tetap jalan, tetapi romaji dan pinyin hanya ada kalau sumber liriknya punya. Jalankan lagi kalau folder ini dipindah.
 
 Dulu namanya Lirik Notch. Pengaturan, preset, dan simpanan lirik dari versi itu dipindahkan sendiri saat Susur pertama dijalankan; jalankan `./pasang.sh` sekali lagi supaya entri menu dan autostart ikut berganti.
 
@@ -111,7 +115,17 @@ Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai sal
 
 Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio dan rekaman di atas satu jam tidak dicari.
 
-Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hanya romaji" dinyalakan. Kalau lirik Jepang dari sumber mana pun tidak punya romaji, `romaji.py` membuatnya dengan `pykakasi`, dari paket `susur-romaji` atau dari `pasang.sh`. Hasilnya bisa keliru, terutama pada spasi dan cara baca kanji.
+## Romanisasi
+
+Cara baca dalam huruf Latin tampil di bawah baris aktif, atau menggantikan tulisan aslinya kalau "Hanya romanisasi" dinyalakan. Kalau sumber liriknya tidak menyertakannya, `romaji.py` membuatnya di komputer Anda, tanpa internet:
+
+| Bahasa | Hasil | Dibuat dengan |
+|---|---|---|
+| Jepang | romaji Hepburn: *yozora ni hoshi ga hikaru* | `pykakasi`, dari `susur-romaji` atau `pasang.sh` |
+| Korea | Revised Romanization menurut bunyinya: *joahae* | sudah ada di Susur |
+| Mandarin | pinyin bernada: *wǒ ài nǐ* | `pypinyin`, dari `susur-romaji` atau `pasang.sh` |
+
+Lagu dianggap berbahasa Jepang kalau liriknya cukup banyak memakai kana; tanpa itu, aksara Han dibaca sebagai Mandarin, termasuk pada lagu Kanton. Hasilnya bisa keliru, terutama pada spasi, cara baca kanji, dan aksara Mandarin yang punya beberapa bacaan.
 
 ## Hapus
 

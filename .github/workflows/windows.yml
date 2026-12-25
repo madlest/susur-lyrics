@@ -52,7 +52,7 @@ jobs:
           du -sh dist/susur; du -a dist/susur | sort -rn | sed -n 1,40p
           iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
           MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$versi" 'pemasang\susur.iss'
-          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp /DVersi=2.3.0 'pemasang\susur-romaji.iss'
+          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$(sed -n 's/^versi_romaji=\([^ ]*\).*/\1/p' buat-deb.sh)" 'pemasang\susur-romaji.iss'
           sha256sum dist/*.exe; ls -l dist
       - name: Pasang dan uji hasilnya
         if: success() || failure()

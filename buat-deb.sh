@@ -3,8 +3,8 @@
 # dan tidak memasang apa pun. Naikkan versi di bawah sebelum membuat rilis baru.
 set -eu
 umask 022
-versi=0.2.1
-versi_romaji=2.3.0-2        # versi pykakasi, lalu nomor paketnya
+versi=0.3.0
+versi_romaji=2.3.0-3        # versi pykakasi, lalu nomor paketnya
 # tetap selama versi_romaji tetap, supaya nomor yang sama selalu berarti file yang sama
 tanggal_romaji=1798190908
 pembuat='Madlest <46026019+madlest@users.noreply.github.com>'
@@ -101,7 +101,8 @@ Description: synced lyrics that sit on the edge of the screen
  the music is paused. It follows any player that supports MPRIS.
  .
  It needs an X11 session. The interface is in English or Indonesian. Install
- susur-romaji to get romaji for Japanese lyrics that come without it.
+ susur-romaji to get romaji for Japanese lyrics and pinyin for Mandarin lyrics
+ that come without them. Korean romanization is built in.
 EOF
 echo /etc/xdg/autostart/susur.desktop > "$a/DEBIAN/conffiles"
 bungkus susur "$versi"
@@ -148,11 +149,11 @@ EOF
 kontrol susur-romaji "$versi_romaji" <<'EOF'
 Section: sound
 Priority: optional
-Depends: python3-deprecated
+Depends: python3-deprecated, python3-pypinyin
 Enhances: susur
-Description: romaji for Japanese lyrics in Susur
- Lets Susur write romaji for Japanese lyrics when the lyrics source does not
- provide it. Contains the pykakasi library (GPL-3.0-or-later) and the jaconv
- library (MIT). Does nothing without the susur package.
+Description: romaji and pinyin for lyrics in Susur
+ Lets Susur write romaji for Japanese lyrics and pinyin for Mandarin lyrics
+ when the lyrics source does not provide them. Contains the pykakasi library
+ (GPL-3.0-or-later) and the jaconv library (MIT). Does nothing without the susur package.
 EOF
 bungkus susur-romaji "$versi_romaji"

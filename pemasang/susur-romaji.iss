@@ -1,4 +1,4 @@
-; pykakasi (GPL-3.0-or-later), terpisah dari Susur seperti paket .deb-nya
+; pykakasi (GPL-3.0-or-later) dan pypinyin (MIT), terpisah dari Susur seperti paket .deb-nya
 [Setup]
 AppId={{6E0B1C55-7B0C-4E0D-9B58-5B1B6E1F5A02}
 AppName=Susur romaji
