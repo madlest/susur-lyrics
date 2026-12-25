@@ -358,13 +358,17 @@ def tanpa_kredit(raw):
                      if not re.match(r'\s*(?:\[[\d:.]+\])+\s*(?:[\u4e00-\u9fff/ ]{1,8}|\w+ by)\s*[:：]', b))
 
 
-def katalog(cari, lirik):
-    """Layanan yang dicari dulu daftarnya, lalu diambil liriknya dengan nomor lagu."""
+def katalog(cari, lirik, kata=lambda artis, judul: f'{judul} {artis}'.strip(), potongan=False):
+    """Layanan yang dicari dulu daftarnya, lalu diambil liriknya dengan nomor lagu. kata: susunan kata kuncinya.
+    potongan: layanannya juga berisi lirik untuk potongan lagu, yang hanya bisa dibedakan dari durasinya. Jadi tanpa
+    durasi tidak ditanya otomatis, dan hanya ditawarkan ke pengguna."""
     def tanya(lagu, masih):
+        if potongan and not lagu.durasi:
+            return None
         for a, j in tebakan(lagu):
             if not masih():
                 return None
-            nomor = pilih(cari(f'{j} {a}'.strip(), lagu.durasi), a, j, lagu.durasi)
+            nomor = pilih(cari(kata(a, j), lagu.durasi), a, j, lagu.durasi)
             if nomor:
                 return parse(tanpa_kredit(lirik(nomor) or ''))
         return None
@@ -373,7 +377,7 @@ def katalog(cari, lirik):
         for a, j in pertanyaan(lagu):
             if not masih():
                 return
-            daftar = sorted(cari(f'{j} {a}'.strip(), lagu.durasi), key=kemiripan(lagu))[:BANYAK]
+            daftar = sorted(cari(kata(a, j), lagu.durasi), key=kemiripan(lagu))[:BANYAK]
             isi, salah = [], None
             with concurrent.futures.ThreadPoolExecutor(3) as kerja:     # satu per satu bisa belasan detik
                 tugas = [kerja.submit(lambda n: masih() and lirik(n), c[3]) for c in daftar]
@@ -438,6 +442,11 @@ def kugou_cari(q, durasi=0):
     return [(*k, v) for k, v in out.items()]
 
 
+def kugou_kata(artis, judul):
+    """Susunan nama file Kugou. Dengan "judul artis" banyak lagu tidak ditemukan, misalnya 晴天 dari 周杰伦."""
+    return f'{artis} - {judul}' if artis else judul
+
+
 def kugou_lirik(nomor):
     d = ambil(query('https://lyrics.kugou.com/download', ver=1, client='pc', id=nomor[0], accesskey=nomor[1], fmt='lrc'))
     return base64.b64decode(d.get('content') or '').decode('utf-8', 'replace')
@@ -450,7 +459,7 @@ LAYANAN = {
     'unison': ('Unison', *satu_jawaban(unison)),
     'netease': ('Netease Cloud Music', *katalog(netease_cari, netease_lirik)),
     'qq': ('QQ Music', *katalog(qq_cari, qq_lirik)),
-    'kugou': ('Kugou', *katalog(kugou_cari, kugou_lirik)),
+    'kugou': ('Kugou', *katalog(kugou_cari, kugou_lirik, kugou_kata, potongan=True)),
 }
 
 
