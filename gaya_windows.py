@@ -60,8 +60,9 @@ menu menuitem:hover { background: PILIH; color: TEKS; }
 '''
 
 
-def pasang(sebelumnya=[]):
-    """Pakai tema terang atau gelap dan warna aksen Windows yang sekarang."""
+def pasang(pilihan='auto', sebelumnya=[]):
+    """Pakai tema terang atau gelap dan warna aksen Windows yang sekarang. pilihan: auto (ikut Windows), light, dark."""
+    windows.paksa_gelap = {'dark': True, 'light': False}.get(pilihan)
     gelap, aksen = windows.tema()
     warna = dict(GELAP if gelap else TERANG)
     if aksen:

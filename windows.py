@@ -250,9 +250,12 @@ def registri(kunci, nama):
         return None
 
 
+paksa_gelap = None      # True atau False kalau temanya dipilih sendiri di pengaturan
+
+
 def tema():
     """(True kalau aplikasi memakai tema gelap, warna aksen '#rrggbb' atau None)."""
-    gelap = registri(r'\Themes\Personalize', 'AppsUseLightTheme') == 0
+    gelap = registri(r'\Themes\Personalize', 'AppsUseLightTheme') == 0 if paksa_gelap is None else paksa_gelap
     # delapan warna RGBA dari terang ke gelap; seperti Windows 11, tema gelap memakai yang lebih terang
     palet = registri(r'\Explorer\Accent', 'AccentPalette')
     awal = 4 if gelap else 16

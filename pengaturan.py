@@ -1,13 +1,17 @@
 """Jendela pengaturan notch. Setiap perubahan langsung dipakai dan disimpan."""
-import math, os, sys
+import math, os, re, sys
 
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
 import bahasa, sumber, tray
 from bahasa import tr
 WINDOWS = sys.platform == 'win32'
+WAYLAND = not WINDOWS and bool(os.environ.get('WAYLAND_DISPLAY'))      # juga kalau Susur lewat XWayland
+# butuh Ctrl atau letak kursor, yang di Wayland hanya diketahui di Cinnamon
+TANPA_WAYLAND = () if 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '') else ('movable', 'hover_alpha')
+SEMBUNYI = ('visualizer',) if WINDOWS else TANPA_WAYLAND if WAYLAND else ()     # isian yang tidak berlaku di sini
 if WINDOWS:
-    import gaya_windows
+    import gaya_windows, windows
 
 RATA = [('left', 'Kiri'), ('center', 'Tengah'), ('right', 'Kanan')]
 # judul bagian: [(nama di config.toml, tulisan, jenis, *batas dan langkah)]
@@ -31,7 +35,9 @@ ISIAN = dict([
     ]),
     ('Tampilan', [
         ('language', 'Bahasa', 'pilihan', bahasa.NAMA),
+        ('theme', 'Tema jendela pengaturan', 'pilihan', [('auto', 'Otomatis'), ('light', 'Terang'), ('dark', 'Gelap')]),
         ('tray', 'Ikon di tray', 'saklar'),
+        ('visualizer', 'Visualizer kecil di belakang lirik', 'saklar'),
         ('hover_alpha', 'Kepekatan saat disentuh kursor', 'geser'),
         ('anim', 'Lama pergantian baris (detik)', 'angka', 0.05, 3, 0.05, 2),
         ('padding', 'Jarak teks dari tepi', 'angka', 0, 500, 1, 0),
@@ -44,6 +50,7 @@ ISIAN = dict([
         ('background', 'Latar notch', 'warna'),
     ]),
     ('Posisi dan ukuran', [
+        ('arrange', 'Atur posisi notch dengan mouse', 'saklar'),
         ('edge', 'Menempel di', 'pilihan', [('top', 'Atas'), ('bottom', 'Bawah'), ('left', 'Kiri'),
                                             ('right', 'Kanan'), ('free', 'Bebas')]),
         ('collapsed', 'Sembunyikan notch', 'saklar'),
@@ -64,7 +71,11 @@ ISIAN = dict([
 ])
 
 
-CATATAN = {
+CATATAN = {     # menurut judul bagian atau nama isian
+    'visualizer': 'Batangnya mengikuti semua suara yang keluar dari komputer ini, dengan warna lirik yang sudah '
+                  'dinyanyikan. Suaranya tidak disimpan dan tidak dikirim ke mana pun.',
+    'arrange': 'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran '
+               'huruf. Kalau sudah selesai, klik ikon centang di notch.',
     'Folder lirik': 'Beri nama filenya "Artis - Judul.lrc". Folder ini dicari sebelum layanan di internet, dan '
                     'tidak ada yang dikirim ke mana pun.',
 }
@@ -93,6 +104,27 @@ GAYA_LINUX = b'''
 .susur .kartu { background-color: @theme_base_color; border: 1px solid alpha(currentColor, 0.13); border-radius: 6px; padding: 6px 14px; min-height: 34px; }
 .susur row { padding: 8px 10px; border-radius: 6px; margin: 1px 0; }
 '''
+
+
+def tema_linux(pilihan):
+    """Pakai versi terang atau gelap dari tema desktop, misalnya Mint-Y-Aqua dan Mint-Y-Dark-Aqua. auto: ikut sistem."""
+    atur = Gtk.Settings.get_default()
+    for sifat in ('gtk-theme-name', 'gtk-application-prefer-dark-theme'):
+        atur.reset_property(sifat)
+    if pilihan == 'auto':
+        return
+    nama = atur.get_property('gtk-theme-name')
+    dasar = re.sub('-dark(er)?(?=-|$)', '', nama, flags=re.I)
+    calon = [dasar]
+    if pilihan == 'dark':
+        bagian = dasar.split('-')
+        calon = ['-'.join(bagian[:i] + [d] + bagian[i:]) for i in range(len(bagian), 0, -1) for d in ('Dark', 'dark')]
+    folder = [os.path.expanduser('~/.themes'), *(os.path.join(d, 'themes') for d in
+                                                 [GLib.get_user_data_dir(), *GLib.get_system_data_dirs()])]
+    ada = [c for c in calon if any(os.path.exists(os.path.join(f, c, 'gtk-3.0')) for f in folder)]
+    # Adwaita selalu ada di GTK, dan punya kedua versinya
+    atur.set_property('gtk-theme-name', ada[0] if ada else 'Adwaita')
+    atur.set_property('gtk-application-prefer-dark-theme', pilihan == 'dark')
 
 
 def berkelas(w, *kelas):
@@ -282,7 +314,7 @@ class Warna(Gtk.Box):
         ambil.set_tooltip_text(tr('Ambil warna dari layar (Esc untuk batal)'))
         ambil.connect('clicked', self.ambil)
         self.pack_start(pilih, False, False, 0)
-        if not WINDOWS:     # di sana klik di jendela lain tidak bisa ditangkap
+        if not (WINDOWS or WAYLAND):     # di sana klik di jendela lain tidak bisa ditangkap
             self.pack_start(ambil, False, False, 0)
 
     def tampil(self, nilai):
@@ -564,11 +596,13 @@ class Pengaturan(Gtk.Window):
         self.pembaruan, self.lagu = pembaruan, LaguIni(lagu)
         self.bahasa = bahasa.kode       # teksnya tetap; ganti bahasa berarti buat jendela baru
         self.get, self.set_, self.bawaan, self.busy = get, set_, bawaan, False
+        self.tema = get()['theme']
         # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
         if WINDOWS:
-            gaya_windows.pasang()
+            gaya_windows.pasang(self.tema)
             gaya_windows.kepala(self)
         else:
+            tema_linux(self.tema)
             self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
             gambar = tray.ikon('susur')
             (self.set_icon_from_file if os.path.isabs(gambar) else self.set_icon_name)(gambar)
@@ -680,7 +714,12 @@ class Pengaturan(Gtk.Window):
                                             'bagian'), False, False, 0)
                 if judul in ISIAN:
                     for isi in ISIAN[judul]:
-                        box.pack_start(self.kartu(*isi), False, False, 0)
+                        kartu = self.kartu(*isi)
+                        # disembunyikan, bukan dibuang: sync() tetap mengisi nilainya
+                        kartu.set_no_show_all(isi[0] in SEMBUNYI)
+                        box.pack_start(kartu, False, False, 0)
+                        if isi[0] in CATATAN and isi[0] not in SEMBUNYI:
+                            self.catatan(box, tr(CATATAN[isi[0]]), 12)
                     if judul == 'Pembaruan':
                         self.kartu_pembaruan(box)
                     if judul in CATATAN:
@@ -719,9 +758,9 @@ class Pengaturan(Gtk.Window):
         luar.pack_start(tumpukan, True, True, 0)
         return luar
 
-    def catatan(self, box, teks):
-        box.pack_start(berkelas(Gtk.Label(label=teks, xalign=0, wrap=True, margin_top=8, max_width_chars=60), 'redup'),
-                       False, False, 0)
+    def catatan(self, box, teks, bawah=0):
+        box.pack_start(berkelas(Gtk.Label(label=teks, xalign=0, wrap=True, margin_top=8, margin_bottom=bawah,
+                                          max_width_chars=60), 'redup'), False, False, 0)
 
     def buka(self, nama):
         """Pindah ke halaman dengan judul itu."""
@@ -854,6 +893,13 @@ class Pengaturan(Gtk.Window):
         for nama, nilai in self.get().items():
             self.isi[nama](nilai)
         kini = self.get()
+        if kini['theme'] != self.tema:
+            self.tema = kini['theme']
+            if WINDOWS:
+                gaya_windows.pasang(self.tema)
+                windows.kepala_gelap(windows.jendela(self.get_title()))
+            else:
+                tema_linux(self.tema)
         self.alat['romaji_only'].set_sensitive(kini['romaji'])
         self.alat['no_lyrics'].set_sensitive(not kini['always_show'])     # tetap tampil juga tanpa lirik
         # di sisi yang menempel, hanya letak di sepanjang sisi itu yang bisa diatur

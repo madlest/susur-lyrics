@@ -26,11 +26,13 @@ GAMBAR = os.path.join(getattr(sys, '_MEIPASS', ''), 'susur.png')      # dibuat p
 
 
 class Tray:
-    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, periksa=None):
+    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, diatur, atur, periksa=None):
         """buka(waktu): jendela pengaturan. tersembunyi() dan sembunyikan(ya): notch.
-        salah(waktu): halaman untuk lirik yang salah. periksa(): cari pembaruan, kalau Susur bisa memperbarui dirinya."""
+        salah(waktu): halaman untuk lirik yang salah. diatur() dan atur(ya): mode atur tanpa Ctrl.
+        periksa(): cari pembaruan, kalau Susur bisa memperbarui dirinya."""
         self.buka, self.tersembunyi, self.sembunyikan = buka, tersembunyi, sembunyikan
         self.keluar, self.salah, self.periksa = keluar, salah, periksa
+        self.diatur, self.atur = diatur, atur
         self.bahasa, self.busy = None, False
         self.terlihat = None
         if XApp:
@@ -53,12 +55,14 @@ class Tray:
             self.ikon.set_visible(ya)
 
     def butir(self):
-        """[(tulisan, yang dilakukan)], None untuk garis pemisah."""
-        return [(tr('Pengaturan'), lambda: self.buka(Gtk.get_current_event_time())),
-                (tr('Lirik salah?'), lambda: self.salah(Gtk.get_current_event_time())),
-                (tr('Sembunyikan notch'), None),
-                *([(tr('Periksa pembaruan'), self.periksa)] if self.periksa else []),
-                None, (tr('Keluar dari Susur'), self.keluar)]
+        """[(tulisan, yang dilakukan, keadaan)], None untuk garis pemisah.
+        keadaan(): untuk yang bisa dicentang; yang dilakukan lalu menerima keadaan barunya."""
+        return [(tr('Pengaturan'), lambda: self.buka(Gtk.get_current_event_time()), None),
+                (tr('Lirik salah?'), lambda: self.salah(Gtk.get_current_event_time()), None),
+                (tr('Sembunyikan notch'), self.sembunyikan, self.tersembunyi),
+                (tr('Atur posisi notch'), self.atur, self.diatur),
+                *([(tr('Periksa pembaruan'), self.periksa, None)] if self.periksa else []),
+                None, (tr('Keluar dari Susur'), self.keluar, None)]
 
     def sync(self):
         """Samakan menunya dengan bahasa dan keadaan notch sekarang."""
@@ -66,22 +70,24 @@ class Tray:
             return
         if self.bahasa != bahasa.kode:
             self.bahasa = bahasa.kode
-            self.menu = Gtk.Menu()
+            self.menu, self.saklar = Gtk.Menu(), []
             for isi in self.butir():
                 if not isi:
                     w = Gtk.SeparatorMenuItem()
-                elif isi[1]:
+                elif not isi[2]:
                     w = Gtk.MenuItem(label=isi[0])
                     w.connect('activate', lambda _, lakukan=isi[1]: lakukan())
                 else:
-                    w = self.saklar = Gtk.CheckMenuItem(label=isi[0])
-                    w.connect('toggled', lambda w: self.busy or self.sembunyikan(w.get_active()))
+                    w = Gtk.CheckMenuItem(label=isi[0])
+                    w.connect('toggled', lambda w, lakukan=isi[1]: self.busy or lakukan(w.get_active()))
+                    self.saklar.append((w, isi[2]))
                 self.menu.append(w)
             self.menu.show_all()
             if XApp:
                 self.ikon.set_secondary_menu(self.menu)
         self.busy = True
-        self.saklar.set_active(self.tersembunyi())
+        for w, keadaan in self.saklar:
+            w.set_active(keadaan())
         self.busy = False
 
     def popup(self, ikon, tombol, waktu):
@@ -89,14 +95,16 @@ class Tray:
             self.menu.popup(None, None, Gtk.StatusIcon.position_menu, ikon, tombol, waktu)
         elif not self.busy:
             self.busy = True
-            threading.Thread(target=self.menu_windows, args=(self.butir(), self.tersembunyi()), daemon=True).start()
+            butir = self.butir()
+            nyala = [bool(b and b[2] and b[2]()) for b in butir]
+            threading.Thread(target=self.menu_windows, args=(butir, nyala), daemon=True).start()
 
-    def menu_windows(self, butir, tersembunyi):
+    def menu_windows(self, butir, nyala):
         """Menu GTK terpotong di dekat taskbar, jadi dipakai menu Windows. Di utas sendiri, supaya liriknya tetap jalan."""
         try:
-            nomor = windows.menu([b and (b[0], not b[1] and tersembunyi) for b in butir])
+            nomor = windows.menu([b and (b[0], n) for b, n in zip(butir, nyala)])
             if nomor is not None:
-                lakukan = butir[nomor][1] or (lambda: self.sembunyikan(not tersembunyi))
-                GLib.idle_add(lambda: lakukan() and False)
+                _, lakukan, keadaan = butir[nomor]
+                GLib.idle_add(lambda: (lakukan(not nyala[nomor]) if keadaan else lakukan()) and False)
         finally:
             self.busy = False

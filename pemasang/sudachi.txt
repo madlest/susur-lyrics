@@ -1,0 +1,2 @@
+sudachipy==0.7.0
+sudachidict-small==20261015

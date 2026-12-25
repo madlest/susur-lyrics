@@ -10,21 +10,19 @@ kunci=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { pr
 [ ! -e "$hasil" ] || { echo "$hasil sudah ada" >&2; exit 1; }
 
 mkdir -p "$hasil/pool"
-for paket in susur susur-romaji; do     # keduanya harus ada, supaya rilis yang kurang lengkap tidak menghapus salah satunya
-    cp "$deb/$paket"_*_all.deb "$hasil/pool/"
+for paket in susur_*_all susur-romaji_*_all susur-sudachi_*_amd64; do   # semua harus ada, supaya rilis yang kurang lengkap tidak menghapus salah satunya
+    cp "$deb"/$paket.deb "$hasil/pool/"
 done
 cd "$hasil"
-apt-ftparchive packages pool > "$hasil/Packages"
-for cpu in amd64 arm64 armhf i386; do   # paketnya sama untuk semuanya
+for cpu in amd64 arm64 armhf i386; do   # susur-sudachi hanya untuk amd64, yang lain sama untuk semuanya
     folder=dists/stable/main/binary-$cpu
     mkdir -p "$folder/by-hash/SHA256"
-    cp Packages "$folder/"
+    apt-ftparchive --arch "$cpu" packages pool > "$folder/Packages"
     gzip -9nk "$folder/Packages"
     for f in "$folder"/Packages*; do    # supaya daftar lama di tembolok server tidak tertukar dengan yang baru
         cp "$f" "$folder/by-hash/SHA256/$(sha256sum "$f" | cut -d' ' -f1)"
     done
 done
-rm Packages
 apt-ftparchive -o APT::FTPArchive::MD5=no -o APT::FTPArchive::SHA1=no -o APT::FTPArchive::SHA512=no \
     -o APT::FTPArchive::Release::Origin=Susur -o APT::FTPArchive::Release::Label=Susur \
     -o APT::FTPArchive::Release::Suite=stable -o APT::FTPArchive::Release::Codename=stable \

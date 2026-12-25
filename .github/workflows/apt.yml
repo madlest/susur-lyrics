@@ -23,7 +23,7 @@ jobs:
       - name: Unduh paket dari rilis terbaru
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download --pattern 'susur*_all.deb' --dir deb
+        run: gh release download --pattern 'susur*.deb' --dir deb
       - name: Buat dan tanda tangani
         env:
           APT_KEY: ${{ secrets.APT_KEY }}

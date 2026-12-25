@@ -8,6 +8,7 @@ import urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
 from bahasa import tr
+from romaji import ada_kamus, berbahasa_jepang
 
 CACHE = os.path.expanduser('~/.cache/susur')
 LRC = re.compile(r'((?:\[\d+:\d+(?:[.:]\d+)?\]\s*)+)(.*)')
@@ -400,6 +401,15 @@ def netease_lirik(nomor):
     return (d.get('lrc') or {}).get('lyric')
 
 
+def netease_romaji(nomor):
+    """[(baris asli, romaji per suku kata)]; kosong kalau Netease tidak punya romajinya."""
+    d = ambil(query('https://music.163.com/api/song/lyric', id=nomor, lv=1, kv=1, tv=-1, rv=-1),
+              Referer='https://music.163.com/')
+    asli, baca = (parse((d.get(k) or {}).get('lyric') or '') for k in ('lrc', 'romalrc'))
+    baca = dict(zip(baca[0], baca[1]))
+    return [(t, baca[w]) for w, t in zip(*asli[:2]) if baca.get(w, '♪') != '♪']
+
+
 def qq_cari(q):
     asal = {'Referer': 'https://y.qq.com/'}
     d = ambil(query('https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg', format='json', key=q), **asal)
@@ -520,6 +530,57 @@ def cari(nilai, kunci, lagu, masih):
             gagal = True
             print(tr('Gagal mengambil lirik dari {}:').format(layanan(kode)[0]), e, file=sys.stderr)
     return None, gagal
+
+
+def romaji(nilai, kunci, lagu, teks, masih):
+    """Romaji per suku kata dari Netease untuk tiap baris teks, '' untuk baris yang tidak ada di sana. None kalau
+    lagunya bukan lagu Jepang, tidak ditemukan, Netease dimatikan pengguna, atau kamusnya tidak terpasang."""
+    if (not dict(urutan(nilai)).get('netease') or ('romaji', kunci) in nihil or not lagu.judul
+            or lagu.durasi > TERPANJANG or not berbahasa_jepang(''.join(teks))
+            or not ada_kamus()):       # tanpa kamus suku katanya tidak bisa disambung, jadi tidak perlu ditanyakan
+        return None
+    lagu = lagu._replace(artis='' if tanpa_artis(lagu.artis) else lagu.artis)
+    f = os.path.join(CACHE, kunci + '.romaji.json')
+    try:
+        pasangan = None
+        if os.path.exists(f) and os.path.getsize(f):
+            with open(f, encoding='utf-8') as h:
+                pasangan = json.load(h)
+        if not pasangan:
+            for a, j in tebakan(lagu):
+                if not masih():
+                    return None
+                nomor = pilih(netease_cari(f'{j} {a}'.strip()), a, j, lagu.durasi)
+                if nomor:
+                    pasangan = netease_romaji(nomor)
+                    break
+            if not pasangan:
+                nihil.add(('romaji', kunci))
+                return None
+            with open(f, 'w', encoding='utf-8') as h:
+                json.dump(pasangan, h, ensure_ascii=False)
+    except Exception as e:      # tanpa ini pun romaji masih bisa dibuat sendiri
+        print(tr('Gagal mengambil romaji dari {}:').format('Netease'), e, file=sys.stderr)
+        return None
+    return pasangkan(teks, pasangan)
+
+
+def pasangkan(teks, pasangan):
+    """Romaji untuk tiap baris teks. Layanan lain sering menyatukan beberapa baris Netease menjadi satu."""
+    kunci = [inti(t) for t, _ in pasangan]
+    out = []
+    for t in teks:
+        t, dapat = inti(t), ''
+        for i, awal in enumerate(kunci):
+            k = i
+            while awal != t and t.startswith(awal) and k + 1 < len(kunci):
+                k += 1
+                awal += kunci[k]
+            if awal == t:
+                dapat = ' '.join(b for _, b in pasangan[i:k + 1])
+                break
+        out.append(dapat)
+    return out if any(out) else None
 
 
 def kembar(a, b):

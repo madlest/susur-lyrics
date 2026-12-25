@@ -1,12 +1,14 @@
 #!/bin/bash
-# Buat paket .deb di dist/: susur, dan susur-romaji yang berisi pykakasi. Tidak butuh root,
-# dan tidak memasang apa pun. Naikkan versi di bawah sebelum membuat rilis baru.
+# Buat paket .deb di dist/: susur, susur-romaji yang berisi pykakasi, dan susur-sudachi yang berisi Sudachi.
+# Tidak butuh root, dan tidak memasang apa pun. Naikkan versi di bawah sebelum membuat rilis baru.
 set -eu
 umask 022
 versi=0.4.0
 versi_romaji=2.3.0-3        # versi pykakasi, lalu nomor paketnya
 # tetap selama versi_romaji tetap, supaya nomor yang sama selalu berarti file yang sama
 tanggal_romaji=1798190908
+versi_sudachi=0.7.0-1       # versi SudachiPy, lalu nomor paketnya
+tanggal_sudachi=1798207200
 pembuat='Madlest <46026019+madlest@users.noreply.github.com>'
 situs=https://github.com/madlest/susur-lyrics
 
@@ -32,27 +34,28 @@ unduh() {   # unduh ALAMAT SHA256
     fi
 }
 
-kontrol() {   # kontrol PAKET VERSI, sisa isian dari stdin
+kontrol() {   # kontrol PAKET VERSI [ARSITEKTUR], sisa isian dari stdin
     mkdir -p "$kerja/$1/DEBIAN"
     {
-        printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: %s\nHomepage: %s\n' \
-            "$1" "$2" "$pembuat" "$situs"
+        printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: %s\nHomepage: %s\n' \
+            "$1" "$2" "${3:-all}" "$pembuat" "$situs"
         echo "Installed-Size: $(du -k --apparent-size -s --exclude=DEBIAN "$kerja/$1" | cut -f1)"
         cat
     } > "$kerja/$1/DEBIAN/control"
 }
 
-bungkus() {   # bungkus PAKET VERSI
+bungkus() {   # bungkus PAKET VERSI [ARSITEKTUR]
     (cd "$kerja/$1" && find . -path ./DEBIAN -prune -o -type f -printf '%P\0' | LC_ALL=C sort -z \
         | xargs -0 md5sum > DEBIAN/md5sums)
     chmod -R u=rwX,go=rX "$kerja/$1"
-    dpkg-deb --root-owner-group -Zxz --build "$kerja/$1" "$dist/$1_$2_all.deb"
+    dpkg-deb --root-owner-group -Zxz --build "$kerja/$1" "$dist/$1_$2_${3:-all}.deb"
 }
 
 # --- susur ---
 a=$kerja/susur
-install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,lagu,gaya,pemutar,pengaturan,bahasa,romaji,tray}.py
+install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,lagu,gaya,pemutar,pengaturan,bahasa,romaji,suara,tray}.py
 install -Dm644 -t "$a/usr/share/doc/susur" "$folder"/README.md "$folder"/README.id.md
+install -Dm644 -t "$a/usr/share/doc/susur/docs" "$folder"/docs/guide.md "$folder"/docs/guide.id.md
 install -Dm644 -t "$a/usr/share/icons/hicolor/scalable/apps" "$folder"/ikon/susur.svg
 install -Dm644 -t "$a/usr/share/icons/hicolor/symbolic/apps" "$folder"/ikon/susur-symbolic.svg
 {
@@ -96,13 +99,14 @@ kontrol susur "$versi" <<'EOF'
 Section: sound
 Priority: optional
 Depends: python3 (>= 3.11), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0
-Suggests: susur-romaji, gir1.2-xapp-1.0
+Recommends: gir1.2-gtklayershell-0.1, pulseaudio-utils
+Suggests: susur-romaji, susur-sudachi, gir1.2-xapp-1.0
 Description: synced lyrics that sit on the edge of the screen
  Susur is a small notch that shows the lyrics of the current song in time with
  the music. It can be attached to any side of the screen, and disappears when
  the music is paused. It follows any player that supports MPRIS.
  .
- It needs an X11 session. The interface is in English or Indonesian. Install
+ It works on X11, and experimentally on Wayland. The interface is in English or Indonesian. Install
  susur-romaji to get romaji for Japanese lyrics and pinyin for Mandarin lyrics
  that come without them. Korean romanization is built in.
  .
@@ -161,3 +165,46 @@ Description: romaji and pinyin for lyrics in Susur
  (GPL-3.0-or-later) and the jaconv library (MIT). Does nothing without the susur package.
 EOF
 bungkus susur-romaji "$versi_romaji"
+
+# --- susur-sudachi ---
+export SOURCE_DATE_EPOCH=$tanggal_sudachi
+roda_sudachi=$pypi/1d/2d/b2c2511b3627032e81ef1626d6bce4506efacc7b698ca0e70cf6b4345e86/sudachipy-0.7.0-cp310-abi3-manylinux_2_28_x86_64.whl
+roda_kamus=$pypi/a7/e3/b6e1c3869ed6278cdae6bb237b886bac92531a9081d0877e08ebaa2423d4/sudachidict_small-20261015-py3-none-any.whl
+unduh "$roda_sudachi" dfc90631aa2276d2165e1995bc94b56c9f5bc27b875f43fb7d67e4a3b7346d4f
+unduh "$roda_kamus" 37e4b4c15e483d84dcdfe8fb05545c9dd8fcab806fd2146eaa8c2e804b31d403
+c=$kerja/susur-sudachi
+lib=$c/usr/share/susur/lib
+dok=$c/usr/share/doc/susur-sudachi
+mkdir -p "$lib" "$dok"
+for roda in "$roda_sudachi" "$roda_kamus"; do
+    "$python" -I -m zipfile -e "$dist/unduhan/${roda##*/}" "$lib"
+done
+mv "$lib"/sudachipy-*.dist-info/licenses/LICENSE "$dok/LICENSE.sudachipy"
+mv "$lib"/sudachidict_small-*.dist-info/licenses/LICENSE-2.0.txt "$dok/LICENSE.sudachidict"
+cp "$lib"/sudachidict_small-*.dist-info/METADATA "$dok/README.sudachidict"
+rm -r "$lib"/*.dist-info
+cat > "$dok/copyright" <<EOF
+This package contains two unmodified Python libraries from PyPI, used by Susur
+to write romaji for Japanese lyrics. Both are by Works Applications Co., Ltd.
+
+SudachiPy 0.7.0, in /usr/share/susur/lib/sudachipy
+  License: Apache-2.0, see LICENSE.sudachipy in this folder.
+  Source:  https://pypi.org/project/SudachiPy/0.7.0/#files
+
+SudachiDict small 20261015, in /usr/share/susur/lib/sudachidict_small
+  License: Apache-2.0, see LICENSE.sudachidict in this folder. It includes data
+           from UniDic; see README.sudachidict for its notices.
+  Source:  https://pypi.org/project/SudachiDict-small/20261015/#files
+EOF
+kontrol susur-sudachi "$versi_sudachi" amd64 <<'EOF'
+Section: sound
+Priority: optional
+Depends: python3 (>= 3.10), libc6 (>= 2.28)
+Enhances: susur
+Description: more accurate romaji for lyrics in Susur
+ Optional add-on that reads Japanese lyrics with the Sudachi analyzer, which
+ picks kanji readings from the whole sentence. It replaces the reader from
+ susur-romaji for Japanese; pinyin for Mandarin still needs susur-romaji.
+ Takes about 115 MB of disk space. Needs a Susur version newer than 0.4.0.
+EOF
+bungkus susur-sudachi "$versi_sudachi" amd64

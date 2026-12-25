@@ -17,6 +17,7 @@ FOLDER = os.path.expanduser('~/.cache/susur/pembaruan')
 DICOBA = os.path.join(FOLDER, 'dicoba.json')
 # id pemasang (AppId di pemasang/*.iss) dan nama filenya di rilis. Susur terakhir, karena setelah itu harus tertutup
 PAKET = {'Susur romaji': ('{6E0B1C55-7B0C-4E0D-9B58-5B1B6E1F5A02}', r'susur-romaji-(\d[\d.-]*)-setup\.exe'),
+         'Susur Sudachi': ('{0C6B4A5E-93D7-4B1F-8E52-7A9D3C1F6E48}', r'susur-sudachi-(\d[\d.-]*)-setup\.exe'),
          'Susur': ('{6E0B1C55-7B0C-4E0D-9B58-5B1B6E1F5A01}', r'susur-(\d[\d.]*)-setup\.exe')}
 SENYAP = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']
 

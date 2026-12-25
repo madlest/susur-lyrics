@@ -1,6 +1,7 @@
 #!/bin/bash
 # Pasang Susur: autostart, entri menu, pykakasi, dan pypinyin. Aman dijalankan berulang kali,
 # dan perlu dijalankan lagi kalau folder ini dipindah. Pengaturan yang ada tidak diubah.
+#   ./pasang.sh --sudachi   juga memasang Sudachi, romaji yang lebih tepat (sekitar 115 MB)
 set -eu
 folder=$(dirname "$(readlink -f "$0")")
 python=/usr/bin/python3
@@ -14,7 +15,7 @@ fi
 
 if ! "$python" -c 'import tomllib, gi, cairo; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null; then
     echo 'Butuh Python 3.11 ke atas dan GTK 3. Pasang dulu dengan:'
-    echo '  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0'
+    echo '  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0 gir1.2-gtklayershell-0.1'
     exit 1
 fi
 
@@ -29,6 +30,17 @@ else
     fi
     if [ -n "${gagal:-}" ]; then
         echo 'pykakasi dan pypinyin gagal dipasang. Notch tetap jalan, tetapi romaji dan pinyin hanya ada kalau sumber liriknya punya.'
+    fi
+fi
+
+if [ "${1:-}" = --sudachi ] && [ ! -d "$lib/sudachidict_small" ]; then
+    if command -v uv >/dev/null; then
+        uv pip install --quiet --python "$python" --target "$lib" sudachipy sudachidict-small || gagal_sudachi=1
+    else
+        "$python" -m pip install --quiet --target "$lib" sudachipy sudachidict-small || gagal_sudachi=1
+    fi
+    if [ -n "${gagal_sudachi:-}" ]; then
+        echo 'Sudachi gagal dipasang. Romaji tetap dibuat dengan pykakasi.'
     fi
 fi
 

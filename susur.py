@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Susur: notch lirik untuk pemutar musik apa pun yang mendukung MPRIS (X11) atau SMTC (Windows). Sumber liriknya ada di sumber.py.
+"""Susur: notch lirik untuk pemutar musik apa pun yang mendukung MPRIS (Linux) atau SMTC (Windows). Sumber liriknya ada di sumber.py.
 
 Tahan Ctrl dengan kursor di atas notch untuk mengatur: tarik tepi kiri, kanan, atau bawah
 untuk mengubah ukuran, tarik bagian lain untuk menggeser atau menempelkannya ke sisi layar, gulir untuk ukuran huruf, klik ikon pin untuk selalu di atas atau tidak,
 klik ikon gear untuk semua pengaturan, ikon dua panah untuk menyembunyikan, dan ikon silang untuk menutup. Di kiri ada tombol sebelumnya, jeda, dan berikutnya.
+"Atur posisi notch" di menu tray atau di pengaturan menyalakan mode yang sama tanpa Ctrl, sampai ikon centang diklik.
+Di Wayland hanya itu caranya, karena di sana notch yang tembus klik tidak tahu letak kursor dan tombol Ctrl; kecuali di Cinnamon, yang bisa ditanyai.
 
-susur.py --pengaturan membuka jendela pengaturan, juga kalau notch sudah berjalan.
+susur.py --pengaturan (atau --settings) membuka jendela pengaturan, juga kalau notch sudah berjalan.
 """
 import bisect, collections, hashlib, itertools, json, math, os, re, signal, sqlite3, subprocess, sys, threading, time
 import pathlib, tomllib
 from types import SimpleNamespace
 WINDOWS = sys.platform == 'win32'
+BUKA_PENGATURAN = not {'--pengaturan', '--settings'}.isdisjoint(sys.argv)
 if '--romaji' in sys.argv:      # dipanggil make_romaji() di Windows, karena susur.exe tidak bisa menjalankan file .py
     import romaji
     sys.exit(romaji.main())
@@ -25,6 +28,21 @@ if not WINDOWS:
 gi.require_version('PangoCairo', '1.0')
 from gi.repository import Gtk, Gdk, GLib, Gio, Pango, PangoCairo
 import cairo
+WAYLAND = not WINDOWS and type(Gdk.Display.get_default()).__name__ == 'GdkWaylandDisplay'
+if WAYLAND:     # notch menempel ke layar lewat layer-shell; GNOME tidak punya, jadi di sana lewat XWayland
+    try:
+        gi.require_version('GtkLayerShell', '0.1')
+        from gi.repository import GtkLayerShell
+        layer_shell = GtkLayerShell.is_supported()
+    except (ImportError, ValueError):
+        layer_shell = False
+    if not layer_shell:
+        if 'GDK_BACKEND' in os.environ or not os.environ.get('DISPLAY'):
+            sys.exit('Susur butuh layer-shell (gir1.2-gtklayershell-0.1) atau XWayland.')
+        os.environ['GDK_BACKEND'] = 'x11'
+        os.execv(sys.executable, [sys.executable, os.path.realpath(__file__), *sys.argv[1:]])
+    GLib.set_prgname('susur')       # supaya jendela pengaturan memakai ikon dari susur.desktop
+XWAYLAND = not WINDOWS and not WAYLAND and bool(os.environ.get('WAYLAND_DISPLAY'))
 try:
     gi.require_version('Wnck', '3.0')
     from gi.repository import Wnck
@@ -33,6 +51,8 @@ except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
 import bahasa, gaya, lagu, pemutar, sumber, tray
 if WINDOWS:
     import pembaruan, windows
+else:
+    import suara
 from bahasa import tr
 from pengaturan import Pengaturan
 
@@ -87,6 +107,7 @@ SETTINGS = {
     'sources': (sumber.BAWAAN, layanan),    # layanan lirik menurut urutan, "-" di depan: mati; alamat https: server sendiri
     'lyrics_folder': ('', lambda v: isinstance(v, str)),    # folder berisi "Artis - Judul.lrc"
     'language': ('auto', lambda v: v in [k for k, _ in bahasa.NAMA]),     # auto: ikut sistem, en, id
+    'theme': ('auto', lambda v: v in ('auto', 'light', 'dark')),    # warna jendela pengaturan; auto: ikut sistem
     'edge': ('top', sisi),                  # sisi layar tempat notch menempel, free: bebas
     'x': (1095, bulat(-30000, 30000)),      # jarak dari kiri layar
     'y': (0, bulat(-30000, 30000)),         # jarak dari atas layar
@@ -116,6 +137,7 @@ SETTINGS = {
     'collapsed': (False, saklar),           # disembunyikan: tinggal pegangan kecil di sisi layar
     'pinned': (True, saklar),               # False: menghilang saat tertutup jendela lain
     'tray': (True, saklar),                 # ikon di tray
+    'visualizer': (False, saklar),          # batang kecil di belakang lirik yang mengikuti suara; hanya Linux
     'always_show': (False, saklar),         # tetap tampil saat dijeda, tanpa lagu, atau tanpa lirik
 }
 
@@ -270,7 +292,7 @@ def only_one():
     """Keluar kalau notch lain sudah berjalan, termasuk yang masih memakai nama lama."""
     if WINDOWS:
         if windows.sudah_ada:
-            if '--pengaturan' in sys.argv:
+            if BUKA_PENGATURAN:
                 windows.minta_pengaturan()
             sys.exit()
         return
@@ -278,7 +300,7 @@ def only_one():
         # 4 = jangan antre; jawaban 1 = nama didapat, berarti belum ada notch lain
         if call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
                 GLib.Variant('(su)', (name, 4)), '(u)')[0] != 1:
-            if '--pengaturan' not in sys.argv:
+            if not BUKA_PENGATURAN:
                 load_config()       # untuk bahasanya
                 sys.exit(tr('Susur sudah berjalan') if name == NAMA else
                          tr('Lirik Notch versi lama masih berjalan, tutup dulu'))
@@ -436,20 +458,23 @@ def fetch(turn, key, track, settle, choice):
         if (shown and cfg.romaji and not made and not any(shown[2])
                 and any(map(sumber.BUKAN_LATIN.search, shown[1]))):
             made = True
-            roman = make_romaji(shown[1])
+            suku = None if radio(track) or private(track) else \
+                sumber.romaji(cfg.sources, key, sumber.Lagu(*track[1:5]), shown[1], current)
+            roman = make_romaji(shown[1], suku)
             if roman:
                 GLib.idle_add(apply, turn, (shown[0], shown[1], roman))
 
 
-def make_romaji(texts):
-    """Romaji, romanisasi Korea, atau pinyin buatan sendiri, di proses terpisah supaya animasi tidak tertahan."""
+def make_romaji(texts, suku=None):
+    """Romaji, romanisasi Korea, atau pinyin buatan sendiri, di proses terpisah supaya animasi tidak tertahan.
+    suku: romaji per suku kata dari Netease, kalau ada."""
     try:
         if WINDOWS:
             command = [sys.executable, *([] if getattr(sys, 'frozen', False) else [__file__]), '--romaji']
             extra = {'creationflags': subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW}
         else:
             command, extra = ['nice', sys.executable, ROMAJI], {}
-        r = subprocess.run(command, input=json.dumps(texts),
+        r = subprocess.run(command, input=json.dumps({'baris': texts, 'baca': suku} if suku else texts),
                            capture_output=True, text=True, timeout=30, check=True, **extra)
         roman = json.loads(r.stdout)
         return roman if len(roman) == len(texts) else None
@@ -582,27 +607,36 @@ song = Song()
 class Clock:
     """Memperkirakan posisi lagu dari laporan pemutar yang bisa jarang atau telat."""
     def __init__(self):
+        # laporan tidak berubah selama ini = tersendat, lirik ditahan. Tidak ikut direset: pemutar yang
+        # jarang melapor tetap begitu di lagu berikutnya
+        self.stall, self.paused = 3.5, None
         self.reset()
 
     def reset(self):
         self.last, self.seen, self.samples, self.base = None, 0.0, [], None
-        self.stall = 2.0    # laporan tidak berubah selama ini = tersendat, lirik ditahan
+
+    def pause(self, now):
+        """Ingat posisi saat dijeda, karena laporan pertama setelah dilanjutkan bisa masih yang lama."""
+        self.paused = None if self.base is None else self.now(now)
 
     def feed(self, pos, now):
         if pos == self.last:
             return
-        first = self.last is None
-        stalled = not first and now - self.seen > self.stall
-        if not first and not stalled:   # sesuaikan dengan seberapa sering pemutar melapor
-            self.stall += (min(3.0, max(1.2, 2.5 * (now - self.seen))) - self.stall) * 0.3
-        self.last, self.seen = pos, now
+        gap, self.last, self.seen = now - self.seen, pos, now
+        if self.base is None:
+            if self.paused is not None and 0 < self.paused - pos < 4:
+                pos = self.paused
+            self.paused = None
         d = pos - now
-        if first or stalled or abs(d - self.base) > 1.2:    # lagu baru, digeser, tersendat
-            self.samples, self.base = [(now, d)], d
+        if self.base is None or abs(d - self.base) > 1.2 or gap > self.stall and d < self.base - 0.3:
+            self.samples, self.base = [(now, d)], d     # lagu baru, digeser, atau tersendat
             return
+        # sesuaikan dengan seberapa sering pemutar melapor; Limusic hanya tiap 2 sampai 3 detik
+        stall = min(8.0, max(1.2, min(3.0, 2.5 * gap), 1.4 * gap))
+        self.stall = max(stall, self.stall + (stall - self.stall) * 0.3)
         # laporan hanya bisa telat, jadi yang paling maju dalam 4 detik paling tepat
         self.samples = [x for x in self.samples if now - x[0] < 4] + [(now, d)]
-        self.base += (max(x[1] for x in self.samples) - self.base) * 0.3
+        self.base += (max(x[1] for x in self.samples) - self.base) * (1 if gap > 0.8 else 0.3)
 
     def now(self, now):
         if self.base is None:
@@ -611,6 +645,7 @@ class Clock:
 
 
 clock = Clock()
+sound = None if WINDOWS else suara.Suara()       # untuk visualizer; baru membaca suara kalau diminta
 
 
 def ease(t):
@@ -780,7 +815,12 @@ def update(info, pos, when):
     if new and old and (new.pid, new.artist, new.title, new.url) == (old.pid, old.artist, old.title, old.url) \
             and abs(new.dur - old.dur) <= 2:
         new = old
-    if new != old or status != st['status']:
+    if new != old:
+        clock.reset()
+        clock.paused = None
+    elif status != st['status']:
+        if st['status'] == 'Playing':
+            clock.pause(time.monotonic())
         clock.reset()
     st['status'] = status
     if new != old:
@@ -818,12 +858,73 @@ def worth_showing():
     return bool(st['texts']) and clock.base is not None and not stuck
 
 
+class Cinnamon:
+    """Letak kursor, tombol Ctrl, dan daerah layar tanpa panel di Cinnamon Wayland, ditanyakan lewat D-Bus.
+    Di Wayland aplikasi biasa tidak diberi tahu."""
+    POINTER = 'global.get_pointer()'
+    SCREENS = ('Main.layoutManager.monitors.map((m, i) => { let a = global.workspace_manager'
+               '.get_active_workspace().get_work_area_for_monitor(i);'
+               ' return [m.x, m.y, m.width, m.height, a.x, a.y, a.width, a.height]; })')
+
+    def __init__(self, changed):
+        """changed(): dipanggil kalau letak panel atau layarnya berubah."""
+        self.changed, self.waiting, self.screens_at = changed, False, 0.0
+        self.pointer, self.areas = None, []     # (x, y, tombol yang ditekan), [(layar, daerah tanpa panel, layar menurut Cinnamon)]
+
+    def ask(self):
+        if not self.waiting:        # jawaban sebelumnya ditunggu dulu
+            self.waiting, now = True, time.monotonic()
+            screens = not self.areas or now - self.screens_at > 1       # letak panel jarang berubah
+            if screens:
+                self.screens_at = now
+            code = f'[{self.POINTER}, {self.SCREENS if screens else "null"}]'
+            bus.call('org.Cinnamon', '/org/Cinnamon', 'org.Cinnamon', 'Eval', GLib.Variant('(s)', (code,)),
+                     GLib.VariantType('(bs)'), Gio.DBusCallFlags.NO_AUTO_START, 1000, None, self.answer)
+
+    def answer(self, _, result):
+        self.waiting = False
+        try:
+            ok, text = bus.call_finish(result).unpack()
+            (x, y, mods), screens = json.loads(text) if ok else ((0, 0, 0), [])
+        except (GLib.Error, ValueError, TypeError):
+            self.pointer = None
+            return
+        if screens is not None:
+            self.measure(screens)
+        self.pointer = None
+        for full, _, (mx, my, mw, mh) in self.areas:
+            if mx <= x < mx + mw and my <= y < my + mh:
+                k = full.width / mw
+                self.pointer = full.x + (x - mx) * k, full.y + (y - my) * k, mods
+
+    def measure(self, screens):
+        """Cinnamon menghitung dalam piksel layar, GTK dalam piksel yang sudah dibagi skala."""
+        display = Gdk.Display.get_default()
+        mine = sorted((display.get_monitor(i).get_geometry() for i in range(display.get_n_monitors())),
+                      key=lambda g: (g.x, g.y))
+        areas = []
+        for full, (mx, my, mw, mh, ax, ay, aw, ah) in zip(mine, sorted(screens)):
+            k = full.width / mw
+            free = Gdk.Rectangle()
+            free.x, free.y = round(full.x + (ax - mx) * k), round(full.y + (ay - my) * k)
+            free.width, free.height = round(aw * k), round(ah * k)
+            areas.append((full, free, (mx, my, mw, mh)))
+        numbers = [[(r.x, r.y, r.width, r.height) for r in area[:2]] for area in areas]
+        if numbers != [[(r.x, r.y, r.width, r.height) for r in area[:2]] for area in self.areas]:
+            self.areas = areas
+            self.changed()
+
+    def free(self, full):
+        """Daerah tanpa panel di layar itu."""
+        return next((free for g, free, _ in self.areas if (g.x, g.y) == (full.x, full.y)), full)
+
+
 class Notch(Gtk.Window):
     EDGE = 12       # lebar daerah tarik di tepi, saat mode atur
     CURSORS = {'l': 'ew-resize', 'r': 'ew-resize', 'b': 'ns-resize', 't': 'ns-resize',
                'lb': 'nesw-resize', 'rb': 'nwse-resize', 'lt': 'nwse-resize',
                'rt': 'nesw-resize', 'pin': 'pointer', 'gear': 'pointer', '': 'default',
-               'hide': 'pointer', 'show': 'pointer', 'close': 'pointer',
+               'hide': 'pointer', 'show': 'pointer', 'close': 'pointer', 'done': 'pointer',
                'Previous': 'pointer', 'PlayPause': 'pointer', 'Next': 'pointer'}
     TAB = 48, 14    # panjang dan tebal pegangan saat notch disembunyikan
     SMALLEST = 0.6  # pengecilan terjauh untuk baris panjang
@@ -834,7 +935,12 @@ class Notch(Gtk.Window):
     FADE = 0.22     # lama memudar (detik)
 
     def __init__(self):
-        super().__init__(type=Gtk.WindowType.POPUP)   # POPUP: tampil di atas panel
+        super().__init__(type=Gtk.WindowType.TOPLEVEL if WAYLAND else Gtk.WindowType.POPUP)   # POPUP: tampil di atas panel
+        if WAYLAND:
+            GtkLayerShell.init_for_window(self)
+            GtkLayerShell.set_namespace(self, 'susur')
+        self.wide, self.monitor = False, None       # lihat attach()
+        self.desktop = Cinnamon(self.place) if WAYLAND and 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '') else None
         self.set_title('susur')
         self.set_default_size(cfg.width, cfg.height)
         self.set_app_paintable(True)
@@ -855,13 +961,15 @@ class Notch(Gtk.Window):
         self.hidden = False         # pin dilepas dan ada jendela di atas notch
         self.windows = None         # daftar jendela, baru dimuat kalau pin dilepas
         self.edit, self.drag, self.cursor = False, None, None
+        self.arrange = False        # mode atur tanpa Ctrl, lihat set_arrange()
         self.pressed = None         # tombol yang sedang ditekan: (tombol, x, y)
         self.inside, self.frame = False, 0
         self.unsaved, self.save_timer = {}, 0
         self.grabbed = False
         self.seat = Gdk.Display.get_default().get_default_seat()
         self.pointer = self.seat.get_pointer()
-        self.root = self.get_screen().get_root_window()
+        self.root = None if WAYLAND else self.get_screen().get_root_window()
+        self.box = 0, 0, cfg.width, cfg.height
         # tanpa hinting, huruf bisa bergerak di sela piksel dan tidak bergetar saat bergeser
         opts = cairo.FontOptions()
         opts.set_hint_style(cairo.HINT_STYLE_NONE)
@@ -874,6 +982,7 @@ class Notch(Gtk.Window):
         self.layouts, self.drawn, self.fill = {}, None, 0
         self.played = 0.0       # terakhir kali ada yang perlu ditampilkan
         self.head, self.head_at = None, 0.0     # judul yang tampil, dan sejak kapan
+        self.bars, self.levels = (), []     # visualizer: tinggi batang (piksel), dan kuat tiap pita (0 sampai 1)
         self.swaying, self.swayed = [], None    # [(kelebihan lebar, y, tinggi)] tulisan judul yang bergeser
         self.place()
         self.add_tick_callback(self.tick)     # mengikuti refresh layar
@@ -882,14 +991,18 @@ class Notch(Gtk.Window):
         """on: notch menerima klik. Kalau tidak, semua klik tembus ke jendela di bawahnya."""
         if WINDOWS:
             windows.tembus(windows.jendela(self.get_title()), not on)
+        elif WAYLAND:
+            self.place()
         else:
-            self.input_shape_combine_region(None if on else cairo.Region())
+            # di XWayland kursor di atas jendela yang tembus klik tidak diketahui, jadi pegangannya selalu bisa diklik
+            self.input_shape_combine_region(None if on or XWAYLAND and cfg.collapsed else cairo.Region())
 
     def area(self):
         """(layar, layar tanpa panel) tempat notch berada."""
-        m = Gdk.Display.get_default().get_monitor_at_point(cfg.x + cfg.width // 2,
-                                                           cfg.y + cfg.height // 2)
-        return m.get_geometry(), m.get_workarea()
+        m = self.monitor if WAYLAND and self.drag else Gdk.Display.get_default().get_monitor_at_point(
+            cfg.x + cfg.width // 2, cfg.y + cfg.height // 2)
+        full = m.get_geometry()
+        return full, self.desktop.free(full) if self.desktop else m.get_workarea()
 
     def place(self):
         """Tempatkan notch. Di sisi atas ia menutupi panel, di sisi lain ia menghindarinya."""
@@ -902,15 +1015,68 @@ class Notch(Gtk.Window):
             else:
                 self.x = max(full.x, min(full.x + full.width - cfg.width, cfg.x))
                 self.y = full.y if cfg.edge == 'top' else free.y + free.height - cfg.height
-        self.box = self.x, self.y, cfg.width, cfg.height    # letak jendela sebenarnya
+        old, self.box = self.box, (self.x, self.y, cfg.width, cfg.height)       # letak jendela sebenarnya
         if cfg.collapsed:
             long, thick = self.TAB
             w, h = (thick, long) if cfg.edge in TEGAK else (long, thick)
             x, y = self.x + (cfg.width - w) // 2, self.y + (cfg.height - h) // 2
             self.box = {'left': self.x, 'right': self.x + cfg.width - w}.get(cfg.edge, x), \
                 {'top': self.y, 'bottom': self.y + cfg.height - h}.get(cfg.edge, y), w, h
+        if WAYLAND:
+            self.attach(old)
+            return
         self.resize(*self.box[2:])
         self.move(*self.box[:2])
+        if XWAYLAND and self.get_realized():
+            self.clickable(self.edit)
+
+    def attach(self, old):
+        """place() untuk Wayland. Saat diatur, jendelanya selebar layar dan notch digambar di dalamnya:
+        letak kursor hanya diketahui di dalam jendela, jadi jendelanya tidak boleh ikut bergerak saat ditarik."""
+        monitor = self.monitor if self.drag else Gdk.Display.get_default().get_monitor_at_point(
+            self.box[0] + self.box[2] // 2, self.box[1] + self.box[3] // 2)
+        if monitor != self.monitor:
+            self.monitor = monitor
+            GtkLayerShell.set_monitor(self, monitor)
+        full, (x, y, w, h) = monitor.get_geometry(), self.box
+        if self.wide:
+            self.repaint(*[a - b for a, b in zip(old[:2], self.box)], *old[2:])
+            self.repaint()
+        self.wide, low = self.edit, cfg.edge == 'bottom'
+        side = GtkLayerShell.Edge
+        for edge, on, gap in ((side.LEFT, True, x - full.x), (side.RIGHT, self.wide, 0),
+                              (side.TOP, self.wide or not low, y - full.y), (side.BOTTOM, self.wide or low, 0)):
+            GtkLayerShell.set_anchor(self, edge, on)
+            GtkLayerShell.set_margin(self, edge, 0 if self.wide else gap)
+        # -1: menutupi panel. Di bawah notch menghindarinya, dan hanya desktopnya yang tahu letak panel
+        GtkLayerShell.set_exclusive_zone(self, 0 if low and not self.wide else -1)
+        # pin dilepas: di bawah semua jendela, jadi hilang sendiri saat tertutup
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY if cfg.pinned or self.edit
+                                else GtkLayerShell.Layer.BOTTOM)
+        self.set_size_request(*(-1, -1) if self.wide else (w, h))
+        self.resize(*(1, 1) if self.wide else (w, h))
+        rect = (x - full.x, y - full.y, w, h) if self.wide else (0, 0, w, h)
+        self.input_shape_combine_region(cairo.Region(cairo.RectangleInt(*rect))
+                                        if self.edit or cfg.collapsed else cairo.Region())
+
+    def shift(self):
+        """Letak notch di dalam jendelanya."""
+        if not self.wide:
+            return 0, 0
+        full = self.monitor.get_geometry()
+        return self.box[0] - full.x, self.box[1] - full.y
+
+    def repaint(self, x=0, y=0, w=None, h=None):
+        """Gambar ulang satu bagian notch, atau semuanya."""
+        dx, dy = self.shift()
+        self.queue_draw_area(x + dx, y + dy, w or self.box[2], h or self.box[3])
+
+    def where(self, e):
+        """Letak kursor: (x, y di layar, x, y di notch)."""
+        if not WAYLAND:
+            return e.x_root, e.y_root, e.x, e.y
+        dx, dy = self.shift()
+        return self.box[0] + e.x - dx, self.box[1] + e.y - dy, e.x - dx, e.y - dy
 
     def remember(self):
         """Catat ukuran dan posisi untuk sisi yang sekarang."""
@@ -972,40 +1138,55 @@ class Notch(Gtk.Window):
         return edge if edge and gaps[edge] <= self.TOUCH else None
 
     def reconfigure(self):
+        if cfg.collapsed:       # pegangannya tidak bisa diatur
+            self.arrange = False
         self.layouts.clear()
         self.drawn = None
         self.place()
-        self.queue_draw()
+        self.repaint()
 
     def refresh(self):
         playing = cfg.always_show or st['status'] == 'Playing' and worth_showing()
         now = time.monotonic()
         if playing:
             self.played = now
-        elif st['track'] and st['status'] != 'Playing' and now - self.played < GAP:
+        elif not self.arrange and st['track'] and st['status'] != 'Playing' and now - self.played < GAP:
             return      # mungkin hanya berganti lagu
-        if playing and not self.get_visible():
+        shown = playing or self.arrange
+        if shown and not self.get_visible():
             self.show()
             self.place()
             if WINDOWS:     # GTK bisa mengatur ulang gaya jendela saat ditampilkan
                 self.clickable(self.edit)
-        elif not playing and self.get_visible() and not self.edit:   # Ctrl ditahan: bisa dilanjutkan
+        elif not shown and self.get_visible() and not self.edit:   # Ctrl ditahan: bisa dilanjutkan
             self.set_edit(False)
             self.hide()
 
-    # ---------- mode atur (Ctrl) ----------
+    # ---------- mode atur (Ctrl, atau set_arrange) ----------
     def grab(self):
         """Ambil alih mouse. Tanpa ini klik di daerah panel ditangkap Cinnamon,
         walaupun notch tergambar di atas panel."""
-        if WINDOWS:
+        if WINDOWS or WAYLAND:
             return
         self.grabbed = self.seat.grab(self.get_window(), Gdk.SeatCapabilities.ALL_POINTING, True,
                                       None, None, None) == Gdk.GrabStatus.SUCCESS
 
-    def set_edit(self, on):
-        if on and not self.grabbed:     # bisa gagal kalau program lain sedang memegang mouse
+    def set_arrange(self, on):
+        """Mode atur yang tetap menyala tanpa Ctrl sampai dimatikan. Selama itu notch selalu tampil."""
+        self.arrange = on
+        if on and cfg.collapsed:
+            change(collapsed=False)
+            self.save_later({'collapsed': False})
+        self.refresh()      # setelah dimatikan, tick() yang mengakhiri mode aturnya
+        icon.sync()
+        if settings:
+            settings.sync()
+
+    def set_edit(self, on, grab=False):
+        """grab: mouse sedang dipakai di notch. Selain itu dilepas, supaya jendela lain tetap bisa diklik."""
+        if grab and not self.grabbed:     # bisa gagal kalau program lain sedang memegang mouse
             self.grab()
-        elif not on and self.grabbed:
+        elif not grab and self.grabbed:
             self.seat.ungrab()
             self.grabbed = False
         if on == self.edit:
@@ -1019,7 +1200,7 @@ class Notch(Gtk.Window):
 
     def covered(self):
         """Pin dilepas: apakah ada jendela yang menempati daerah notch?"""
-        if cfg.pinned:
+        if cfg.pinned or WAYLAND:       # di Wayland diatur desktopnya, lihat attach()
             return False
         if WINDOWS:
             return windows.tertutup(windows.jendela(self.get_title()), self.box, self.get_scale_factor())
@@ -1040,26 +1221,39 @@ class Notch(Gtk.Window):
                 return True
         return False
 
+    @property
+    def button_scale(self):
+        """Ukuran tombol mode atur: penuh mulai tinggi 60, mengecil sampai 3/4 pada notch yang lebih pendek."""
+        return min(1, max(0.75, cfg.height / 60), (cfg.height / 2 - 1) / 11)
+
     def buttons(self):
         """Tombol mode atur: {nama: (pusat x, baris)}. Pada notch sempit sembunyi dan tutup turun
-        ke baris kedua, atau hanya ada di pengaturan kalau baris itu tidak muat."""
-        w, player = cfg.width, cfg.width >= 190
+        ke baris kedua, atau hanya ada di pengaturan kalau baris itu tidak muat.
+        Tanpa Ctrl, tombol selesai selalu ada di pojok dan tombol tutup tidak ada, supaya tidak tertukar."""
+        k = self.button_scale
+        w = cfg.width / k       # dihitung dalam ukuran penuh, lalu dikecilkan bersama jaraknya
+        player = cfg.width >= 190       # pada notch sempit, tulisannya lebih perlu tempat
         out = {'pin': (w - 26, 0), 'gear': (w - 54, 0)}
         if w >= (224 if player else 136):
             out.update(hide=(w - 82, 0), close=(w - 110, 0))
         elif cfg.height >= 62:
             out.update(hide=(w - 54, 1), close=(w - 26, 1))
+        if self.arrange:
+            out['done'] = out.pop('pin')
+            if 'close' in out:
+                out['pin'] = out.pop('close')
         if player:
             out.update(Previous=(26, 0), PlayPause=(54, 0), Next=(82, 0))
-        return out
+        return {name: (x * k, row) for name, (x, row) in out.items()}
 
     def zone(self, x, y):
         if cfg.collapsed:
             return 'show'
         low = y >= cfg.height - min(self.EDGE, cfg.height // 4) and cfg.edge != 'bottom'
         if not low or cfg.height >= 40:     # pada notch pendek, tombol jangan menutupi tepi bawah
+            k = self.button_scale
             for name, (bx, row) in self.buttons().items():
-                if bx - 14 <= x < bx + 14 and row * 28 <= y < row * 28 + 28:
+                if abs(x - bx) <= 14 * k and row * 28 * k <= y < (row + 1) * 28 * k:
                     return name
         # sisi yang menempel ke layar tidak bisa ditarik
         side = ('l' if x < self.EDGE and cfg.edge != 'left' else
@@ -1071,10 +1265,11 @@ class Notch(Gtk.Window):
     def on_press(self, _, e):
         if e.type != Gdk.EventType.BUTTON_PRESS or e.button != 1:
             return True
-        z = self.zone(e.x, e.y)
+        px, py, x, y = self.where(e)
+        z = self.zone(x, y)
         if z == 'show' or z in self.buttons():      # baru dijalankan saat dilepas; kalau ditarik, notch yang bergeser
-            self.pressed = z, e.x_root, e.y_root
-        elif z or cfg.movable:
+            self.pressed = z, px, py
+        elif z or cfg.movable or self.arrange:
             self.hold(z, e)
         return True
 
@@ -1090,34 +1285,37 @@ class Notch(Gtk.Window):
             self.save_later({'collapsed': cfg.collapsed})
         elif z == 'close':
             close_notch()
+        elif z == 'done':
+            self.set_arrange(False)
         else:
             control(z)
 
     def hold(self, z, e):
         self.remember()
-        self.drag = z, e.x_root, e.y_root, self.x, self.y, cfg.width, cfg.height
+        self.drag = z, *self.where(e)[:2], self.x, self.y, cfg.width, cfg.height
 
     def on_motion(self, _, e):
+        mx, my, nx, ny = self.where(e)
         if self.pressed:
             _, x0, y0 = self.pressed
-            if cfg.movable and not cfg.collapsed and max(abs(e.x_root - x0), abs(e.y_root - y0)) > 6:
+            if (cfg.movable or self.arrange) and not cfg.collapsed and max(abs(mx - x0), abs(my - y0)) > 6:
                 self.pressed = None
                 self.hold('', e)
             return True
         if not self.drag:
-            z = self.zone(e.x, e.y)
+            z = self.zone(nx, ny)
             if z != self.cursor:
                 self.cursor = z
                 self.get_window().set_cursor(
-                    Gdk.Cursor.new_from_name(self.get_display(), 'move' if not z and cfg.movable
+                    Gdk.Cursor.new_from_name(self.get_display(), 'move' if not z and (cfg.movable or self.arrange)
                                              else self.CURSORS[z]))
             return True
         z, x0, y0, x, y, w, h = self.drag
-        dx, dy = round(e.x_root - x0), round(e.y_root - y0)
+        dx, dy = round(mx - x0), round(my - y0)
         least = max(120, math.ceil(cfg.padding * 2) + 40)
         new = {}
         if not z:
-            px, py = round(e.x_root), round(e.y_root)
+            px, py = round(mx), round(my)
             edge, near = cfg.edge, self.near(px, py)
             pull = {'top': dy, 'bottom': -dy, 'left': dx, 'right': -dx}.get(edge, 0)
             # seberapa jauh notch didorong melewati ujung sisi yang ditempelinya
@@ -1135,11 +1333,14 @@ class Notch(Gtk.Window):
                 at = [min(1, max(0, (x0 - x) / w)), min(1, max(0, (y0 - y) / h))]
                 self.dock(edge, (px, py, *at))
                 # tarikan berikutnya dihitung dari keadaan yang baru
-                self.drag = z, e.x_root, e.y_root, cfg.x, cfg.y, cfg.width, cfg.height
+                self.drag = z, mx, my, cfg.x, cfg.y, cfg.width, cfg.height
                 return True
-            # sebagian notch selalu tersisa di layar
-            new['x'] = min(self.root.get_width() - 40, max(40 - w, x + dx))
-            new['y'] = min(self.root.get_height() - 40, max(0, y + dy))
+            if WAYLAND:     # jendelanya hanya selebar layar yang ini
+                new['x'] = max(full.x, min(full.x + full.width - w, x + dx))
+                new['y'] = max(full.y, min(full.y + full.height - h, y + dy))
+            else:           # sebagian notch selalu tersisa di layar
+                new['x'] = min(self.root.get_width() - 40, max(40 - w, x + dx))
+                new['y'] = min(self.root.get_height() - 40, max(0, y + dy))
         if 'r' in z:
             new['width'] = min(10000, max(least, w + dx))
         if 'l' in z:
@@ -1157,7 +1358,7 @@ class Notch(Gtk.Window):
     def on_release(self, _, e):
         if e.button == 1:
             pressed, self.pressed, self.drag = self.pressed, None, None
-            if pressed and self.zone(e.x, e.y) == pressed[0]:
+            if pressed and self.zone(*self.where(e)[2:]) == pressed[0]:
                 self.push(pressed[0], e.time)
         return True
 
@@ -1191,14 +1392,26 @@ class Notch(Gtk.Window):
     # ---------- gambar ----------
     def tick(self, _, frames):
         self.frame += 1
-        if self.inside or self.frame % 3 == 0:      # bertanya ke server X itu lambat
+        if WAYLAND:
+            ctrl = False
+            if self.desktop:
+                if self.frame % (3 if self.inside else 7) == 0:
+                    self.desktop.ask()
+                px, py, mods = self.desktop.pointer or (-1, -1, 0)
+                x, y, w, h = self.box
+                self.inside = self.desktop.pointer is not None and x <= px < x + w and y <= py < y + h
+                ctrl = bool(mods & Gdk.ModifierType.CONTROL_MASK)
+            self.set_edit(bool(self.arrange or self.drag or self.pressed and not cfg.collapsed
+                               or self.inside and ctrl and not cfg.collapsed))
+        elif self.inside or self.frame % 3 == 0:      # bertanya ke server X itu lambat
             _, px, py, mods = self.root.get_device_position(self.pointer)
             x, y, w, h = self.box
             self.inside = x <= px < x + w and y <= py < y + h
             ctrl = windows.ctrl() if WINDOWS else bool(mods & Gdk.ModifierType.CONTROL_MASK)
             # yang sedang hilang tertutup tidak ikut mencegat klik
-            self.set_edit(bool(self.drag or self.pressed) or
-                          (self.inside and (ctrl or cfg.collapsed) and (self.edit or not self.hidden)))
+            used = bool(self.drag or self.pressed) or (
+                self.inside and (ctrl or cfg.collapsed or self.arrange) and (self.edit or not self.hidden))
+            self.set_edit(used or self.arrange, used)
         if self.frame % 12 == 0 or cfg.pinned:
             self.hidden = self.covered()
         # waktu bingkai layar lebih rata daripada waktu saat fungsi ini kebetulan dipanggil
@@ -1209,7 +1422,7 @@ class Notch(Gtk.Window):
         self.alpha = self.fade_from + (goal - self.fade_from) * ease((now - self.fade_at) / self.FADE)
         if cfg.collapsed:       # liriknya tidak terlihat, cukup pegangannya
             if self.drawn != self.alpha:
-                self.queue_draw()
+                self.repaint()
                 self.drawn = self.alpha
             return True
         # selisih kecil dikejar pelan-pelan, bukan dilompati
@@ -1221,34 +1434,72 @@ class Notch(Gtk.Window):
                 self.cur = target
             else:
                 self.cur += dt * (1 + max(-0.5, min(0.5, err * 3)))
-        i = bisect.bisect_right(st['times'], self.cur) - 1
+        # baris bergeser lebih dulu, supaya sudah di tempatnya tepat saat dinyanyikan
+        i = bisect.bisect_right(st['times'], self.cur + min(cfg.anim, 0.5)) - 1
         if i != st['idx']:
             st['idx'], st['anim'] = i, now
         if self.head != (st['title'], st['artist']):
             self.head, self.head_at = (st['title'], st['artist']), now
+        bars = ()
+        if cfg.visualizer and sound and st['status'] == 'Playing' and st['texts'] and self.alpha:
+            sound.perlu()
+            bars = sound.tinggi
         # gambar ulang hanya kalau ada yang berubah
         moving = now if now - st['anim'] < cfg.anim + 0.05 else 0
         fill = round(self.progress(i) * cfg.width * 8)
         state = (i, moving, self.alpha, self.edit, st['title'], st['artist'], id(st['texts']),
                  id(st['romaji']), st['status'], st['missing'], st['loading'], bahasa.kode)
         if state != self.drawn:
-            self.queue_draw()
+            self.repaint()
             self.drawn, self.fill = state, fill
         elif fill != self.fill and self.frame % 2:
             # hanya isian yang maju: cukup jalur baris aktif, dan cukup 30 kali per detik
             _, gap, mid = self.rows()
             y = int(mid - cfg.size)
-            self.queue_draw_area(0, y, cfg.width, math.ceil(mid + cfg.size + gap * 1.3) - y)
+            self.repaint(0, y, cfg.width, math.ceil(mid + cfg.size + gap * 1.3) - y)
             self.fill = fill
+        if (bars or self.bars) and self.frame % 2:      # cukup 30 kali per detik, dihaluskan di antara data yang masuk
+            old = self.levels if len(self.levels) == len(bars) else [0.0] * len(bars)
+            self.levels = [a + (b - a) * 0.4 for a, b in zip(old, bars)]
+            bars = self.bar_heights()
+            if bars != self.bars:
+                self.bars = bars
+                self.repaint(0, cfg.height - self.bars_room(), cfg.width, self.bars_room())
         if self.swaying and self.alpha:
             swayed = [round(self.sway(over) * 2) for over, _, _ in self.swaying]    # cukup per setengah piksel
             if swayed != self.swayed:
                 self.swayed = swayed
                 for _, y, h in self.swaying:
-                    self.queue_draw_area(0, int(y), cfg.width, math.ceil(h) + 1)
+                    self.repaint(0, int(y), cfg.width, math.ceil(h) + 1)
         if not moving:
             self.warm(i)
         return True
+
+    def bars_room(self):
+        """Tinggi terbesar batang visualizer: separuh notch, dan tidak lebih dari 40 piksel."""
+        return int(min(40, cfg.height * 0.5))
+
+    def bar_heights(self):
+        """Tinggi tiap batang dalam piksel bulat; kira-kira satu batang tiap 7 piksel."""
+        many, room = len(self.levels), self.bars_room()
+        n = int((cfg.width - 2 * cfg.padding) / 7) if many else 0
+        out = []
+        for k in range(n):
+            at = k * (many - 1) / max(1, n - 1)
+            i = min(int(at), many - 2)
+            out.append(max(1, round((self.levels[i] + (self.levels[i + 1] - self.levels[i]) * (at - i)) * room)))
+        return tuple(out)
+
+    def draw_bars(self, cr):
+        """Batang tipis dari tepi bawah, sewarna lirik yang sudah dinyanyikan, di belakang tulisan."""
+        x = round((cfg.width - 7 * len(self.bars) + 3) / 2)
+        for k, h in enumerate(self.bars):
+            cr.rectangle(x + 7 * k, cfg.height - h, 4, h)
+        r, g, b, a = cfg.sung_color
+        cr.set_source_rgba(r, g, b, a * 0.2)
+        cr.set_antialias(cairo.ANTIALIAS_NONE)      # tepinya sudah pas di piksel, jadi jauh lebih murah
+        cr.fill()
+        cr.set_antialias(cairo.ANTIALIAS_DEFAULT)
 
     def rows(self):
         """Batas atas daerah lirik, tempat romaji di bawah baris aktif, dan tengah baris aktif."""
@@ -1395,6 +1646,7 @@ class Notch(Gtk.Window):
         if not self.canvas or (self.canvas.get_width(), self.canvas.get_height()) != size:
             self.canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, *size)
             self.canvas.set_device_scale(k, k)
+        cr.translate(*self.shift())
         x1, y1, x2, y2 = cr.clip_extents()
         mem = cairo.Context(self.canvas)
         mem.rectangle(x1, y1, x2 - x1, y2 - y1)
@@ -1439,6 +1691,8 @@ class Notch(Gtk.Window):
             cr.set_source_rgba(*cfg.sung_color)
             self.arrows(cr, opening=True)
         else:
+            if self.bars:
+                self.draw_bars(cr)
             self.content(cr)
         cr.restore()
         if self.edit and not cfg.collapsed:
@@ -1471,11 +1725,12 @@ class Notch(Gtk.Window):
             cr.close_path()
 
         cr.save()
-        cr.translate(x, min(15, cfg.height / 2) + row * 28)
-        k = min(1, (cfg.height / 2 - 1) / 11)
+        k = self.button_scale
+        cr.translate(x, min(15 * k, cfg.height / 2) + row * 28 * k)
         cr.scale(k, k)
         cr.arc(0, 0, 11, 0, 2 * math.pi)
-        cr.set_source_rgba(*((0.36, 0.42, 0.85, 1) if name == 'pin' and cfg.pinned else (0.25, 0.25, 0.3, 1)))
+        cr.set_source_rgba(*((0.36, 0.42, 0.85, 1) if name == 'pin' and cfg.pinned else
+                             (0.16, 0.56, 0.35, 1) if name == 'done' else (0.25, 0.25, 0.3, 1)))
         cr.fill()
         cr.set_source_rgba(1, 1, 1, 1)
         if name == 'pin':
@@ -1500,6 +1755,12 @@ class Notch(Gtk.Window):
             for y in (-4, 4):
                 cr.move_to(-4, y)
                 cr.line_to(4, -y)
+            cr.stroke()
+        elif name == 'done':
+            cr.set_line_width(2)
+            cr.move_to(-4.5, 0.5)
+            cr.line_to(-1.5, 3.5)
+            cr.line_to(4.5, -3.5)
             cr.stroke()
         elif name == 'PlayPause':
             if st['status'] == 'Playing':
@@ -1722,6 +1983,9 @@ def open_settings(when=0):
             win.remember()
             win.dock(v)
             return
+        if k == 'arrange':      # keadaan sesaat, tidak ikut disimpan
+            win.set_arrange(v)
+            return
         if k == 'size':
             new = set_size(v)
         else:
@@ -1759,7 +2023,7 @@ def open_settings(when=0):
         put_all({k: v for k, v in style.items() if fits or k not in ('size', 'line_height')})
 
     if not settings:
-        settings = Pengaturan(lambda: vars(cfg), put, reset, take_style, use_style,
+        settings = Pengaturan(lambda: {**vars(cfg), 'arrange': win.arrange}, put, reset, take_style, use_style,
                               load_presets(), save_presets, gaya.siap({k: v for k, (v, _) in SETTINGS.items()}), use_ready,
                               list_players,
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
@@ -1767,7 +2031,7 @@ def open_settings(when=0):
         settings.connect('destroy', closed)
         settings_beside_notch()
     settings.realize()
-    if WINDOWS:
+    if WINDOWS or WAYLAND:
         settings.present()
     else:
         settings.present_with_time(when or GdkX11.x11_get_server_time(settings.get_window()))
@@ -1817,6 +2081,7 @@ def open_song(when=0):
 
 
 icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, open_song,
+                 lambda: win.arrange, win.set_arrange,
                  check_update if DIPERBARUI else None)
 icon.tampil(cfg.tray)
 if WINDOWS:     # folder yang belum ada tidak bisa dipantau di sana
@@ -1836,7 +2101,7 @@ if WINDOWS:
 else:
     bus.signal_subscribe(None, NAMA, 'OpenSettings', '/', None, Gio.DBusSignalFlags.NONE,
                          lambda *_: open_settings())
-if '--pengaturan' in sys.argv:
+if BUKA_PENGATURAN:
     GLib.idle_add(open_settings)
 threading.Thread(target=scout, daemon=True).start()
 threading.Thread(target=watch, daemon=True).start()

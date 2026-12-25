@@ -239,9 +239,25 @@ try:
     r = kotak(atur)
     warna = ImageGrab.grab(include_layered_windows=True).getpixel((r.right - 40, r.bottom - 40))
     cek('tema gelap', max(warna) < 90, warna)
+    for pilihan, cocok in (('light', lambda w: min(w) > 200), ('dark', lambda w: max(w) < 90)):     # dipilih sendiri, tanpa membuka ulang
+        config.write_text(''.join(b for b in config.read_text(encoding='utf-8').splitlines(True)
+                                  if not b.startswith('theme')) + f'theme = "{pilihan}"\n', encoding='utf-8')
+        time.sleep(2.5)
+        foto(f'5-tema-{pilihan}')
+        warna = ImageGrab.grab(include_layered_windows=True).getpixel((r.right - 40, r.bottom - 40))
+        cek(f'tema dipilih: {pilihan}', cocok(warna), warna)
     tema(True)
     cek('masih berjalan', susur.poll() is None, susur.poll())
-    if nama == 'terpasang':     # susur-romaji ikut dipasang
+    if nama == 'terpasang':     # susur-romaji dan susur-sudachi ikut dipasang
+        sudachi = pathlib.Path(perintah[0]).parent / 'lib/sudachipy'
+        lain = sudachi.with_name('sudachipy-lain')
+        for apa, baris, harapan in (('Sudachi', '\u660e\u65e5\u5341\u6642\u306b', 'ashita juuji ni'),
+                                    ('pykakasi', '\u591c\u7a7a\u306b\u661f\u304c\u5149\u308b', 'yozora ni hoshi ga hikaru')):
+            if apa == 'pykakasi':       # dipakai kalau Sudachi tidak ada
+                sudachi.rename(lain)
+            r = subprocess.run([*perintah, '--romaji'], input=json.dumps([baris]), capture_output=True, text=True, timeout=30)
+            cek(f'romaji {apa}', r.stdout == json.dumps([harapan]), (r.stdout, r.stderr[-500:]))
+        lain.rename(sudachi)
         r = subprocess.run([*perintah, '--romaji'], input='["\\u591c\\u7a7a\\u306b\\u661f\\u304c\\u5149\\u308b", "\\uc0ac\\ub791\\ud574", "\\u6211\\u7231\\u4f60\\u4eec\\u5927\\u5bb6\\u7684\\u5fc3\\u591c\\u7a7a"]',
                            capture_output=True, text=True, timeout=30)
         # kalimat ketiga tanpa kana, tetapi satu lagu dengan kalimat Jepang; jadi pinyin diuji terpisah
@@ -300,6 +316,26 @@ finally:
             foto('7-tray-tercentang')
             klik(r.left + 60, r.top + 58)
             cek('menu tray memunculkan notch', 'collapsed = false' in config.read_text(encoding='utf-8'))
+            klik_tray(0x204)
+            klik(r.left + 60, r.top + 80)       # baris keempat: atur posisi, tanpa lagu dan tanpa Ctrl
+            notch = user32.FindWindowW(None, 'susur')
+            foto('7-atur-posisi')
+            cek('mode atur menampilkan notch tanpa lagu', user32.IsWindowVisible(notch))
+            n = kotak(notch)
+            x, y = (n.left + n.right) // 2, n.top + (n.bottom - n.top) * 2 // 3
+            cek('mode atur: notch menerima klik tanpa Ctrl', user32.WindowFromPoint(wintypes.POINT(x, y)) == notch)
+            user32.SetCursorPos(x, y)
+            time.sleep(0.3)
+            user32.mouse_event(2, 0, 0, 0, 0)
+            for i in range(12):
+                user32.SetCursorPos(x + 10 * i, y)
+                time.sleep(0.05)
+            user32.mouse_event(4, 0, 0, 0, 0)
+            time.sleep(1)
+            cek('mode atur: digeser tanpa Ctrl', kotak(notch).left - n.left > 80, kotak(notch).left - n.left)
+            n = kotak(notch)
+            klik(n.right - 26, n.top + 15)      # ikon centang
+            cek('ikon centang mengakhiri mode atur', not user32.IsWindowVisible(notch))
         klik_tray(0x201)
         cek('klik kiri tray membuka pengaturan', user32.FindWindowW(None, 'Pengaturan Susur'))
         if susur.poll() is None and nama == 'terpasang':      # tombol keluar: prosesnya harus benar-benar hilang

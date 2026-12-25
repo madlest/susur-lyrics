@@ -4,9 +4,9 @@ import ast, glob, os, re, sys
 from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo,
                                                  VarStruct, VSVersionInfo)
 
-# pykakasi dan pypinyin dipasang terpisah (susur-romaji), jadi PyInstaller tidak tahu modul bawaan Python yang dipakainya
+# pykakasi, pypinyin, dan Sudachi dipasang terpisah (susur-romaji dan susur-sudachi), jadi PyInstaller tidak tahu modul bawaan Python yang dipakainya
 modul = set()
-for f in glob.glob('build/lib/**/*.py', recursive=True):
+for f in glob.glob('build/lib/**/*.py', recursive=True) + glob.glob('build/sudachi/**/*.py', recursive=True):
     with open(f, encoding='utf-8') as h:
         for n in ast.walk(ast.parse(h.read())):
             if isinstance(n, ast.Import):
@@ -14,7 +14,7 @@ for f in glob.glob('build/lib/**/*.py', recursive=True):
             elif isinstance(n, ast.ImportFrom) and not n.level:
                 modul |= {n.module, *(f'{n.module}.{a.name}' for a in n.names)}
 modul = {m for m in modul if m.split('.')[0] in sys.stdlib_module_names}
-assert modul, 'build/lib kosong'
+assert modul and os.path.isdir('build/sudachi'), 'build/lib atau build/sudachi kosong'
 
 # nama dan versi yang tampil di Properties; versinya sama dengan paket .deb dan pemasangnya
 with open(os.path.join(SPECPATH, '..', 'buat-deb.sh'), encoding='utf-8') as h:
@@ -27,10 +27,13 @@ keterangan = VSVersionInfo(ffi=FixedFileInfo(filevers=nomor, prodvers=nomor), ki
         'ProductName': 'Susur', 'ProductVersion': versi}.items()])]),
     VarFileInfo([VarStruct('Translation', [0x409, 1200])])])
 
-a = Analysis(['../susur.py'], pathex=['..'], datas=[('../build/susur.png', '.')], hiddenimports=['romaji', *sorted(modul)],
+# python3.dll dibutuhkan modul abi3 milik Sudachi
+a = Analysis(['../susur.py'], pathex=['..'], binaries=[(os.path.join(sys.base_prefix, 'python3.dll'), '.')],
+             datas=[('../build/susur.png', '.')], hiddenimports=['romaji', *sorted(modul)],
              hooksconfig={'gi': {'icons': ['Adwaita'], 'themes': ['Adwaita'], 'languages': ['id'],
                                  'module-versions': {'Gtk': '3.0', 'Gdk': '3.0', 'PangoCairo': '1.0'}}},
-             excludes=['tkinter', 'pykakasi', 'pypinyin', 'wrapt', 'deprecated', 'jaconv'])
+             excludes=['tkinter', 'pykakasi', 'pypinyin', 'wrapt', 'deprecated', 'jaconv',
+                       'sudachipy', 'sudachidict_small'])
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name='susur', console=False, icon='../build/susur.ico',
           version=keterangan)
 COLLECT(exe, a.binaries, a.datas, name='susur')

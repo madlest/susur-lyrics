@@ -32,6 +32,14 @@ INGGRIS = {
     'Tampilan': 'Appearance',
     'Bahasa': 'Language',
     'Otomatis': 'Automatic',
+    'Visualizer kecil di belakang lirik': 'Small visualizer behind the lyrics',
+    'Batangnya mengikuti semua suara yang keluar dari komputer ini, dengan warna lirik yang sudah dinyanyikan. '
+    'Suaranya tidak disimpan dan tidak dikirim ke mana pun.':
+        'The bars follow all sound this computer plays, in the color of sung lyrics. The sound is not saved or sent anywhere.',
+    'Visualizer tidak bisa membaca suara:': 'The visualizer cannot read the sound:',
+    'Tema jendela pengaturan': 'Settings window theme',
+    'Terang': 'Light',
+    'Gelap': 'Dark',
     'Ikon di tray': 'Tray icon',
     'Kepekatan saat disentuh kursor': 'Opacity under the pointer',
     'Lama pergantian baris (detik)': 'Line change duration (seconds)',
@@ -43,6 +51,12 @@ INGGRIS = {
     'Panel judul': 'Title panel',
     'Latar notch': 'Notch background',
     'Posisi dan ukuran': 'Position and size',
+    'Atur posisi notch': 'Arrange notch',
+    'Atur posisi notch dengan mouse': 'Arrange the notch with the mouse',
+    'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran '
+    'huruf. Kalau sudah selesai, klik ikon centang di notch.':
+        'Drag the notch to move it, drag its edges to resize it, and scroll to change the font size. '
+        'When you are done, click the check mark on the notch.',
     'Menempel di': 'Attach to',
     'Atas': 'Top',
     'Bawah': 'Bottom',
@@ -213,6 +227,7 @@ INGGRIS = {
     'Gagal membuat romanisasi:': 'Could not generate romanization:',
     'MPRIS: posisi {} tidak terbaca:': 'MPRIS: could not read the position of {}:',
     'Gagal membaca {}:': 'Could not read {}:',
+    'Gagal mengambil romaji dari {}:': 'Could not get romaji from {}:',
     'Gagal mengambil lirik dari {}:': 'Could not get lyrics from {}:',
 }
 KAMUS = {'en': INGGRIS, 'id': {}}
