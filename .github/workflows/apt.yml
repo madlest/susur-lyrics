@@ -1,0 +1,39 @@
+# Repositori apt di GitHub Pages, dibuat ulang dari rilis terbaru setiap ada rilis.
+# Kunci tanda tangannya ada di secret APT_KEY milik environment github-pages.
+name: apt
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  apt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unduh paket dari rilis terbaru
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern 'susur*_all.deb' --dir deb
+      - name: Buat dan tanda tangani
+        env:
+          APT_KEY: ${{ secrets.APT_KEY }}
+        run: |
+          export GNUPGHOME=$(mktemp -d)
+          gpg --batch --quiet --import <<< "$APT_KEY"
+          ./buat-apt.sh deb situs
+          rm -rf "$GNUPGHOME"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: situs
+      - id: pages
+        uses: actions/deploy-pages@v4

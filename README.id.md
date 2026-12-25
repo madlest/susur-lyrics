@@ -12,7 +12,22 @@ Penampil lirik sudah banyak, dan Susur memang tidak unik. Banyak pemutar menampi
 
 Butuh Python 3.11 ke atas, misalnya Linux Mint 22 atau yang lebih baru.
 
-### Lewat paket .deb
+### Lewat apt (disarankan)
+
+Daftarkan repositori Susur sekali saja, lalu pasang dari sana:
+
+```
+sudo wget -qO /etc/apt/keyrings/susur.gpg https://madlest.github.io/susur-lyrics/susur.gpg
+echo "deb [signed-by=/etc/apt/keyrings/susur.gpg] https://madlest.github.io/susur-lyrics stable main" | sudo tee /etc/apt/sources.list.d/susur.list
+sudo apt update
+sudo apt install susur susur-romaji
+```
+
+Setelah itu versi baru datang lewat `sudo apt upgrade` atau Manajer Pembaruan, seperti aplikasi lain. `susur-romaji` boleh dilewati kalau tidak butuh romaji untuk lirik Jepang dan pinyin untuk lirik Mandarin yang tidak menyertakannya; romanisasi Korea sudah ada di Susur.
+
+Susur jalan sendiri mulai login berikutnya. Untuk langsung memakainya, buka "Susur" dari menu aplikasi. Setelah diperbarui, tutup Susur lalu buka lagi. Paket ini berlaku untuk semua pengguna di komputer itu.
+
+### Lewat unduhan paket .deb
 
 Unduh `susur_…_all.deb` dari [halaman rilis](https://github.com/madlest/susur-lyrics/releases). Unduh juga `susur-romaji_…_all.deb` kalau ingin romaji untuk lirik Jepang dan pinyin untuk lirik Mandarin yang tidak menyertakannya; romanisasi Korea sudah ada di Susur. Klik dua kali tiap file, lalu pilih "Install Package" (atau "Pasang Paket"). Urutannya bebas.
 
@@ -22,7 +37,7 @@ Atau lewat terminal, di folder unduhannya:
 sudo apt install ./susur*_all.deb
 ```
 
-Susur jalan sendiri mulai login berikutnya. Untuk langsung memakainya, buka "Susur" dari menu aplikasi. Paket ini berlaku untuk semua pengguna di komputer itu. Untuk memperbarui, hapus file `.deb` lama dari folder unduhan, unduh yang baru, dan pasang dengan cara yang sama.
+Cara ini tidak diperbarui otomatis. Untuk memperbarui, hapus file `.deb` lama dari folder unduhan, unduh yang baru, dan pasang dengan cara yang sama. Repositori di atas juga bisa didaftarkan kapan saja; pembaruan berikutnya datang dari sana.
 
 Pernah memasang dengan `pasang.sh`? Entri yang dibuatnya di folder home didahulukan daripada entri dari paket, jadi yang terbuka tetap salinan lama. Tutup Susur, lalu hapus entri itu:
 
@@ -137,13 +152,19 @@ Lagu dianggap berbahasa Jepang kalau liriknya cukup banyak memakai kana; tanpa i
 
 Tutup dulu Susur dengan ikon silang atau tombol "Tutup notch".
 
-Kalau dipasang lewat `.deb`:
+Kalau dipasang lewat apt atau `.deb`:
 
 ```
 sudo apt purge susur
 ```
 
 Kalau `susur-romaji` terpasang, hapus dengan `sudo apt purge susur-romaji`. Dengan `apt remove susur`, file autostart-nya tertinggal di `/etc/xdg/autostart`, tetapi tidak menjalankan apa pun.
+
+Kalau repositorinya pernah didaftarkan, hapus dengan:
+
+```
+sudo rm /etc/apt/sources.list.d/susur.list /etc/apt/keyrings/susur.gpg
+```
 
 Kalau dipasang dengan `pasang.sh`:
 

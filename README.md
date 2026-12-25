@@ -14,7 +14,22 @@ There are plenty of lyrics viewers already, and Susur doesn't do anything unique
 
 Python 3.11 or later is required, for example Linux Mint 22 or newer.
 
-### With the .deb package
+### With apt (recommended)
+
+Add the Susur repository once, then install from it:
+
+```
+sudo wget -qO /etc/apt/keyrings/susur.gpg https://madlest.github.io/susur-lyrics/susur.gpg
+echo "deb [signed-by=/etc/apt/keyrings/susur.gpg] https://madlest.github.io/susur-lyrics stable main" | sudo tee /etc/apt/sources.list.d/susur.list
+sudo apt update
+sudo apt install susur susur-romaji
+```
+
+New versions then arrive through `sudo apt upgrade` or your Update Manager, like other apps. Leave out `susur-romaji` if you don't need romaji for Japanese lyrics and pinyin for Mandarin lyrics that come without them; Korean romanization is built in.
+
+Susur starts by itself from your next login. To use it right away, open "Susur" from the application menu. After an update, close Susur and open it again. The package applies to every user on the computer.
+
+### With a downloaded .deb package
 
 Download `susur_…_all.deb` from the [releases page](https://github.com/madlest/susur-lyrics/releases). Also download `susur-romaji_…_all.deb` if you want romaji for Japanese lyrics and pinyin for Mandarin lyrics that come without them; Korean romanization is built in. Double-click each file and choose "Install Package". The order doesn't matter.
 
@@ -24,7 +39,7 @@ Or install them from a terminal in the download folder:
 sudo apt install ./susur*_all.deb
 ```
 
-Susur starts by itself from your next login. To use it right away, open "Susur" from the application menu. The package applies to every user on the computer. To update, delete the old `.deb` files from the download folder, download the new ones, and install them the same way.
+This way doesn't update by itself. To update, delete the old `.deb` files from the download folder, download the new ones, and install them the same way. You can also add the repository above at any time; it takes over from there.
 
 Did you install with `pasang.sh` before? The entries it created in your home folder take priority over the ones from the package, so the old copy would still open. Close Susur, then delete those entries:
 
@@ -137,13 +152,19 @@ A song counts as Japanese if its lyrics use enough kana; otherwise Chinese chara
 
 Close Susur first with the cross icon or the "Close notch" button.
 
-If you installed the `.deb`:
+If you installed with apt or the `.deb`:
 
 ```
 sudo apt purge susur
 ```
 
 If you installed `susur-romaji`, remove it with `sudo apt purge susur-romaji`. With `apt remove susur`, the autostart file stays in `/etc/xdg/autostart`, but it doesn't start anything.
+
+If you added the repository, remove it with:
+
+```
+sudo rm /etc/apt/sources.list.d/susur.list /etc/apt/keyrings/susur.gpg
+```
 
 If you installed with `pasang.sh`:
 
