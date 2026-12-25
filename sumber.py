@@ -17,6 +17,7 @@ KATA = re.compile(r'<\d+:\d+(?:[.:]\d+)?>\s?')         # waktu per kata di dalam
 KANA = re.compile('[\u3041-\u3096\u30a1-\u30fa]')     # pembeda lagu Jepang dari Mandarin
 BUKAN_LATIN = re.compile('[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3]')     # Jepang, Mandarin, Korea
 TERPANJANG = 3600       # detik; yang lebih panjang pasti bukan lagu, dan ditolak lrclib
+VIDEO = re.compile(r'\.(?:mp4|m4v|mkv|webm|avi|mov|wmv|flv|mpe?g|m2ts|mts|ts|vob|ogv|3gp)(?:[?#]|$)', re.I)
 SELISIH = 3             # beda durasi yang masih dianggap rekaman yang sama
 Lagu = collections.namedtuple('Lagu', 'artis judul album durasi')
 
@@ -62,6 +63,10 @@ def berkas(url):
     if url.startswith('file://'):
         return urllib.parse.unquote(urllib.parse.urlsplit(url.replace('#', '%23').replace('?', '%3F')).path)
     return url if url.startswith('/') else None
+
+
+def tanpa_artis(artis):
+    return not artis.strip() or artis.strip().casefold() in TAK_DIKENAL
 
 
 def di_sebelah(url):
@@ -356,7 +361,7 @@ def simpanan(kode, kunci):
 def cari(nilai, kunci, lagu, masih):
     """Tanyai layanan yang menyala satu per satu. masih(): False kalau lagunya sudah berganti.
     Hasil: (lirik atau None, True kalau ada layanan yang gagal dihubungi)."""
-    lagu = lagu._replace(artis='' if lagu.artis.casefold() in TAK_DIKENAL else lagu.artis)
+    lagu = lagu._replace(artis='' if tanpa_artis(lagu.artis) else lagu.artis)
     gagal = False
     for kode, nyala in urutan(nilai):
         if not nyala or (kode, kunci) in nihil:

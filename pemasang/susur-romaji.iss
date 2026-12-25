@@ -5,6 +5,11 @@ AppName=Susur romaji
 AppVersion={#Versi}
 AppPublisher=Madlest
 AppPublisherURL=https://github.com/madlest/susur-lyrics
+; yang tampil di Properties file pemasangnya; nomornya hanya boleh angka dan titik
+VersionInfoVersion={#StringChange(Versi, "-", ".")}
+VersionInfoProductTextVersion={#Versi}
+VersionInfoProductName=Susur
+VersionInfoDescription=Susur romaji setup
 ; di dalam folder Susur: romaji.py mencarinya di lib, di sebelah susur.exe
 DefaultDirName={localappdata}\Programs\Susur\lib
 DisableDirPage=yes

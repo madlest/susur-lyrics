@@ -7,6 +7,7 @@ import asyncio, ctypes, re, sys, threading, time, winreg
 from ctypes import wintypes
 
 from gi.repository import GLib
+from winrt.windows.media import MediaPlaybackType
 from winrt.windows.media.control import (
     GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status)
@@ -27,7 +28,8 @@ loop = None
 def kenali(aumid):
     """(id, nama) dari AppUserModelID, misalnya Spotify.exe atau SpotifyAB.SpotifyMusic_zpd...!Spotify"""
     kecil = aumid.lower()
-    if re.fullmatch('[0-9a-f]{16}', kecil):     # Firefox dan turunannya memakai hash folder pemasangannya
+    # Firefox dan turunannya memakai hash folder pemasangannya, ditambah akhiran untuk jendela privat
+    if re.match('[0-9a-f]{16}(?:;|$)', kecil):
         return APLIKASI['firefox']
     for potongan, hasil in APLIKASI.items():
         if potongan in kecil:
@@ -45,7 +47,8 @@ async def baca(sesi):
     pos, akhir = waktu.position.total_seconds(), waktu.end_time.total_seconds()
     return {'PlaybackStatus': status, 'sesi': sesi,
             'Metadata': {'xesam:title': md.title, 'xesam:artist': md.artist, 'xesam:album': md.album_title,
-                         'mpris:length': (akhir - waktu.start_time.total_seconds()) * 1e6} if md else {},
+                         'mpris:length': (akhir - waktu.start_time.total_seconds()) * 1e6,
+                         'susur:video': md.playback_type == MediaPlaybackType.VIDEO} if md else {},
             # tanpa posisi dan panjang berarti pemutarnya tidak melaporkan waktu
             'waktu': (pos, waktu.last_updated_time.timestamp(), info.playback_rate or 1.0, akhir)
             if pos > 0 or akhir > 0 else None}

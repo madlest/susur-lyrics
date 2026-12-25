@@ -5,6 +5,12 @@ AppName=Susur
 AppVersion={#Versi}
 AppPublisher=Madlest
 AppPublisherURL=https://github.com/madlest/susur-lyrics
+; yang tampil di Properties file pemasangnya; nomornya hanya boleh angka dan titik
+VersionInfoVersion={#StringChange(Versi, "-", ".")}
+VersionInfoProductTextVersion={#Versi}
+VersionInfoProductName=Susur
+VersionInfoDescription=Susur setup
+VersionInfoCopyright=Copyright (c) 2026 Madlest. MIT License.
 DefaultDirName={localappdata}\Programs\Susur
 DisableDirPage=yes
 DisableProgramGroupPage=yes

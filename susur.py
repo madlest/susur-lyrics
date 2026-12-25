@@ -242,7 +242,8 @@ def save_config(changes):
 MPRIS = 'org.mpris.MediaPlayer2.'
 # mati kecuali dinyalakan, karena judul yang diputar dikirim ke layanan lirik
 BROWSER = re.compile(r'firefox|librewolf|waterfox|floorp|mullvad|chrom|brave|vivaldi|browser|epiphany|falkon|'
-                     r'kdeconnect|\b(?:zen|opera|edge|msedge)\b')
+                     r'kdeconnect|thorium|duckduckgo|palemoon|seamonkey|ladybird|iridium|yandex|cromite|konqueror|'
+                     r'\b(?:zen|opera|edge|msedge|tor|arc|whale|helium|mercury|comet|atlas|dia|midori|min)\b')
 # selalu ada di daftar pengaturan kalau terpasang; yang lain muncul saat berjalan
 PEMUTAR = {'limusic': ('Limusic', 'limusic'), 'spotify': ('Spotify', 'spotify'),
            'rhythmbox': ('Rhythmbox', 'org.gnome.Rhythmbox3'), 'vlc': ('VLC', 'vlc'),
@@ -300,6 +301,11 @@ move_old_data()
 sides = load_sides()
 cfg = load_config()     # selalu diganti utuh, jadi aman dibaca dari utas watch()
 os.makedirs(sumber.CACHE, exist_ok=True)
+if not WINDOWS:     # isinya sama dengan riwayat lagu; di Windows folder pengguna sudah tertutup untuk akun lain
+    try:
+        os.chmod(sumber.CACHE, 0o700)
+    except OSError as e:
+        print(sumber.CACHE, e, file=sys.stderr)
 LIMUSIC_DB = os.path.join(os.environ.get('APPDATA', '') if WINDOWS else os.path.expanduser('~/.local/share'),
                           'com.limusic.desktop', 'limusic.sqlite')
 ROMAJI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'romaji.py')
@@ -307,7 +313,7 @@ st = dict(status='', name=None, key=None, track=None, artist='', title='', searc
           missing='', missing_at=0.0,       # lirik tidak ada: 'none', 'failed' kalau layanannya tidak bisa dihubungi
           times=[], texts=[], romaji=[], idx=-1, anim=0.0, turn=0)
 running = {}        # pemutar yang sedang berjalan: {id: nama}
-Track = collections.namedtuple('Track', 'pid artist title album dur url')
+Track = collections.namedtuple('Track', 'pid artist title album dur url video')
 
 
 def prop(name, p, iface='org.mpris.MediaPlayer2.Player'):
@@ -367,9 +373,11 @@ def fetch(turn, key, track, settle):
 
     # radio: posisinya sejak tersambung, bukan sejak lagunya mulai, jadi liriknya pasti meleset
     radio = not track.dur and track.url.startswith('http') and not BROWSER.search(track.pid)
+    # video tanpa artis bisa berupa rekaman pribadi, jadi nama filenya tidak dikirim ke layanan lirik
+    private = track.video and sumber.tanpa_artis(track.artist)
     # yang tidak dicari juga tidak perlu dikabarkan tidak ditemukan
-    skipped = radio or not track.title or track.dur > sumber.TERPANJANG
-    shown, made, failed, told = None, False, not radio, ''
+    skipped = radio or private or not track.title or track.dur > sumber.TERPANJANG
+    shown, made, failed, told = None, False, not (radio or private), ''
     for n, wait in enumerate(itertools.chain((0, 1.5, 3, 5), itertools.repeat(10))):
         time.sleep(wait)
         if not current():
@@ -596,7 +604,8 @@ def read_track(name, md):
         dur = 0
     url = text('xesam:url')
     return Track(player_id(name), text('xesam:artist'),
-                 text('xesam:title') or sumber.dari_nama_file(url), text('xesam:album'), dur, url)
+                 text('xesam:title') or sumber.dari_nama_file(url), text('xesam:album'), dur, url,
+                 bool(md.get('susur:video') or sumber.VIDEO.search(url)))
 
 
 def start_fetch(settle):

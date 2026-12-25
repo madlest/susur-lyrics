@@ -53,7 +53,7 @@ Your settings, presets, and cached lyrics are kept. The `pykakasi` that `pasang.
 
 Windows 10 version 1809 or newer, 64-bit. Run `susur-…-setup.exe`; it installs for your account only and doesn't need administrator rights. Also run `susur-romaji-…-setup.exe` if you want romaji for Japanese lyrics and pinyin for Mandarin lyrics that come without them.
 
-The installers aren't signed, so Windows SmartScreen may warn you. Choose "More info", then "Run anyway".
+The installers aren't signed, so Windows SmartScreen may warn you. Choose "More info", then "Run anyway". See the [code signing policy](#code-signing-policy).
 
 Differences from Linux:
 
@@ -133,7 +133,7 @@ In `config.toml`, `players = ["firefox", "-vlc"]` means follow Firefox and ignor
 
 The song's title, artist, album, and duration are sent to the services that are on, one after another, until one of them has lyrics. Results are cached in `~/.cache/susur`.
 
-Songs without tags are identified from their file name, for example `03 - Artist - Title (Official Video).mp3`. If the artist or duration is unknown, lyrics are only used when the title clearly belongs to a single artist. Radio streams and recordings longer than one hour are not looked up.
+Songs without tags are identified from their file name, for example `03 - Artist - Title (Official Video).mp3`. If the artist or duration is unknown, lyrics are only used when the title clearly belongs to a single artist. Radio streams, recordings longer than one hour, and videos without an artist tag are not looked up, so the file name of a personal video is not sent. An `.lrc` file next to the video still works.
 
 ### Disclaimer: lyrics come from third parties
 
@@ -184,6 +184,32 @@ Both ways leave your settings and cached lyrics in your home folder. To delete t
 ```
 rm -rf ~/.local/share/susur ~/.config/susur ~/.cache/susur
 ```
+
+## Privacy
+
+Susur has no account, no ads, and no analytics, and the project runs no server that receives your data. It connects to the internet only for these:
+
+| Connects to | When | What is sent |
+|---|---|---|
+| The lyrics services you have turned on; only [LRCLIB](https://lrclib.net) by default | a song plays that has no lyrics in Limusic, an `.lrc` file, or the cache | the song's title, artist, album, and duration, or part of them; for a song without tags, its file name, or the title and artist guessed from it. Videos without an artist tag are left out |
+| GitHub, only in the installed Windows version | shortly after Susur starts and then twice a day, and when you press the check button | a request for the latest release, and the download of a new version; nothing about you or your music |
+
+As with any connection, these services can see your IP address, and each has its own privacy policy. For GitHub, see the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). On Linux, updates come through apt, not from Susur itself.
+
+You can turn off each lyrics service under "Lyrics services" and automatic updates under "Updates" in the settings window. Browsers are not followed unless you turn them on. Susur recognizes them by name, so check "Players to follow" if you use an uncommon one.
+
+Your settings and the cached lyrics stay on your computer, in `~/.config/susur` and `~/.cache/susur`. The cache shows which songs you have played; you can delete it at any time.
+
+## Code signing policy
+
+The Windows installers are **not signed yet**. A file that claims to be a signed Susur release is not from this project.
+
+- Official files are published only on the [releases page](https://github.com/madlest/susur-lyrics/releases) of this repository. GitHub lists the SHA-256 hash of each file there.
+- The Windows installers are built by [GitHub Actions](.github/workflows/windows.yml) from the source code in this repository.
+- Committer, reviewer, and release approver: [Madlest](https://github.com/madlest). Changes from other people are reviewed before they are merged.
+- What Susur sends over the internet is described under [Privacy](#privacy).
+
+The `.deb` packages from the apt repository are covered separately: the repository is signed with its own key, which apt checks.
 
 ## About this project
 

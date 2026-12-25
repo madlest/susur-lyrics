@@ -56,6 +56,20 @@ jobs:
           sha256sum dist/*.exe; ls -l dist
           # isi yang sama dengan nomor lebih tinggi, untuk menguji pembaruan otomatis; tidak ikut diunggah
           MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp /DVersi=99.0.0 '/Obuild\baru' 'pemasang\susur.iss'
+      - name: Periksa nama dan versi di file .exe
+        if: success() || failure()
+        run: |
+          $versi = @{}
+          foreach ($b in Get-Content buat-deb.sh) { if ($b -match '^(versi|versi_romaji)=(\S+)') { $versi[$Matches[1]] = $Matches[2] } }
+          $harapan = @{ 'dist\susur\susur.exe' = $versi.versi; "dist\susur-$($versi.versi)-setup.exe" = $versi.versi
+                        "dist\susur-romaji-$($versi.versi_romaji)-setup.exe" = $versi.versi_romaji }
+          $salah = 0
+          foreach ($f in $harapan.Keys) {
+            $i = (Get-Item $f -ErrorAction Stop).VersionInfo
+            "$f | $($i.ProductName) | $($i.ProductVersion) | $($i.FileVersion) | $($i.FileDescription) | $($i.CompanyName)"
+            if ("$($i.ProductName)".Trim() -ne 'Susur' -or "$($i.ProductVersion)".Trim() -ne $harapan[$f]) { $salah++ }
+          }
+          if ($salah) { throw "$salah file dengan nama atau versi yang salah" }
       - name: Pasang dan uji hasilnya
         if: success() || failure()
         run: |

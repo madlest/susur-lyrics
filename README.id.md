@@ -51,7 +51,7 @@ Pengaturan, preset, dan simpanan lirik tetap dipakai. `pykakasi` yang sudah dipa
 
 Windows 10 versi 1809 ke atas, 64-bit. Jalankan `susur-…-setup.exe`; pemasangannya hanya untuk akun Anda dan tidak butuh izin administrator. Jalankan juga `susur-romaji-…-setup.exe` kalau ingin romaji untuk lirik Jepang dan pinyin untuk lirik Mandarin yang tidak menyertakannya.
 
-Pemasangnya tidak bertanda tangan digital, jadi Windows SmartScreen mungkin memperingatkan. Pilih "More info", lalu "Run anyway".
+Pemasangnya tidak bertanda tangan digital, jadi Windows SmartScreen mungkin memperingatkan. Pilih "More info", lalu "Run anyway". Lihat [kebijakan tanda tangan kode](#kebijakan-tanda-tangan-kode).
 
 Bedanya dengan Linux:
 
@@ -133,7 +133,7 @@ Di `config.toml`, `players = ["firefox", "-vlc"]` berarti Firefox diikuti dan VL
 
 Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai salah satunya punya lirik. Hasilnya disimpan di `~/.cache/susur`.
 
-Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio dan rekaman di atas satu jam tidak dicari.
+Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio, rekaman di atas satu jam, dan video tanpa tag artis tidak dicari, jadi nama file video pribadi tidak ikut terkirim. File `.lrc` di sebelah videonya tetap dipakai.
 
 ### Penafian: lirik berasal dari pihak ketiga
 
@@ -182,6 +182,32 @@ Kedua cara itu menyisakan pengaturan dan simpanan lirik di folder home. Untuk me
 ```
 rm -rf ~/.local/share/susur ~/.config/susur ~/.cache/susur
 ```
+
+## Privasi
+
+Susur tidak punya akun, iklan, atau analitik, dan proyek ini tidak punya server yang menerima data Anda. Susur hanya tersambung ke internet untuk ini:
+
+| Tersambung ke | Kapan | Yang dikirim |
+|---|---|---|
+| Layanan lirik yang Anda nyalakan; bawaannya hanya [LRCLIB](https://lrclib.net) | saat ada lagu yang liriknya tidak ada di Limusic, file `.lrc`, atau simpanan | judul, artis, album, dan durasi lagu, atau sebagian darinya; untuk lagu tanpa tag, nama filenya, atau judul dan artis yang ditebak darinya. Video tanpa tag artis tidak ikut |
+| GitHub, hanya di versi Windows yang dipasang | tidak lama setelah Susur terbuka lalu dua kali sehari, dan saat tombol periksa ditekan | permintaan rilis terbaru, dan unduhan versi baru; tidak ada data tentang Anda atau musik Anda |
+
+Seperti sambungan internet lainnya, layanan-layanan itu bisa melihat alamat IP Anda, dan masing-masing punya kebijakan privasi sendiri. Untuk GitHub, lihat [Pernyataan Privasi GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). Di Linux, pembaruan datang lewat apt, bukan dari Susur sendiri.
+
+Tiap layanan lirik bisa dimatikan di bagian "Layanan lirik", dan pembaruan otomatis di bagian "Pembaruan", di jendela pengaturan. Browser tidak diikuti kecuali Anda menyalakannya. Susur mengenalinya dari namanya, jadi periksa daftar pemutar di jendela pengaturan kalau browser Anda jarang dipakai orang.
+
+Pengaturan dan simpanan lirik tetap di komputer Anda, di `~/.config/susur` dan `~/.cache/susur`. Simpanan itu menunjukkan lagu yang pernah Anda putar, dan boleh dihapus kapan saja.
+
+## Kebijakan tanda tangan kode
+
+Pemasang Windows **belum bertanda tangan digital**. File yang mengaku rilis Susur bertanda tangan bukan dari proyek ini.
+
+- File resmi hanya diterbitkan di [halaman rilis](https://github.com/madlest/susur-lyrics/releases) repositori ini. GitHub mencantumkan hash SHA-256 tiap file di sana.
+- Pemasang Windows dibuat oleh [GitHub Actions](.github/workflows/windows.yml) dari kode sumber di repositori ini.
+- Pengelola kode, peninjau, dan pemberi persetujuan rilis: [Madlest](https://github.com/madlest). Perubahan dari orang lain ditinjau dulu sebelum digabungkan.
+- Data yang dikirim Susur lewat internet dijelaskan di bagian [Privasi](#privasi).
+
+Paket `.deb` dari repositori apt terpisah dari ini: repositorinya ditandatangani dengan kuncinya sendiri, dan apt yang memeriksanya.
 
 ## Tentang proyek ini
 
