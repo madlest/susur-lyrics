@@ -256,9 +256,10 @@ def only_one():
 
 
 def move_old_data():
-    """Dulu namanya lirik-notch; pengaturan dan pykakasi dari masa itu tetap dipakai."""
-    for folder in ('~/.config/', '~/.local/share/'):
-        old, new = (os.path.expanduser(folder + n) for n in ('lirik-notch', 'susur'))
+    """Dulu namanya lirik-notch; pengaturan, pykakasi, dan simpanan lirik dari masa itu tetap dipakai."""
+    for old in ('~/.config/lirik-notch', '~/.local/share/lirik-notch', '~/.cache/conky-lirik'):
+        old = os.path.expanduser(old)
+        new = os.path.join(os.path.dirname(old), 'susur')
         if os.path.isdir(old) and not os.path.exists(new):
             try:
                 os.rename(old, new)

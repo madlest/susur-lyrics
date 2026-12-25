@@ -11,7 +11,7 @@ sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0
 
 `pasang.sh` memasang autostart, entri "Susur" di menu aplikasi, dan `pykakasi` untuk romaji. Jalankan lagi kalau folder ini dipindah. Butuh Python 3.11 ke atas.
 
-Dulu namanya Lirik Notch. Pengaturan dan preset dari versi itu dipindahkan sendiri saat Susur pertama dijalankan; jalankan `./pasang.sh` sekali lagi supaya entri menu dan autostart ikut berganti.
+Dulu namanya Lirik Notch. Pengaturan, preset, dan simpanan lirik dari versi itu dipindahkan sendiri saat Susur pertama dijalankan; jalankan `./pasang.sh` sekali lagi supaya entri menu dan autostart ikut berganti.
 
 Untuk menjalankannya langsung: `/usr/bin/python3 susur.py`
 
@@ -61,7 +61,7 @@ Di `config.toml`, `players = ["firefox", "-vlc"]` berarti Firefox diikuti dan VL
 2. File `.lrc` dengan nama yang sama di folder lagu, kalau pemutar lain memutar file di komputer ini.
 3. Layanan lirik di internet, ditanya berurutan. Yang menyala secara bawaan hanya [LRCLIB](https://lrclib.net). LyricsPlus, Unison, Netease Cloud Music, QQ Music, dan Kugou bisa dinyalakan dan diurutkan di jendela pengaturan, atau lewat `sources` di `config.toml` (tanda `-` di depan berarti mati).
 
-Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai salah satunya punya lirik. Hasilnya disimpan di `~/.cache/conky-lirik`.
+Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai salah satunya punya lirik. Hasilnya disimpan di `~/.cache/susur`.
 
 Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio dan rekaman di atas satu jam tidak dicari.
 
@@ -71,5 +71,5 @@ Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hany
 
 ```
 rm ~/.config/autostart/susur.desktop ~/.local/share/applications/susur.desktop
-rm -r ~/.local/share/susur ~/.config/susur
+rm -r ~/.local/share/susur ~/.config/susur ~/.cache/susur
 ```

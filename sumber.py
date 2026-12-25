@@ -7,8 +7,7 @@ import base64, collections, json, os, re, sys, unicodedata
 import urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
-# nama lama, dipakai bersama skrip conky
-CACHE = os.path.expanduser('~/.cache/conky-lirik')
+CACHE = os.path.expanduser('~/.cache/susur')
 LRC = re.compile(r'((?:\[\d+:\d+(?:[.:]\d+)?\]\s*)+)(.*)')
 TAG = re.compile(r'\[(\d+):(\d+)(?:[.:](\d+))?\]')
 OFFSET = re.compile(r'(?im)^\s*\[offset:\s*([+-]?\d+)\s*\]')
