@@ -28,6 +28,7 @@ jobs:
           rm gtk.zip
           echo 'C:\gtk\bin' >> "$GITHUB_PATH"
           echo 'GI_TYPELIB_PATH=C:\gtk\lib\girepository-1.0' >> "$GITHUB_ENV"
+          echo 'PYGI_DLL_PATH=C:\gtk\bin' >> "$GITHUB_ENV"
       - name: Pustaka Python
         shell: bash
         run: |
@@ -38,6 +39,7 @@ jobs:
       - name: Uji dari kode sumber
         run: python pemasang/uji.py sumber python susur.py
       - name: Bungkus
+        if: success() || failure()
         shell: bash
         run: |
           versi=$(sed -n 's/^versi=//p' buat-deb.sh)
@@ -56,7 +58,7 @@ jobs:
         if: success() || failure()
         run: |
           # GTK dari luar disingkirkan, supaya yang diuji benar-benar isi pemasangnya
-          Rename-Item C:\gtk C:\gtk-lain; $env:GI_TYPELIB_PATH = ''
+          Rename-Item C:\gtk C:\gtk-lain; $env:GI_TYPELIB_PATH = ''; $env:PYGI_DLL_PATH = ''
           foreach ($f in Get-ChildItem dist\*-setup.exe) { Start-Process $f.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
           $app = "$env:LOCALAPPDATA\Programs\Susur"
           Get-ChildItem $app; Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Susur*

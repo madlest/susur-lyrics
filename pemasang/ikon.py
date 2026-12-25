@@ -1,5 +1,6 @@
 """Buat build/susur.ico: notch dengan satu baris lirik yang separuhnya sudah dinyanyikan."""
 import io, math, struct
+import gi      # supaya DLL cairo ditemukan
 import cairo
 
 isi = []
