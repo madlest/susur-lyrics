@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Notch lirik untuk Limusic (X11). Lirik dari lrclib.net."""
-import bisect, hashlib, json, math, os, re, signal, sys, threading, time
+import bisect, hashlib, json, math, os, re, signal, sys, threading, time, tomllib
 import urllib.error, urllib.parse, urllib.request
+from types import SimpleNamespace
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
@@ -9,21 +10,69 @@ gi.require_version('PangoCairo', '1.0')
 from gi.repository import Gtk, Gdk, GLib, Gio, Pango, PangoCairo
 import cairo
 
-# ---------- yang bisa diatur ----------
-PLAYER = 'limusic'
-X = 1095            # jarak dari kiri layar
-Y = 0               # jarak dari atas layar
-W, H = 365, 100     # lebar dan tinggi notch
-FONT = 'M PLUS 1 Code'
-SIZE = 15           # ukuran huruf baris aktif (piksel)
-OFFSET = 0.0        # naikkan jika lirik telat, turunkan (boleh minus) jika mendahului
-BG = (0, 0, 0, 0.92)
-HOVER_ALPHA = 0.12  # sisa kepekatan saat kursor di atas notch
-# --------------------------------------
+CONFIG = os.path.expanduser('~/.config/lirik-notch/config.toml')
 
-LH = 29             # jarak antar baris
-ANIM = 0.30
-PAD = 18
+
+def teks(v):
+    return isinstance(v, str) and v.strip() != ''
+
+
+def bulat(lo, hi):
+    return lambda v: type(v) is int and lo <= v <= hi
+
+
+def angka(lo, hi):      # nan dan inf ikut tertolak oleh batasnya
+    return lambda v: type(v) in (int, float) and lo <= v <= hi
+
+
+def warna(v):
+    return isinstance(v, list) and len(v) == 4 and all(map(angka(0, 1), v))
+
+
+# nama di config.toml: (nilai bawaan, pemeriksa isi)
+SETTINGS = {
+    'player': ('limusic', teks),
+    'x': (1095, bulat(-30000, 30000)),      # jarak dari kiri layar
+    'y': (0, bulat(-30000, 30000)),         # jarak dari atas layar
+    'width': (365, bulat(40, 10000)),
+    'height': (100, bulat(40, 10000)),
+    'font': ('M PLUS 1 Code', teks),
+    'size': (15, angka(1, 500)),            # ukuran huruf baris aktif (piksel)
+    'offset': (0.0, angka(-600, 600)),      # naikkan jika lirik telat, turunkan jika mendahului
+    'background': ([0, 0, 0, 0.92], warna),
+    'hover_alpha': (0.12, angka(0, 1)),     # sisa kepekatan saat kursor di atas notch
+    'line_height': (29, angka(1, 1000)),    # jarak antar baris
+    'anim': (0.30, angka(0.01, 10)),        # lama pergantian baris (detik)
+    'padding': (18, angka(0, 5000)),        # jarak teks dari tepi kiri dan kanan
+}
+
+
+def load_config():
+    """Isi config.toml; yang tidak ada atau salah diganti nilai bawaan."""
+    vals = {k: default for k, (default, _) in SETTINGS.items()}
+    try:
+        with open(CONFIG, 'rb') as h:
+            data = tomllib.load(h)
+    except FileNotFoundError:
+        data = {}
+    except (OSError, ValueError) as e:      # ValueError: TOML atau UTF-8 rusak
+        print('config.toml tidak terbaca, memakai nilai bawaan:', e, file=sys.stderr)
+        data = {}
+    for k, v in data.items():
+        if k not in SETTINGS:
+            print(f'config.toml: {k} tidak dikenal, diabaikan', file=sys.stderr)
+        elif not SETTINGS[k][1](v):
+            print(f'config.toml: {k} = {v!r} salah, memakai {vals[k]!r}', file=sys.stderr)
+        else:
+            vals[k] = v
+    if vals['padding'] * 2 >= vals['width']:
+        print('config.toml: padding tidak muat di width, keduanya memakai nilai bawaan',
+              file=sys.stderr)
+        vals['padding'], vals['width'] = SETTINGS['padding'][0], SETTINGS['width'][0]
+    return SimpleNamespace(**vals)
+
+
+cfg = load_config()     # selalu diganti utuh, jadi aman dibaca dari utas watch()
 CACHE = os.path.expanduser('~/.cache/conky-lirik')
 os.makedirs(CACHE, exist_ok=True)
 LRC = re.compile(r'((?:\[\d+:\d+(?:\.\d+)?\])+)(.*)')
@@ -41,7 +90,7 @@ def call(dest, path, iface, method, args, rtype):
 def find_player():
     names = call('org.freedesktop.DBus', '/org/freedesktop/DBus',
                  'org.freedesktop.DBus', 'ListNames', None, '(as)')[0]
-    want = 'org.mpris.mediaplayer2.' + PLAYER
+    want = 'org.mpris.mediaplayer2.' + cfg.player.lower()
     return next((n for n in names if n.lower().startswith(want)), None)
 
 
@@ -185,7 +234,7 @@ def update(info, pos, when):
 class Notch(Gtk.Window):
     def __init__(self):
         super().__init__(type=Gtk.WindowType.POPUP)   # POPUP: tampil di atas panel
-        self.set_default_size(W, H)
+        self.set_default_size(cfg.width, cfg.height)
         self.set_app_paintable(True)
         self.set_accept_focus(False)
         vis = self.get_screen().get_rgba_visual()
@@ -195,26 +244,32 @@ class Notch(Gtk.Window):
         self.connect('realize', lambda w: w.input_shape_combine_region(cairo.Region()))
         self.cur, self.alpha = 0.0, 1.0
         self.pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
-        self.move(X, Y)
+        self.move(cfg.x, cfg.y)
         self.prev, self.layouts = 0.0, {}
         self.add_tick_callback(self.tick)     # mengikuti refresh layar
+
+    def reconfigure(self):
+        self.layouts.clear()
+        self.resize(cfg.width, cfg.height)
+        self.move(cfg.x, cfg.y)
+        self.queue_draw()
 
     def refresh(self):
         playing = st['status'] == 'Playing'
         if playing and not self.get_visible():
             self.show()
-            self.move(X, Y)
+            self.move(cfg.x, cfg.y)
         elif not playing:
             self.hide()
 
     def tick(self, *_):
         _, px, py = self.pointer.get_position()
-        inside = X <= px < X + W and Y <= py < Y + H
-        self.alpha += ((HOVER_ALPHA if inside else 1.0) - self.alpha) * 0.25
+        inside = cfg.x <= px < cfg.x + cfg.width and cfg.y <= py < cfg.y + cfg.height
+        self.alpha += ((cfg.hover_alpha if inside else 1.0) - self.alpha) * 0.25
         now = time.monotonic()
         # selisih kecil dikejar pelan-pelan, bukan dilompati
         dt, self.prev = now - self.prev, now
-        target = clock.now(now) + OFFSET
+        target = clock.now(now) + cfg.offset
         err = target - (self.cur + dt)
         if abs(err) > 1 or dt > 1:
             self.cur = target
@@ -227,26 +282,26 @@ class Notch(Gtk.Window):
         return True
 
     def text(self, cr, s, y, scale, dim, prog=None):
-        room = W - 2 * PAD
+        room = cfg.width - 2 * cfg.padding
         full = prog is not None
         if (s, full) not in self.layouts:
             if len(self.layouts) > 40:
                 self.layouts.clear()
             lay = self.create_pango_layout(s)
-            fd = Pango.FontDescription(FONT + ' Bold')
-            fd.set_absolute_size(SIZE * Pango.SCALE)
+            fd = Pango.FontDescription(cfg.font + ' Bold')
+            fd.set_absolute_size(cfg.size * Pango.SCALE)
             lay.set_font_description(fd)
             if not full and lay.get_pixel_size()[0] * 0.8 > room:
                 lay.set_width(int(room / 0.8 * Pango.SCALE))
                 lay.set_ellipsize(Pango.EllipsizeMode.END)
             self.layouts[s, full] = lay, *lay.get_pixel_size()
         lay, lw, lh = self.layouts[s, full]
-        x = (W - lw * scale) / 2
+        x = (cfg.width - lw * scale) / 2
         if full and lw * scale > room:      # baris panjang bergeser mengikuti isiannya
             over = lw * scale - room
-            x = PAD - min(over, max(0, lw * scale * prog - room / 2))
+            x = cfg.padding - min(over, max(0, lw * scale * prog - room / 2))
         cr.save()
-        cr.rectangle(PAD - 4, 0, room + 8, H)
+        cr.rectangle(cfg.padding - 4, 0, room + 8, cfg.height)
         cr.clip()
         cr.translate(x, y - lh * scale / 2)
         cr.scale(scale, scale)
@@ -268,11 +323,11 @@ class Notch(Gtk.Window):
         cr.push_group()
         r = 20
         cr.move_to(0, 0)
-        cr.line_to(W, 0)
-        cr.arc(W - r, H - r, r, 0, math.pi / 2)
-        cr.arc(r, H - r, r, math.pi / 2, math.pi)
+        cr.line_to(cfg.width, 0)
+        cr.arc(cfg.width - r, cfg.height - r, r, 0, math.pi / 2)
+        cr.arc(r, cfg.height - r, r, math.pi / 2, math.pi)
         cr.close_path()
-        cr.set_source_rgba(*BG)
+        cr.set_source_rgba(*cfg.background)
         cr.fill_preserve()
         cr.clip()
         self.content(cr)
@@ -283,10 +338,10 @@ class Notch(Gtk.Window):
     def content(self, cr):
         times, texts, idx = st['times'], st['texts'], st['idx']
         if not times:
-            self.text(cr, '♪ ' + st['title'], H / 2 - 12, 1.0, (1, 1, 1, 1))
-            self.text(cr, st['artist'], H / 2 + 14, 0.8, (0.62, 0.68, 0.95, 0.9))
+            self.text(cr, '♪ ' + st['title'], cfg.height / 2 - 12, 1.0, (1, 1, 1, 1))
+            self.text(cr, st['artist'], cfg.height / 2 + 14, 0.8, (0.62, 0.68, 0.95, 0.9))
             return
-        t = min(1.0, (time.monotonic() - st['anim']) / ANIM)
+        t = min(1.0, (time.monotonic() - st['anim']) / cfg.anim)
         shift = (1 - t) ** 3
         for off in (-2, -1, 0, 1, 2):
             k = idx + off
@@ -302,12 +357,34 @@ class Notch(Gtk.Window):
                 b = times[k + 1] if k + 1 < len(times) else a + 4
                 # jeda panjang: isian tidak perlu merayap sampai baris berikutnya
                 prog = max(0.0, min(1.0, (self.cur - a) / max(0.1, min((b - a) * 0.88, 6))))
-            self.text(cr, s, H / 2 + po * LH, 1.0 - 0.2 * min(d, 1.0),
+            self.text(cr, s, cfg.height / 2 + po * cfg.line_height, 1.0 - 0.2 * min(d, 1.0),
                       (0.55, 0.61, 0.9, alpha), prog)
+
+
+def reload_config():
+    global cfg, pending
+    pending = 0
+    new = load_config()
+    if new != cfg:
+        cfg = new
+        win.reconfigure()
+    return False
+
+
+def config_changed(*_):
+    """Editor bisa menulis bertahap; tunggu sampai tenang dulu."""
+    global pending
+    if pending:
+        GLib.source_remove(pending)
+    pending = GLib.timeout_add(200, reload_config)
 
 
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 Gtk.init(None)
 win = Notch()
+pending = 0
+# realpath: kalau config.toml berupa symlink, yang berubah adalah file tujuannya
+monitor = Gio.File.new_for_path(os.path.realpath(CONFIG)).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+monitor.connect('changed', config_changed)
 threading.Thread(target=watch, daemon=True).start()
 Gtk.main()
