@@ -364,7 +364,7 @@ def katalog(cari, lirik):
         for a, j in tebakan(lagu):
             if not masih():
                 return None
-            nomor = pilih(cari(f'{j} {a}'.strip()), a, j, lagu.durasi)
+            nomor = pilih(cari(f'{j} {a}'.strip(), lagu.durasi), a, j, lagu.durasi)
             if nomor:
                 return parse(tanpa_kredit(lirik(nomor) or ''))
         return None
@@ -373,7 +373,7 @@ def katalog(cari, lirik):
         for a, j in pertanyaan(lagu):
             if not masih():
                 return
-            daftar = sorted(cari(f'{j} {a}'.strip()), key=kemiripan(lagu))[:BANYAK]
+            daftar = sorted(cari(f'{j} {a}'.strip(), lagu.durasi), key=kemiripan(lagu))[:BANYAK]
             isi, salah = [], None
             with concurrent.futures.ThreadPoolExecutor(3) as kerja:     # satu per satu bisa belasan detik
                 tugas = [kerja.submit(lambda n: masih() and lirik(n), c[3]) for c in daftar]
@@ -388,7 +388,7 @@ def katalog(cari, lirik):
     return tanya, calon
 
 
-def netease_cari(q):
+def netease_cari(q, durasi=0):
     d = ambil('https://music.163.com/api/search/get', {'s': q, 'type': 1, 'limit': 10, 'offset': 0},
               Referer='https://music.163.com/')
     return [(s.get('name'), ', '.join(a.get('name') or '' for a in s.get('artists') or []),
@@ -410,7 +410,7 @@ def netease_romaji(nomor):
     return [(t, baca[w]) for w, t in zip(*asli[:2]) if baca.get(w, '♪') != '♪']
 
 
-def qq_cari(q):
+def qq_cari(q, durasi=0):
     asal = {'Referer': 'https://y.qq.com/'}
     d = ambil(query('https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg', format='json', key=q), **asal)
     nomor = [s['mid'] for s in ((d.get('data') or {}).get('song') or {}).get('itemlist') or [] if s.get('mid')]
@@ -428,20 +428,18 @@ def qq_lirik(nomor):
     return s if '[' in s else base64.b64decode(s).decode('utf-8', 'replace')
 
 
-def kugou_cari(q):
-    d = ambil(query('https://songsearch.kugou.com/song_search_v2', keyword=q, page=1, pagesize=10))
-    polos = lambda s: re.sub(r'</?em>', '', s or '')
-    return [(polos(s.get('SongName')), polos(s.get('SingerName')), s.get('Duration'), s.get('FileHash'))
-            for s in (d.get('data') or {}).get('lists') or []]
+def kugou_cari(q, durasi=0):
+    """Yang dicari langsung liriknya. Dengan durasi, lirik untuk rekaman yang tepat ada di atas."""
+    d = ambil(query('https://lyrics.kugou.com/search', ver=1, man='yes', client='pc', keyword=q, duration=durasi * 1000))
+    out = {}        # satu rekaman sering punya beberapa lirik yang sama; cukup yang pertama
+    for c in d.get('candidates') or []:
+        lama = round((c.get('duration') or 0) / 1000)
+        out.setdefault((c.get('song'), c.get('singer'), lama), (c['id'], c['accesskey']))
+    return [(*k, v) for k, v in out.items()]
 
 
 def kugou_lirik(nomor):
-    calon = ambil(query('https://krcs.kugou.com/search', ver=1, man='yes', client='mobi',
-                        hash=nomor)).get('candidates')
-    if not calon:
-        return None
-    d = ambil(query('https://lyrics.kugou.com/download', ver=1, client='pc', id=calon[0]['id'],
-                    accesskey=calon[0]['accesskey'], fmt='lrc'))
+    d = ambil(query('https://lyrics.kugou.com/download', ver=1, client='pc', id=nomor[0], accesskey=nomor[1], fmt='lrc'))
     return base64.b64decode(d.get('content') or '').decode('utf-8', 'replace')
 
 
@@ -480,7 +478,8 @@ def layanan(kode):
                                  functools.partial(calon_lrclib, api=kode + '/api/'))
 
 
-BAWAAN = ['lrclib', '-lyricsplus', '-unison', '-netease', '-qq', '-kugou']
+BAWAAN = ['lrclib', 'lyricsplus', 'unison', 'netease', 'qq', 'kugou']
+BAWAAN_LAMA = ['lrclib', '-lyricsplus', '-unison', '-netease', '-qq', '-kugou']       # sampai versi 0.5.0
 
 
 def urutan(nilai):

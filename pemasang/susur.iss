@@ -1,7 +1,7 @@
-; Inno Setup. Versi diberikan dari luar: iscc /DVersi=0.3.0 /DVersiSudachi=0.7.0-1 /DHashSudachi=... pemasang\susur.iss
-; Sudachi tidak ikut di sini, tetapi diunduh dari rilis yang sama kalau dicentang. Hash-nya harus milik file di rilis itu
-#ifndef AlamatSudachi
-  #define AlamatSudachi "https://github.com/madlest/susur-lyrics/releases/download/v" + Versi + "/susur-sudachi-" + VersiSudachi + "-setup.exe"
+; Inno Setup. Versi diberikan dari luar: iscc /DVersi=0.3.0 /DVersiRomaji=2.3.0-3 /DHashRomaji=... /DVersiSudachi=0.7.0-1 /DHashSudachi=... pemasang\susur.iss
+; Susur romaji dan Sudachi tidak ikut di sini, tetapi diunduh dari rilis yang sama kalau dicentang. Hash-nya harus milik file di rilis itu
+#ifndef AlamatTambahan
+  #define AlamatTambahan "https://github.com/madlest/susur-lyrics/releases/download/v" + Versi + "/"
 #endif
 [Setup]
 AppId={{6E0B1C55-7B0C-4E0D-9B58-5B1B6E1F5A01}
@@ -48,7 +48,8 @@ Name: "{userprograms}\Susur"; Filename: "{app}\susur.exe"; Parameters: "--pengat
 Name: "{userstartup}\Susur"; Filename: "{app}\susur.exe"; Tasks: autostart
 
 [Run]
-Filename: "{tmp}\sudachi.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"; StatusMsg: "Installing Sudachi..."; Check: SudachiTerunduh
+Filename: "{tmp}\romaji.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"; StatusMsg: "Installing Susur romaji..."; Check: SudahDiunduh(0)
+Filename: "{tmp}\sudachi.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"; StatusMsg: "Installing Susur Sudachi..."; Check: SudahDiunduh(1)
 Filename: "{app}\susur.exe"; Parameters: "--pengaturan"; Description: "Open Susur"; Flags: nowait postinstall skipifsilent
 
 ; pembaruan.py menjalankan pemasang ini dengan /perbarui=PID: tunggu Susur yang lama tertutup, lalu buka lagi
@@ -62,66 +63,82 @@ begin
   Result := StrToIntDef(ExpandConstant('{param:perbarui|0}'), 0);
 end;
 
+{ tambahan: 0 = Susur romaji, 1 = Susur Sudachi }
 var
-  HalamanSudachi: TInputOptionWizardPage;
+  HalamanTambahan: TInputOptionWizardPage;
   HalamanUnduh: TDownloadWizardPage;
-  Terunduh: Boolean;
+  Terunduh: array[0..1] of Boolean;
 
-function AdaSudachi: Boolean;
+function Ada(Nomor: Integer): Boolean;
+var
+  Isi: String;
 begin
-  Result := DirExists(ExpandConstant('{localappdata}\Programs\Susur\lib\sudachidict_small'));
+  if Nomor = 0 then Isi := 'pykakasi' else Isi := 'sudachidict_small';
+  Result := DirExists(ExpandConstant('{localappdata}\Programs\Susur\lib\') + Isi);
 end;
 
-function SudachiTerunduh: Boolean;
+function SudahDiunduh(Nomor: Integer): Boolean;
 begin
-  Result := Terunduh;
+  Result := Terunduh[Nomor];
 end;
 
-{ mati secara bawaan; tanpa jendela dinyalakan dengan /sudachi=1 }
+{ mati secara bawaan; tanpa jendela dinyalakan dengan /romaji=1 dan /sudachi=1 }
 procedure InitializeWizard;
 begin
-  HalamanSudachi := CreateInputOptionPage(wpSelectTasks, 'More accurate romaji (optional)',
-    'Do you listen to Japanese songs?',
-    'Sudachi writes romaji under Japanese lyrics when the lyrics service has none.' + #13#10#13#10 +
-    'Pros:' + #13#10 +
-    '  +  Reads kanji from the whole sentence, so it is more accurate' + #13#10 +
-    '  +  Faster and uses less memory than the smaller "Susur romaji" package' + #13#10 +
-    '  +  Works offline, and lyrics are not sent anywhere' + #13#10#13#10 +
-    'Cons:' + #13#10 +
-    '  -  Downloads about 30 MB now and takes 115 MB of disk space' + #13#10 +
-    '  -  Still gets some names and unusual readings wrong' + #13#10 +
-    '  -  Japanese only; pinyin for Mandarin needs "Susur romaji"' + #13#10#13#10 +
-    'You can remove it later in the list of installed apps.', False, False);
-  HalamanSudachi.Add('Download and install Sudachi');
-  HalamanSudachi.Values[0] := ExpandConstant('{param:sudachi|0}') = '1';
-  HalamanUnduh := CreateDownloadPage('Downloading Sudachi', 'This add-on gives more accurate romaji for Japanese lyrics.', nil);
+  HalamanTambahan := CreateInputOptionPage(wpSelectTasks, 'Romaji and pinyin (optional)',
+    'Do you listen to Japanese or Mandarin songs?',
+    'These add-ons write Latin text under the lyrics when the lyrics service has none. They work offline.' + #13#10#13#10 +
+    'Susur romaji' + #13#10 +
+    '  +  Romaji for Japanese and pinyin for Mandarin' + #13#10 +
+    '  +  Small: downloads about 5 MB' + #13#10 +
+    '  -  Picks the wrong reading for some kanji' + #13#10#13#10 +
+    'Susur Sudachi' + #13#10 +
+    '  +  Reads kanji from the whole sentence, so it is more accurate, and faster' + #13#10 +
+    '  -  Japanese only; downloads about 30 MB and takes 115 MB of disk space' + #13#10#13#10 +
+    'If you install both, Sudachi is used for Japanese. You can also add them later in the Susur settings.', False, False);
+  HalamanTambahan.Add('Download and install Susur romaji');
+  HalamanTambahan.Add('Download and install Susur Sudachi');
+  HalamanTambahan.Values[0] := Ada(0) or (ExpandConstant('{param:romaji|0}') = '1');
+  HalamanTambahan.Values[1] := Ada(1) or (ExpandConstant('{param:sudachi|0}') = '1');
+  { yang sudah terpasang tetap tercentang dan tidak bisa diubah di sini }
+  HalamanTambahan.CheckListBox.ItemEnabled[0] := not Ada(0);
+  HalamanTambahan.CheckListBox.ItemEnabled[1] := not Ada(1);
+  HalamanUnduh := CreateDownloadPage('Downloading add-ons', 'Romaji and pinyin for lyrics.', nil);
 end;
 
 function ShouldSkipPage(Halaman: Integer): Boolean;
 begin
-  Result := (Halaman = HalamanSudachi.ID) and AdaSudachi;
+  Result := (Halaman = HalamanTambahan.ID) and Ada(0) and Ada(1);
 end;
 
 { Susur tetap dipasang kalau unduhannya gagal atau dibatalkan }
+procedure Unduh(Nomor: Integer; Sebutan, Alamat, Berkas, Hash: String);
+begin
+  if Terunduh[Nomor] or Ada(Nomor) or not HalamanTambahan.Values[Nomor] then
+    Exit;
+  HalamanUnduh.Clear;
+  HalamanUnduh.Add(Alamat, Berkas, Hash);
+  HalamanUnduh.Show;
+  try
+    try
+      HalamanUnduh.Download;
+      Terunduh[Nomor] := True;
+    except
+      Log(Sebutan + ': ' + GetExceptionMessage);
+      SuppressibleMsgBox(Sebutan + ' was not downloaded, so Susur will be installed without it. ' +
+        'You can add it later in the Susur settings, on the "Lyrics" page.', mbInformation, MB_OK, IDOK);
+    end;
+  finally
+    HalamanUnduh.Hide;
+  end;
+end;
+
 function NextButtonClick(Halaman: Integer): Boolean;
 begin
   Result := True;
-  if (Halaman = wpReady) and (Pid = 0) and HalamanSudachi.Values[0] and not AdaSudachi then begin
-    HalamanUnduh.Clear;
-    HalamanUnduh.Add('{#AlamatSudachi}', 'sudachi.exe', '{#HashSudachi}');
-    HalamanUnduh.Show;
-    try
-      try
-        HalamanUnduh.Download;
-        Terunduh := True;
-      except
-        Log('Sudachi: ' + GetExceptionMessage);
-        SuppressibleMsgBox('Sudachi was not downloaded, so Susur will be installed without it. ' +
-          'You can add it later by running this setup again.', mbInformation, MB_OK, IDOK);
-      end;
-    finally
-      HalamanUnduh.Hide;
-    end;
+  if (Halaman = wpReady) and (Pid = 0) then begin
+    Unduh(0, 'Susur romaji', '{#AlamatTambahan}susur-romaji-{#VersiRomaji}-setup.exe', 'romaji.exe', '{#HashRomaji}');
+    Unduh(1, 'Susur Sudachi', '{#AlamatTambahan}susur-sudachi-{#VersiSudachi}-setup.exe', 'sudachi.exe', '{#HashSudachi}');
   end;
 end;
 

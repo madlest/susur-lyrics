@@ -23,11 +23,14 @@ Namanya dari kata *susur*, bergerak di sepanjang tepi, karena notch-nya bisa dig
 - Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS
 - Romaji, pinyin, dan romanisasi Korea di bawah lirik aslinya
 - Gaya siap pakai, atau atur sendiri warna, huruf, dan ukurannya
+- Jumlah baris lirik bisa diatur, sampai satu baris saja
 - Lirik yang salah bisa diganti atau digeser waktunya untuk tiap lagu
 
 **Berjalan di** Linux (dibuat dan diuji di Linux Mint; distro lain seharusnya bisa) dan Windows 10/11 (percobaan). Dukungan [Wayland](docs/guide.id.md#di-wayland-percobaan) masih percobaan.
 
 <p align="center"><img src="gambar/gaya.png" alt="Sembilan dari gaya siap pakai"></p>
+
+<p align="center"><img src="gambar/baris.png" alt="Notch yang sama dengan satu baris dan sudut bulat, dengan tiga baris, dan dengan lima baris, sudut siku, dan judul yang lebih besar"></p>
 
 ## Kritik, saran, dan dukungan
 
@@ -48,7 +51,7 @@ sudo apt install susur susur-romaji
 
 Lalu buka "Susur" dari menu aplikasi. Mulai login berikutnya, Susur terbuka sendiri.
 
-**Windows:** unduh `susur-…-setup.exe` dari [halaman rilis](https://github.com/madlest/susur-lyrics/releases). Pemasangnya belum bertanda tangan digital, jadi Windows mungkin memperingatkan.
+**Windows:** unduh `susur-…-setup.exe` dari [halaman rilis](https://github.com/madlest/susur-lyrics/releases). Tambahan untuk romaji bisa dicentang saat memasang. Pemasangnya belum bertanda tangan digital, jadi Windows mungkin memperingatkan.
 
 **Fedora, Arch, dan lainnya:** pasang [dari kode sumber](docs/guide.id.md#dari-kode-sumber).
 
@@ -56,17 +59,21 @@ Lalu buka "Susur" dari menu aplikasi. Mulai login berikutnya, Susur terbuka send
 
 ## Pakai
 
-Tahan **Ctrl** dengan kursor di atas notch (di X11, Windows, dan Cinnamon Wayland), atau pilih "Atur posisi notch" di menu tray, lalu:
+<p align="center"><img src="gambar/atur.gif" width="560" alt="Selama Ctrl ditahan, notch digeser, dilebarkan, diperbesar hurufnya, lalu dikembalikan ke atas"></p>
+
+Tombol-tombol notch baru terlihat saat **Ctrl** ditahan. Tahan Ctrl dengan kursor di atas notch (di X11, Windows, dan Cinnamon Wayland), atau pilih "Atur posisi notch" di menu tray, lalu:
 
 - tarik notch untuk memindahkannya ke sisi mana pun, atau tarik tepinya untuk mengubah ukuran
 - gulir untuk mengubah ukuran huruf
 - klik ikonnya untuk memutar, menjeda, menyembunyikan notch, atau membuka pengaturan
 
-Liriknya salah? Pilih "Lirik salah?" di menu tray. Selebihnya ada di [panduan](docs/guide.id.md#pakai).
+Liriknya salah? Pilih "Lirik salah?" di menu tray. Saat pertama kali dibuka, Susur menampilkan panduan singkat, yang bisa dibaca lagi di halaman "Panduan" di pengaturan. Selebihnya ada di [panduan lengkap](docs/guide.id.md#pakai).
+
+<p align="center"><img src="gambar/jendela.id.png" alt="Jendela sambutan dan jendela pengaturan"></p>
 
 ## Privasi
 
-Susur tidak punya akun, iklan, atau analitik. Untuk mencari lirik, judul, artis, album, dan durasi lagu dikirim ke layanan lirik yang menyala; bawaannya hanya [LRCLIB](https://lrclib.net). Browser tidak diikuti kecuali Anda menyalakannya. [Selengkapnya](docs/guide.id.md#privasi)
+Susur tidak punya akun, iklan, atau analitik. Untuk mencari lirik, judul, artis, album, dan durasi lagu dikirim ke layanan lirik yang menyala; bawaannya [LRCLIB](https://lrclib.net), LyricsPlus, Unison, Netease, QQ Music, dan Kugou, dan masing-masing bisa dimatikan. Browser tidak diikuti kecuali Anda menyalakannya. [Selengkapnya](docs/guide.id.md#privasi)
 
 Liriknya berasal dari pihak ketiga, milik pemegang haknya masing-masing, dan bisa saja salah.
 

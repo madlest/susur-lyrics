@@ -23,11 +23,14 @@ Synced lyrics on the edge of your screen, following the song that is playing. Th
 - Works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS
 - Romaji, pinyin, and Korean romanization below the original lyrics
 - Ready-made styles, or set your own colors, fonts, and size
+- As many or as few lines as you like, down to a single one
 - Wrong lyrics can be replaced or shifted in time, song by song
 
 **Runs on** Linux (made and tested on Linux Mint; other distributions should work) and Windows 10/11 (experimental). [Wayland](docs/guide.md#on-wayland-experimental) support is experimental.
 
 <p align="center"><img src="gambar/gaya.png" alt="Nine of the ready-made styles"></p>
+
+<p align="center"><img src="gambar/baris.png" alt="The same notch with one line and round corners, with three lines, and with five lines, square corners, and a larger title"></p>
 
 ## Feedback and support
 
@@ -48,7 +51,7 @@ sudo apt install susur susur-romaji
 
 Then open "Susur" from the application menu. From your next login it starts by itself.
 
-**Windows:** download `susur-…-setup.exe` from the [releases page](https://github.com/madlest/susur-lyrics/releases). The installer isn't signed yet, so Windows may warn you.
+**Windows:** download `susur-…-setup.exe` from the [releases page](https://github.com/madlest/susur-lyrics/releases). You can tick the romaji add-ons during setup. The installer isn't signed yet, so Windows may warn you.
 
 **Fedora, Arch, and others:** install [from source](docs/guide.md#from-source).
 
@@ -56,17 +59,21 @@ Then open "Susur" from the application menu. From your next login it starts by i
 
 ## Usage
 
-Hold **Ctrl** with the pointer over the notch (on X11, Windows, and Cinnamon Wayland), or choose "Arrange notch" in the tray menu, then:
+<p align="center"><img src="gambar/atur.gif" width="560" alt="While Ctrl is held, the notch is moved, made wider, given larger text, and put back at the top"></p>
+
+The notch only shows its buttons while you hold **Ctrl**. Hold it with the pointer over the notch (on X11, Windows, and Cinnamon Wayland), or choose "Arrange notch" in the tray menu, then:
 
 - drag the notch to move it to any side, or drag its edges to resize it
 - scroll to change the font size
 - click its icons to play, pause, hide the notch, or open the settings
 
-Wrong lyrics? Choose "Wrong lyrics?" in the tray menu. Everything else is in the [guide](docs/guide.md#usage).
+Wrong lyrics? Choose "Wrong lyrics?" in the tray menu. The first time it runs, Susur shows a short guide, which you can find again on the "Guide" page of the settings. Everything else is in the [full guide](docs/guide.md#usage).
+
+<p align="center"><img src="gambar/jendela.png" alt="The welcome window and the settings window"></p>
 
 ## Privacy
 
-Susur has no account, no ads, and no analytics. To find lyrics, it sends the song's title, artist, album, and duration to the lyrics services that are on; by default that is only [LRCLIB](https://lrclib.net). Browsers are not followed unless you turn them on. [Details](docs/guide.md#privacy)
+Susur has no account, no ads, and no analytics. To find lyrics, it sends the song's title, artist, album, and duration to the lyrics services that are on; by default those are [LRCLIB](https://lrclib.net), LyricsPlus, Unison, Netease, QQ Music, and Kugou, and you can turn each one off. Browsers are not followed unless you turn them on. [Details](docs/guide.md#privacy)
 
 Lyrics come from third parties, belong to their respective owners, and can be wrong.
 

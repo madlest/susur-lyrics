@@ -55,6 +55,7 @@ else:
     import suara
 from bahasa import tr
 from pengaturan import Pengaturan
+from sambutan import Sambutan
 
 CONFIG = os.path.expanduser('~/.config/susur/config.toml')
 
@@ -116,6 +117,9 @@ SETTINGS = {
     'font': ('Segoe UI' if WINDOWS else 'M PLUS 1 Code', teks),
     'title_font': ('', lambda v: isinstance(v, str)),       # font judul; kosong: sama dengan font lirik
     'size': (15, angka(1, 500)),            # ukuran huruf baris aktif (piksel)
+    'title_size': (0, angka(0, 500)),       # ukuran huruf judul; 0: mengikuti size
+    'title_height': (0, angka(0, 1000)),    # tinggi panel judul; 0: mengikuti ukuran huruf judul
+    'lines': (0, lambda v: type(v) is int and 0 <= v <= 99),       # baris lirik yang tampil; 0: sebanyak yang muat
     'offset': (0.0, angka(-600, 600)),      # naikkan jika lirik telat, turunkan jika mendahului
     'background': ([0, 0, 0, 0.92], warna),                 # merah, hijau, biru, kepekatan
     'text_color': ([0.55, 0.61, 0.9, 1], warna),            # lirik yang belum dinyanyikan
@@ -126,6 +130,7 @@ SETTINGS = {
     'line_height': (29, angka(1, 1000)),    # jarak antar baris
     'anim': (0.30, angka(0.01, 10)),        # lama pergantian baris (detik)
     'padding': (18, angka(0, 5000)),        # jarak teks dari tepi kiri dan kanan
+    'radius': (20, angka(0, 1000)),         # kelengkungan sudut notch (piksel); sudut di sisi yang menempel tetap siku
     'title': (True, saklar),                # judul lagu di bagian atas notch
     'align': ('center', rata),              # perataan lirik: left, center, right
     'title_align': ('center', rata),        # perataan judul, artis, dan kabar tentang lirik
@@ -149,8 +154,10 @@ if DIPERBARUI:
     SETTINGS['auto_update'] = True, saklar
 GAYA = ('width', 'height', 'font', 'title_font', 'size', 'line_height', 'padding', 'background', 'text_color',
         'sung_color', 'title_color', 'title_background', 'hover_alpha', 'anim', 'title', 'align', 'title_align',
-        'romaji', 'romaji_only', 'scroll')
-GAYA_LAMA = {'align': 'center', 'title_align': 'center', 'title_font': ''}      # untuk preset sebelum ada pilihannya
+        'romaji', 'romaji_only', 'scroll', 'title_size', 'title_height', 'lines',
+        'radius')
+GAYA_LAMA = {'align': 'center', 'title_align': 'center', 'title_font': '', 'title_size': 0, 'title_height': 0, 'lines': 0,
+             'radius': 20}      # untuk preset sebelum ada pilihannya
 PRESETS = os.path.expanduser('~/.config/susur/presets.json')
 
 
@@ -322,10 +329,35 @@ def move_old_data():
                 print(tr('{} tidak bisa dipindah:').format(old), e, file=sys.stderr)
 
 
+def first_run():
+    """True hanya saat Susur baru dipasang. Yang sudah memakainya sebelum layanan lirik menyala semua tidak diubah:
+    lagu mereka tetap hanya dikirim ke LRCLIB sampai mereka menyalakan yang lain."""
+    tanda = os.path.join(os.path.dirname(CONFIG), 'pengenalan')
+    if os.path.exists(tanda):
+        return False
+    lama = os.path.exists(CONFIG) or os.path.isdir(sumber.CACHE) and bool(os.listdir(sumber.CACHE))
+    try:
+        if lama:
+            try:
+                with open(CONFIG, 'rb') as h:
+                    ada = 'sources' in tomllib.load(h)
+            except FileNotFoundError:
+                ada = False
+            if not ada:
+                save_config({'sources': sumber.BAWAAN_LAMA})
+        os.makedirs(os.path.dirname(tanda), exist_ok=True)
+        with open(tanda, 'w', encoding='utf-8') as h:
+            h.write('Susur sudah pernah dibuka.\n')
+    except (OSError, ValueError) as e:      # config.toml yang rusak dilaporkan oleh load_config()
+        print(tr('{} tidak bisa disimpan:').format('pengenalan'), e, file=sys.stderr)
+    return not lama
+
+
 NAMA, NAMA_LAMA = 'io.github.susur', 'io.github.lirik_notch'     # nama di D-Bus
 bus = None if WINDOWS else Gio.bus_get_sync(Gio.BusType.SESSION, None)
 only_one()
 move_old_data()
+pertama = first_run()
 sides = load_sides()
 cfg = load_config()     # selalu diganti utuh, jadi aman dibaca dari utas watch()
 os.makedirs(sumber.CACHE, exist_ok=True)
@@ -1505,10 +1537,17 @@ class Notch(Gtk.Window):
     def rows(self):
         """Batas atas daerah lirik, tempat romaji di bawah baris aktif, dan tengah baris aktif."""
         # notch pendek: judul lalu romaji mengalah supaya baris aktif tetap muat
-        top = round(cfg.size * 1.6) if cfg.title and cfg.height >= cfg.size * 3.1 else 0
+        huruf, top = gaya.judul(cfg.size, cfg.title_size, cfg.title_height)
+        room = cfg.height - cfg.size * 1.5
+        if cfg.title_size or cfg.title_height:      # yang diatur sendiri dipersempit dulu sebelum disembunyikan
+            top = max(huruf * 1.35, min(top, room))
+        top = round(top) if cfg.title and top <= room else 0
         roomy = cfg.height - top >= cfg.size * 2.2
         gap = cfg.size if cfg.romaji and not cfg.romaji_only and roomy and any(st['romaji']) else 0
-        return top, gap, (top + cfg.height - gap) / 2
+        # jumlah barisnya genap: naik sedikit, supaya baris aktif dan berikutnya bersama-sama di tengah
+        space = cfg.height - top - gap
+        up = 0 if cfg.lines % 2 or not cfg.lines else max(0, min(cfg.line_height, space - cfg.size * 1.5) / 2)
+        return top, gap, (top + cfg.height - gap) / 2 - up
 
     def progress(self, k):
         """Seberapa jauh baris k sudah dinyanyikan, 0 sampai 1."""
@@ -1583,7 +1622,8 @@ class Notch(Gtk.Window):
 
     def reach(self):
         """Berapa baris yang mungkin terlihat di atas dan di bawah baris aktif."""
-        return math.ceil((cfg.height - self.rows()[0]) / 2 / cfg.line_height) + 1
+        reach = math.ceil((cfg.height - self.rows()[0]) / 2 / cfg.line_height) + 1 + (cfg.lines % 2 == 0 < cfg.lines)
+        return min(reach, cfg.lines // 2 + 1) if cfg.lines else reach
 
     def sway(self, over):
         """Geseran judul sekarang: diam, pelan-pelan ke ujung, diam, lalu kembali."""
@@ -1669,7 +1709,7 @@ class Notch(Gtk.Window):
         if faded:
             cr.push_group()
         cr.save()
-        r = min(20, W / 2, H / 2)
+        r = min(cfg.radius, W / 2, H / 2)
         # sudut membulat hanya di seberang sisi yang menempel; searah jarum jam dari kiri atas
         for i, (x, y, cx, cy, touching) in enumerate((
                 (0, 0, r, r, ('top', 'left')), (W, 0, W - r, r, ('top', 'right')),
@@ -1814,7 +1854,8 @@ class Notch(Gtk.Window):
                 cr.rectangle(0, 0, W, top)
                 cr.set_source_rgba(*cfg.title_background)
                 cr.fill()
-            self.text(cr, head, top / 2 + 2, 1.0, cfg.title_color, size=0.75, fit=1.0, sway=True)
+            huruf = gaya.judul(cfg.size, cfg.title_size)[0]
+            self.text(cr, head, top / 2 + 2, 1.0, cfg.title_color, size=huruf / cfg.size, fit=1.0, sway=True)
             cr.rectangle(0, top, W, H - top)
             cr.clip()
         lh = min(cfg.line_height, H - top)      # notch pendek: baris berikutnya langsung menyusul
@@ -1831,6 +1872,8 @@ class Notch(Gtk.Window):
             po = off + shift
             d = abs(po)
             alpha = max(0.0, 1.0 - fade * d)
+            if cfg.lines:       # di luar jumlah baris yang diminta: memudar selagi bergeser
+                alpha *= max(0.0, min(1.0, 1 + po + (cfg.lines - 1) // 2, 1 - po + cfg.lines // 2))
             y = mid + po * lh + gap * max(0.0, min(1.0, po))
             if off:     # memudar di tepi, tidak terpotong separuh huruf
                 alpha *= max(0.0, min(1.0, min(y - top, H - y) / (cfg.size * 0.6)))
@@ -1843,7 +1886,7 @@ class Notch(Gtk.Window):
                       lyric=True)
             if leaving:
                 self.text(cr, s, y, scale, cfg.text_color, alpha * shift, 1.0, lyric=True)
-            if gap and k >= 0 and romaji[k] and d < 1:
+            if gap and k >= 0 and romaji[k] and d < 1:      # memudar bersama barisnya
                 self.text(cr, romaji[k], y + (lh + gap) * 0.41 * scale, scale,
                           cfg.text_color, 1 - d, 1.0 if off < 0 else prog or 0.0, size=0.75, lyric=True)
 
@@ -2031,7 +2074,7 @@ def open_settings(when=0):
                               load_presets(), save_presets, gaya.siap({k: v for k, (v, _) in SETTINGS.items()}), use_ready,
                               list_players,
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
-                              close_notch, forget, updater, song)
+                              close_notch, forget, updater, song, addons)
         settings.connect('destroy', closed)
         settings_beside_notch()
     settings.realize()
@@ -2063,7 +2106,7 @@ def config_changed(*_):
 sys.setswitchinterval(0.001)     # utas lain cepat memberi giliran ke animasi
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 Gtk.init(None)
-settings, asked, updater = None, (cfg.sources, cfg.lyrics_folder), None
+settings, sambutan, asked, updater, addons = None, None, (cfg.sources, cfg.lyrics_folder), None, None
 sudachi_lama = cfg.sudachi
 win = Notch()
 pending = 0
@@ -2085,8 +2128,42 @@ def open_song(when=0):
     settings.buka('Lagu ini')
 
 
+def open_guide(when=0):
+    open_settings(when)
+    settings.buka('Panduan')
+
+
+def addon_installed():
+    """Romaji atau pinyin lagu yang sekarang dibuat dengan tambahan yang baru dipasang."""
+    if st['track']:
+        start_fetch(False)
+    if settings:        # saklar Sudachi baru muncul setelah terpasang
+        settings.tambahan_terpasang()
+
+
+def welcome():
+    """Jendela sambutan, hanya sekali setelah dipasang."""
+    global sambutan
+
+    def closed(_):
+        global sambutan
+        sambutan = None
+
+    def put(k, v):
+        change(**{k: v})
+        win.save_later({k: v})
+
+    def go(page):
+        open_settings(Gtk.get_current_event_time())
+        settings.buka(page)
+
+    sambutan = Sambutan(lambda: vars(cfg), put, go, addons)
+    sambutan.connect('destroy', closed)
+    sambutan.present()
+
+
 icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, open_song,
-                 lambda: win.arrange, win.set_arrange,
+                 lambda: win.arrange, win.set_arrange, open_guide,
                  check_update if DIPERBARUI else None)
 icon.tampil(cfg.tray)
 if WINDOWS:     # folder yang belum ada tidak bisa dipantau di sana
@@ -2100,13 +2177,16 @@ if WINDOWS:
     GLib.timeout_add(300, lambda: windows.diminta() and open_settings() or True)
     if DIPERBARUI:      # dipasang saat tidak ada lagu, supaya liriknya tidak mendadak hilang
         updater = pembaruan.Pembaruan(lambda: cfg.auto_update,
-                                      lambda: st['status'] != 'Playing' and not settings and not win.edit,
+                                      lambda: st['status'] != 'Playing' and not settings and not sambutan and not win.edit,
                                       lambda: GLib.idle_add(close_notch))
         updater.start()
+        addons = pembaruan.Tambahan(lambda: GLib.idle_add(addon_installed))
 else:
     bus.signal_subscribe(None, NAMA, 'OpenSettings', '/', None, Gio.DBusSignalFlags.NONE,
                          lambda *_: open_settings())
-if BUKA_PENGATURAN:
+if pertama:
+    GLib.idle_add(welcome)
+elif BUKA_PENGATURAN:
     GLib.idle_add(open_settings)
 threading.Thread(target=scout, daemon=True).start()
 threading.Thread(target=watch, daemon=True).start()

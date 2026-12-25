@@ -1,23 +1,26 @@
 """Jendela pengaturan notch. Setiap perubahan langsung dipakai dan disimpan."""
-import math, os, re, sys
+import math, os, re, sys, webbrowser
 
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
-import bahasa, romaji, sumber, tray
+import bahasa, gaya, panduan, romaji, sumber, tray
 from bahasa import tr
 WINDOWS = sys.platform == 'win32'
 WAYLAND = not WINDOWS and bool(os.environ.get('WAYLAND_DISPLAY'))      # juga kalau Susur lewat XWayland
 # butuh Ctrl atau letak kursor, yang di Wayland hanya diketahui di Cinnamon
+CTRL = not WAYLAND or 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '')
 TANPA_WAYLAND = () if 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '') else ('movable', 'hover_alpha')
 SEMBUNYI = ('visualizer',) if WINDOWS else TANPA_WAYLAND if WAYLAND else ()     # isian yang tidak berlaku di sini
 if WINDOWS:
     import gaya_windows, windows
 
 RATA = [('left', 'Kiri'), ('center', 'Tengah'), ('right', 'Kanan')]
+JUMLAH_BARIS = [(0, 'Sebanyak yang muat'), (1, '1 baris'), (2, '2 baris'), (3, '3 baris'), (5, '5 baris'), (7, '7 baris')]
 # judul bagian: [(nama di config.toml, tulisan, jenis, *batas dan langkah)]
 ISIAN = dict([
     ('Lirik', [
         ('title', 'Tampilkan panel judul', 'saklar'),
+        ('lines', 'Jumlah baris lirik', 'pilihan', JUMLAH_BARIS),
         ('align', 'Perataan lirik', 'pilihan', RATA),
         ('title_align', 'Perataan judul', 'pilihan', RATA),
         ('romaji', 'Romanisasi (romaji, pinyin)', 'saklar'),
@@ -33,6 +36,8 @@ ISIAN = dict([
         ('title_font', 'Jenis huruf judul', 'huruf', True),
         ('size', 'Ukuran', 'angka', 8, 60, 1, 0),
         ('line_height', 'Jarak antar baris', 'angka', 8, 200, 1, 0),
+        ('title_size', 'Ukuran huruf judul', 'otomatis', 6, 60),
+        ('title_height', 'Tinggi panel judul', 'otomatis', 8, 200),
     ]),
     ('Tampilan', [
         ('language', 'Bahasa', 'pilihan', bahasa.NAMA),
@@ -42,6 +47,7 @@ ISIAN = dict([
         ('hover_alpha', 'Kepekatan saat disentuh kursor', 'geser'),
         ('anim', 'Lama pergantian baris (detik)', 'angka', 0.05, 3, 0.05, 2),
         ('padding', 'Jarak teks dari tepi', 'angka', 0, 500, 1, 0),
+        ('radius', 'Kelengkungan sudut', 'angka', 0, 60, 1, 0),
     ]),
     ('Warna', [
         ('text_color', 'Lirik belum dinyanyikan', 'warna'),
@@ -73,11 +79,15 @@ ISIAN = dict([
 
 
 CATATAN = {     # menurut judul bagian atau nama isian
+    'lines': 'Baris lainnya disembunyikan. Ukuran notch tidak ikut berubah.',
     'sudachi': 'Sudachi membaca kanji dengan lebih tepat. Kalau dimatikan, romaji dibuat oleh paket Susur romaji; '
                'tanpa paket itu, lirik Jepang tampil tanpa romaji.',
     'visualizer': 'Batangnya mengikuti semua suara yang keluar dari komputer ini, dengan warna lirik yang sudah '
                   'dinyanyikan. Suaranya tidak disimpan dan tidak dikirim ke mana pun.',
-    'arrange': 'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran '
+    'arrange': 'Cara cepat: arahkan kursor ke notch, lalu tahan tombol Ctrl. Bingkai dan tombolnya baru terlihat saat itu. '
+               'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran huruf. '
+               'Saklar ini menyalakannya tanpa Ctrl, sampai ikon centang di notch diklik.' if CTRL else
+               'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran '
                'huruf. Kalau sudah selesai, klik ikon centang di notch.',
     'Folder lirik': 'Beri nama filenya "Artis - Judul.lrc". Folder ini dicari sebelum layanan di internet, dan '
                     'tidak ada yang dikirim ke mana pun.',
@@ -95,6 +105,7 @@ HALAMAN = [
     ('Pemutar yang diikuti', 'media-playback-start-symbolic', ['Pemutar yang diikuti']),
     ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik', 'Tambah server lirik', 'Folder lirik']),
 ]
+HALAMAN_PANDUAN = ('Panduan', 'help-browser-symbolic', ['Panduan'])
 HALAMAN_PEMBARUAN = ('Pembaruan', 'view-refresh-symbolic', ['Pembaruan'])     # hanya di Windows
 
 
@@ -107,6 +118,43 @@ GAYA_LINUX = b'''
 .susur .kartu { background-color: @theme_base_color; border: 1px solid alpha(currentColor, 0.13); border-radius: 6px; padding: 6px 14px; min-height: 34px; }
 .susur row { padding: 8px 10px; border-radius: 6px; margin: 1px 0; }
 '''
+
+
+TAMBAHAN = {     # yang bisa dipasang dari sini, hanya di Windows; di Linux lewat apt
+    'Susur romaji': 'Romaji untuk lagu Jepang dan pinyin untuk lagu Mandarin. Unduhannya sekitar 5 MB.',
+    'Susur Sudachi': 'Membaca kanji lagu Jepang dengan lebih tepat. Unduhannya sekitar 30 MB, dan butuh 115 MB di disk.',
+}
+
+
+def kartu_tambahan(box, tambahan, paket, lebar=44):
+    """Kartu dengan tombol untuk mengunduh dan memasang satu tambahan. tambahan: Tambahan dari pembaruan.py."""
+    kartu, isi = berkelas(Gtk.Box(spacing=20), 'kartu'), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+    isi.set_margin_top(4)
+    isi.set_margin_bottom(4)
+    isi.pack_start(Gtk.Label(label=tr('Tambahan: {}').format(paket), xalign=0), False, False, 0)
+    isi.pack_start(berkelas(Gtk.Label(label=tr(TAMBAHAN[paket]), xalign=0, wrap=True, max_width_chars=lebar), 'redup'),
+                   False, False, 0)
+    keadaan = Gtk.Label(xalign=0, wrap=True, max_width_chars=lebar, no_show_all=True)
+    isi.pack_start(keadaan, False, False, 0)
+    tombol = Gtk.Button(valign=Gtk.Align.CENTER)
+    if paket == 'Susur romaji':      # yang disarankan
+        berkelas(tombol, 'suggested-action')
+    tombol.connect('clicked', lambda _: (tambahan.pasang(paket), segarkan()))
+    kartu.pack_start(isi, True, True, 0)
+    kartu.pack_start(tombol, False, False, 0)
+    box.pack_start(kartu, False, False, 0)
+
+    def segarkan():
+        teks, tulisan, bisa = tambahan.tulisan(paket)
+        keadaan.set_text(teks)
+        keadaan.set_visible(bool(teks))
+        tombol.set_label(tulisan)
+        tombol.set_sensitive(bisa)
+        return True
+
+    segarkan()
+    nomor = GLib.timeout_add(400, segarkan)
+    kartu.connect('destroy', lambda _: GLib.source_remove(nomor))
 
 
 def tema_linux(pilihan):
@@ -128,6 +176,24 @@ def tema_linux(pilihan):
     # Adwaita selalu ada di GTK, dan punya kedua versinya
     atur.set_property('gtk-theme-name', ada[0] if ada else 'Adwaita')
     atur.set_property('gtk-application-prefer-dark-theme', pilihan == 'dark')
+
+
+def tata(jendela, tema, css=[]):
+    """Warna, bentuk, dan ikon untuk satu jendela Susur. Dipanggil sebelum ditampilkan."""
+    if WINDOWS:
+        gaya_windows.pasang(tema)
+        gaya_windows.kepala(jendela)
+        return
+    tema_linux(tema)
+    # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
+    jendela.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+    gambar = tray.ikon('susur')
+    (jendela.set_icon_from_file if os.path.isabs(gambar) else jendela.set_icon_name)(gambar)
+    berkelas(jendela, 'susur')
+    if not css:
+        css.append(Gtk.CssProvider())
+        css[0].load_from_data(GAYA_LINUX)
+        Gtk.StyleContext.add_provider_for_screen(jendela.get_screen(), css[0], Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
 def berkelas(w, *kelas):
@@ -199,7 +265,8 @@ def contoh_gaya(w, cr, gaya):
         tulisan = [(37 if gaya.get('title') else tinggi / 2, 13, font, gaya.get('align'), [
             (tr('Contoh '), gaya.get('sung_color', [1, 1, 1, 1])), (tr('lirik'), gaya.get('text_color', [1, 1, 1, 1]))])]
         if gaya.get('title'):
-            tulisan.append((12, 10, gaya.get('title_font') or font, gaya.get('title_align'), [
+            besar = 13 * gaya['title_size'] / gaya['size'] if gaya.get('title_size') and gaya.get('size') else 10
+            tulisan.append((12, max(7, min(15, besar)), gaya.get('title_font') or font, gaya.get('title_align'), [
                 (tr('Judul lagu'), gaya.get('title_color', [1, 1, 1, 1]))]))
     for y, ukuran, font, rata, potongan in tulisan:
         tata = []
@@ -585,36 +652,22 @@ class LaguIni(Gtk.Box):
 class Pengaturan(Gtk.Window):
     LEBAR, TINGGI = 860, 620        # dikecilkan kalau layarnya tidak cukup
     terakhir = 0                    # halaman yang terakhir dibuka
-    GAYA = []
 
     def __init__(self, get, set_, bawaan, ambil_gaya, pakai_gaya, presets, simpan_presets,
-                 siap, pakai_siap, pemutar, ikuti, layanan, tutup, lupakan, pembaruan, lagu):
+                 siap, pakai_siap, pemutar, ikuti, layanan, tutup, lupakan, pembaruan, lagu, tambahan=None):
         """get(): nilai sekarang (dict). set_(nama, nilai): pakai dan simpan.
         bawaan(): kembalikan semuanya. ambil_gaya() dan pakai_gaya(preset): untuk slot preset.
         siap: [(nama, gaya)] siap pakai. pakai_siap(gaya).
         pemutar(): [(id, nama, diikuti, bisa dihapus)]. ikuti(id, menyala). lupakan(id): hapus dari daftar.
         layanan(): [(kode, menyala)].
-        tutup(): hentikan Susur. pembaruan: utas dari pembaruan.py, atau None. lagu: Song dari susur.py."""
+        tutup(): hentikan Susur. pembaruan: utas dari pembaruan.py, atau None. lagu: Song dari susur.py.
+        tambahan: Tambahan dari pembaruan.py, atau None."""
         super().__init__(title=tr('Pengaturan Susur'))
-        self.pembaruan, self.lagu = pembaruan, LaguIni(lagu)
+        self.pembaruan, self.lagu, self.tambahan = pembaruan, LaguIni(lagu), tambahan
         self.bahasa = bahasa.kode       # teksnya tetap; ganti bahasa berarti buat jendela baru
         self.get, self.set_, self.bawaan, self.busy = get, set_, bawaan, False
         self.tema = get()['theme']
-        # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
-        if WINDOWS:
-            gaya_windows.pasang(self.tema)
-            gaya_windows.kepala(self)
-        else:
-            tema_linux(self.tema)
-            self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
-            gambar = tray.ikon('susur')
-            (self.set_icon_from_file if os.path.isabs(gambar) else self.set_icon_name)(gambar)
-            berkelas(self, 'susur')
-            if not self.GAYA:
-                self.GAYA.append(Gtk.CssProvider())
-                self.GAYA[0].load_from_data(GAYA_LINUX)
-                Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.GAYA[0],
-                                                         Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        tata(self, self.tema)
         self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
         self.isi, self.alat = {}, {}
 
@@ -701,7 +754,8 @@ class Pengaturan(Gtk.Window):
         tegak = Gtk.Orientation.VERTICAL
         daftar = {judul: (isi, catatan) for judul, isi, catatan in self.daftar}
         self.menu, tumpukan = Gtk.ListBox(), Gtk.Stack()
-        for nomor, (nama, ikon, bagian) in enumerate(HALAMAN + [HALAMAN_PEMBARUAN] * bool(self.pembaruan)):
+        self.halaman = [*HALAMAN, *[HALAMAN_PEMBARUAN] * bool(self.pembaruan), HALAMAN_PANDUAN]
+        for nomor, (nama, ikon, bagian) in enumerate(self.halaman):
             baris = Gtk.Box(spacing=12)
             baris.pack_start(Gtk.Image.new_from_icon_name(ikon, Gtk.IconSize.MENU), False, False, 0)
             baris.pack_start(Gtk.Label(label=tr(nama), xalign=0), True, True, 0)
@@ -712,6 +766,9 @@ class Pengaturan(Gtk.Window):
                 if judul == 'Lagu ini':
                     box.pack_start(self.lagu, False, False, 0)
                     continue
+                if judul == 'Panduan':
+                    self.isi_panduan(box)
+                    continue
                 if judul != nama:
                     box.pack_start(berkelas(Gtk.Label(label=tr(judul), xalign=0, margin_top=14, margin_bottom=4),
                                             'bagian'), False, False, 0)
@@ -719,11 +776,16 @@ class Pengaturan(Gtk.Window):
                     sembunyi = SEMBUNYI if romaji.ada('sudachipy') else (*SEMBUNYI, 'sudachi')
                     for isi in ISIAN[judul]:
                         kartu = self.kartu(*isi)
-                        # disembunyikan, bukan dibuang: sync() tetap mengisi nilainya
-                        kartu.set_no_show_all(isi[0] in sembunyi)
                         box.pack_start(kartu, False, False, 0)
-                        if isi[0] in CATATAN and isi[0] not in sembunyi:
-                            self.catatan(box, tr(CATATAN[isi[0]]), 12)
+                        bagiannya = [kartu, *[self.catatan(box, tr(CATATAN[k]), 12) for k in isi[:1] if k in CATATAN]]
+                        for w in bagiannya:     # disembunyikan, bukan dibuang: sync() tetap mengisi nilainya
+                            w.set_no_show_all(isi[0] in sembunyi)
+                        if isi[0] == 'sudachi':
+                            self.soal_sudachi = bagiannya
+                        if isi[0] == 'sudachi' and self.tambahan:
+                            for paket in TAMBAHAN:
+                                if not self.tambahan.ada(paket):
+                                    kartu_tambahan(box, self.tambahan, paket)
                     if judul == 'Pembaruan':
                         self.kartu_pembaruan(box)
                     if judul in CATATAN:
@@ -763,13 +825,37 @@ class Pengaturan(Gtk.Window):
         return luar
 
     def catatan(self, box, teks, bawah=0):
-        box.pack_start(berkelas(Gtk.Label(label=teks, xalign=0, wrap=True, margin_top=8, margin_bottom=bawah,
-                                          max_width_chars=60), 'redup'), False, False, 0)
+        label = berkelas(Gtk.Label(label=teks, xalign=0, wrap=True, margin_top=8, margin_bottom=bawah, max_width_chars=60), 'redup')
+        box.pack_start(label, False, False, 0)
+        return label
+
+    def tambahan_terpasang(self):
+        """Saklar Sudachi ditampilkan begitu Sudachi selesai dipasang."""
+        if romaji.ada('sudachipy'):
+            for w in self.soal_sudachi:
+                w.set_no_show_all(False)
+                w.show_all()
 
     def buka(self, nama):
         """Pindah ke halaman dengan judul itu."""
-        semua = [h[0] for h in HALAMAN + [HALAMAN_PEMBARUAN]]
-        self.menu.select_row(self.menu.get_row_at_index(semua.index(nama)))
+        self.menu.select_row(self.menu.get_row_at_index([h[0] for h in self.halaman].index(nama)))
+
+    def isi_panduan(self, box):
+        """Panduan per topik; yang pertama terbuka."""
+        for i, (judul, isi) in enumerate(panduan.bab(CTRL)):
+            kartu = berkelas(Gtk.Box(), 'kartu')
+            topik = Gtk.Expander(expanded=not i, label_widget=Gtk.Label(label=judul, xalign=0, margin_start=6), hexpand=True,
+                                 valign=Gtk.Align.CENTER)
+            tulisan = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=10, margin_bottom=8, margin_start=6)
+            for paragraf in isi:
+                tulisan.pack_start(Gtk.Label(label=paragraf, xalign=0, wrap=True, max_width_chars=62), False, False, 0)
+            topik.add(tulisan)
+            kartu.pack_start(topik, True, True, 0)
+            box.pack_start(kartu, False, False, 0)
+        lengkap = Gtk.Button(label=tr('Buka panduan lengkap di internet'), halign=Gtk.Align.START, margin_top=12)
+        lengkap.set_tooltip_text(panduan.alamat())
+        lengkap.connect('clicked', lambda _: webbrowser.open(panduan.alamat()))
+        box.pack_start(lengkap, False, False, 0)
 
     def buka_pembaruan(self):
         self.buka('Pembaruan')
@@ -806,8 +892,8 @@ class Pengaturan(Gtk.Window):
         kartu.pack_start(Gtk.Label(label=tulisan, xalign=0), True, True, 0)
         w = self.buat(nama, tulisan, jenis, *batas)
         w.set_valign(Gtk.Align.CENTER)
-        if jenis in ('angka', 'pilihan', 'geser'):      # roda mouse menggulir halaman, bukan mengubah isian
-            for alat in [w, *(w.get_children() if jenis == 'pilihan' else [])]:
+        if jenis in ('angka', 'otomatis', 'pilihan', 'geser'):      # roda mouse menggulir halaman, bukan mengubah isian
+            for alat in [w, *(w.get_children() if jenis in ('pilihan', 'otomatis') else [])]:
                 alat.connect('scroll-event', lambda alat, _: alat.stop_emission_by_name('scroll-event'))
         kartu.pack_start(w, False, False, 0)
         return kartu
@@ -836,12 +922,27 @@ class Pengaturan(Gtk.Window):
             w.connect('value-changed', lambda w: kirim(
                 round(w.get_value(), desimal) if desimal else w.get_value_as_int()))
             tampil = w.set_value
+        elif jenis == 'otomatis':       # angka yang mengikuti huruf lirik (0) sampai diubah
+            putar = Gtk.SpinButton.new_with_range(lo, hi, 1)
+            putar.set_width_chars(8)
+            putar.connect('value-changed', lambda p: kirim(p.get_value_as_int()))
+            ikuti = Gtk.Button.new_from_icon_name('edit-clear-symbolic', Gtk.IconSize.BUTTON)
+            ikuti.set_tooltip_text(tr('Ikuti ukuran huruf lirik'))
+            ikuti.connect('clicked', lambda _: kirim(0))
+            w = Gtk.Box(spacing=6)
+            w.pack_start(putar, False, False, 0)
+            w.pack_start(ikuti, False, False, 0)
+
+            def tampil(v):
+                kini = self.get()
+                putar.set_value(round(gaya.judul(kini['size'], kini['title_size'], kini['title_height'])[nama == 'title_height']))
+                ikuti.set_sensitive(bool(v))
         elif jenis == 'pilihan':
             w = Gtk.ComboBoxText()
             for kode, sebutan in lo:
-                w.append(kode, tr(sebutan))
-            w.connect('changed', lambda w: kirim(w.get_active_id()))
-            tampil = w.set_active_id
+                w.append(str(kode), tr(sebutan))
+            w.connect('changed', lambda w: kirim(type(lo[0][0])(w.get_active_id())))
+            tampil = lambda v: w.set_active_id(str(v))
         elif jenis == 'geser':
             w = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 0.01)
             w.set_size_request(180, -1)
@@ -877,7 +978,8 @@ class Pengaturan(Gtk.Window):
         else:       # huruf
             huruf = w = Gtk.FontButton(level=Gtk.FontChooserLevel.FAMILY, show_size=False, title=tulisan)
             huruf.connect('font-set', lambda h: kirim(h.get_font_family().get_name()))
-            tampil = lambda v: huruf.set_font(v + ' 12')
+            ada = lambda v: gaya.terpasang().get(v.lower(), 'Sans') + ' 12'      # yang tidak terpasang diganti Sans oleh Pango
+            tampil = lambda v: huruf.set_font(ada(v))
             if lo:
                 w, samakan = Gtk.Box(spacing=6), Gtk.Button.new_from_icon_name('edit-clear-symbolic', Gtk.IconSize.BUTTON)
                 samakan.set_tooltip_text(tr('Samakan dengan huruf lirik'))
@@ -886,7 +988,7 @@ class Pengaturan(Gtk.Window):
                 w.pack_start(samakan, False, False, 0)
 
                 def tampil(v):
-                    huruf.set_font((v or self.get()['font']) + ' 12')
+                    huruf.set_font(ada(v or self.get()['font']))
                     samakan.set_sensitive(bool(v))
         self.isi[nama], self.alat[nama] = tampil, w
         return w
@@ -906,6 +1008,8 @@ class Pengaturan(Gtk.Window):
                 tema_linux(self.tema)
         self.alat['romaji_only'].set_sensitive(kini['romaji'])
         self.alat['sudachi'].set_sensitive(kini['romaji'])
+        for nama in ('title_size', 'title_height', 'title_font', 'title_align'):
+            self.alat[nama].set_sensitive(kini['title'])
         self.alat['no_lyrics'].set_sensitive(not kini['always_show'])     # tetap tampil juga tanpa lirik
         # di sisi yang menempel, hanya letak di sepanjang sisi itu yang bisa diatur
         self.alat['x'].set_sensitive(kini['edge'] not in ('left', 'right'))

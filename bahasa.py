@@ -9,6 +9,26 @@ INGGRIS = {
     'Pengaturan Susur': 'Susur Settings',
     'Lirik': 'Lyrics',
     'Tampilkan panel judul': 'Show title panel',
+    'Kelengkungan sudut': 'Corner radius',
+    'Jumlah baris lirik': 'Lines of lyrics',
+    'Sebanyak yang muat': 'As many as fit',
+    '1 baris': '1 line',
+    '2 baris': '2 lines',
+    '3 baris': '3 lines',
+    '5 baris': '5 lines',
+    '7 baris': '7 lines',
+    'Baris lainnya disembunyikan. Ukuran notch tidak ikut berubah.': 'The other lines are hidden. The size of the notch stays the same.',
+    'Ukuran huruf judul': 'Title size',
+    'Tinggi panel judul': 'Title panel height',
+    'Ikuti ukuran huruf lirik': 'Follow the lyrics size',
+    'Panduan': 'Guide',
+    'Buka panduan lengkap di internet': 'Open the full guide online',
+    'Selamat datang di Susur': 'Welcome to Susur',
+    'Kembali': 'Back',
+    'Lanjut': 'Next',
+    'Mulai pakai Susur': 'Start using Susur',
+    'Buka pengaturan': 'Open the settings',
+    'Baca panduan': 'Read the guide',
     'Perataan lirik': 'Lyrics alignment',
     'Perataan judul': 'Title alignment',
     'Tengah': 'Center',
@@ -18,6 +38,24 @@ INGGRIS = {
     'Romanisasi (romaji, pinyin)': 'Romanization (romaji, pinyin)',
     'Hanya romanisasi, tanpa tulisan asli': 'Romanization only, no original text',
     'Pakai Sudachi untuk romaji': 'Use Sudachi for romaji',
+    'Tambahan: {}': 'Add-on: {}',
+    'Romaji untuk lagu Jepang dan pinyin untuk lagu Mandarin. Unduhannya sekitar 5 MB.':
+        'Romaji for Japanese songs and pinyin for Mandarin songs. The download is about 5 MB.',
+    'Membaca kanji lagu Jepang dengan lebih tepat. Unduhannya sekitar 30 MB, dan butuh 115 MB di disk.':
+        'Reads the kanji in Japanese songs more accurately. The download is about 30 MB, and it takes 115 MB on disk.',
+    'Unduh dan pasang': 'Download and install',
+    'Mengunduh… {}%': 'Downloading… {}%',
+    'Memasang…': 'Installing…',
+    'Terpasang': 'Installed',
+    'Coba lagi': 'Try again',
+    'Gagal dipasang. Periksa koneksi internet, lalu coba lagi.':
+        'Could not be installed. Check your internet connection, then try again.',
+    'Cara cepat: arahkan kursor ke notch, lalu tahan tombol Ctrl. Bingkai dan tombolnya baru terlihat saat itu. '
+    'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran huruf. '
+    'Saklar ini menyalakannya tanpa Ctrl, sampai ikon centang di notch diklik.':
+        'Quick way: point at the notch and hold the Ctrl key. Its border and buttons only show then. Drag the notch to move '
+        'it, drag its edges to resize it, and scroll for the font size. This switch does the same without Ctrl, until you '
+        'click the check mark on the notch.',
     'Sudachi membaca kanji dengan lebih tepat. Kalau dimatikan, romaji dibuat oleh paket Susur romaji; '
     'tanpa paket itu, lirik Jepang tampil tanpa romaji.':
         'Sudachi reads kanji more accurately. If you turn it off, the Susur romaji package writes the romaji; '

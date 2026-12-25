@@ -28,11 +28,11 @@ This way doesn't update by itself.
 
 ### On Windows (experimental)
 
-You need 64-bit Windows 10 version 1809 or newer. Run `susur-…-setup.exe`, and `susur-romaji-…-setup.exe` for romaji and pinyin. For more accurate romaji ([pros and cons](#romanization)), tick that option while installing Susur; the setup then downloads Sudachi, about 30 MB. To add it later, run the same setup again. No administrator rights are needed. If SmartScreen warns you, choose "More info", then "Run anyway".
+You need 64-bit Windows 10 version 1809 or newer. Run `susur-…-setup.exe`. You can tick the add-ons for romaji and pinyin there ([comparison](#romanization)), and the setup downloads them. You can also add them later with the "Download and install" button on the "Lyrics" page. No administrator rights are needed. If SmartScreen warns you, choose "More info", then "Run anyway".
 
 Differences from Linux:
 
-- Susur follows the players in the Windows media controls, as long as they report the position of the song.
+- Susur follows the players in the Windows media controls, as long as they report the position of the song. VLC 3 doesn't report to them, so Susur can't follow it yet.
 - `.lrc` files next to the song are not used; a [lyrics folder](#lyrics-sources) still works.
 - Susur updates itself from GitHub while no music is playing. You can turn this off on the "Updates" page. Versions before 0.4.0 have to be updated by hand once.
 
@@ -67,7 +67,9 @@ rm -f ~/.config/autostart/{susur,lirik-notch}.desktop ~/.local/share/application
 
 ## Usage
 
-Normal clicks pass through the notch. To control it, hold **Ctrl** with the pointer over it, or choose "Arrange notch" in the tray menu or on the "Position and size" page. With the second way, the notch stays visible until you click its check mark.
+Right after installation, Susur opens a welcome window with a short guide and the recommended options. It only appears once; the guide is always available on the "Guide" page of the settings and in the tray menu.
+
+Normal clicks pass through the notch. To control it, hold **Ctrl** with the pointer over it; its border and buttons only show then. Or choose "Arrange notch" in the tray menu or on the "Position and size" page. With the second way, the notch stays visible until you click its check mark.
 
 | Action | Result |
 |---|---|
@@ -100,6 +102,12 @@ These choices are remembered for that song and take priority over every other so
 
 Everything is in the settings window, and stored in `~/.config/susur/config.toml`. You can also edit that file; changes apply right away. The full list is in `SETTINGS` in `susur.py`.
 
+A few that people often look for:
+
+- **Lines of lyrics** ("Lyrics" page): from one line to as many as fit.
+- **Title size** and **title panel height** ("Appearance" page): they follow the lyrics font size until you change them.
+- **Corner radius** ("Appearance" page): 0 for square corners.
+
 The settings window follows the light or dark theme of your system. To choose one yourself, use "Settings window theme" on the "Appearance" page.
 
 You can turn on a small visualizer behind the lyrics on the "Appearance" page (Linux only, through `parec` from the `pulseaudio-utils` package). The bars use the color of sung lyrics and follow all sound the computer plays, not the microphone.
@@ -125,7 +133,7 @@ Searched in this order:
 1. The Limusic database, when Limusic is the player.
 2. An `.lrc` file with the same name next to the song.
 3. Your lyrics folder, if you choose one on the "Lyrics services" page. Name the files `Artist - Title.lrc`.
-4. Online services. Only [LRCLIB](https://lrclib.net) is on by default. You can turn on and reorder LyricsPlus, Unison, Netease, QQ Music, and Kugou; Kugou has not worked in testing so far.
+4. Online services. [LRCLIB](https://lrclib.net), LyricsPlus, Unison, Netease, QQ Music, and Kugou, all on by default. You can turn each one off and reorder them. If you used Susur before version 0.5.1, your earlier choice is kept.
 
 You can add other servers that are compatible with LRCLIB on the same page. The address must use `https`, unless the server is on your own computer.
 
@@ -145,7 +153,7 @@ When the lyrics source doesn't provide a reading, Susur generates it on your com
 | Mandarin | pinyin: *wǒ ài nǐ* | `susur-romaji` or `pasang.sh` |
 | Korean | by sound: *joahae* | nothing, built into Susur |
 
-For Japanese songs, romaji from Netease is used first if you turn that service on under "Lyrics services", because it usually matches what is sung better. One of the packages above is still needed.
+For Japanese songs, romaji from Netease is used first while that service is on under "Lyrics services", because it usually matches what is sung better. One of the packages above is still needed.
 
 `susur-sudachi` is an optional add-on for Japanese songs. If both are installed, Sudachi is used. You can turn it off with "Use Sudachi for romaji" on the "Lyrics" page, which only appears when Sudachi is installed:
 
@@ -191,9 +199,9 @@ Susur has no account, no ads, no analytics, and no server that receives your dat
 
 | Connects to | When | What is sent |
 |---|---|---|
-| The lyrics services you turn on, including servers you add; only [LRCLIB](https://lrclib.net) by default | when the lyrics are not on this computer, and when you press "Search" | the song's title, artist, album, and duration, or part of them; for songs without tags, the file name or a guess from it |
-| Netease, if you turn it on | when a Japanese song has no romaji, even if its lyrics are already on this computer | the song's title and artist, or a guess from the file name |
-| GitHub, only in the installed Windows version | during setup, if you tick Sudachi; then shortly after Susur starts, twice a day, and when you press the check button | a request for the latest release and its download; nothing about you or your music |
+| The lyrics services that are on, including servers you add; by default [LRCLIB](https://lrclib.net), LyricsPlus, Unison, Netease, QQ Music, and Kugou | when the lyrics are not on this computer, and when you press "Search" | the song's title, artist, album, and duration, or part of them; for songs without tags, the file name or a guess from it |
+| Netease, while it is on | when a Japanese song has no romaji, even if its lyrics are already on this computer | the song's title and artist, or a guess from the file name |
+| GitHub, only in the installed Windows version | during setup, if you tick an add-on; when you press "Download and install"; then shortly after Susur starts, twice a day, and when you press the check button | a request for the latest release and its download; nothing about you or your music |
 
 These services can see your IP address and have their own privacy policies, including [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). You can turn all of them off in the settings. If a browser isn't recognized as one, turn it off under "Players to follow".
 

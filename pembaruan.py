@@ -1,10 +1,10 @@
-"""Pembaruan otomatis di Windows: unduh pemasang dari rilis terbaru di GitHub, periksa, lalu pasang.
+"""Pembaruan otomatis dan pemasangan tambahan di Windows: unduh pemasang dari rilis terbaru di GitHub, periksa, lalu pasang.
 
 Hanya untuk Susur yang dipasang dengan pemasangnya. Di Linux pembaruan datang dari apt.
 """
 import ctypes, glob, hashlib, json, os, re, subprocess, sys, threading, time, urllib.request, winreg
 
-import windows
+import romaji, windows
 from bahasa import tr
 
 RILIS = 'https://api.github.com/repos/madlest/susur-lyrics/releases/latest'
@@ -20,6 +20,7 @@ PAKET = {'Susur romaji': ('{6E0B1C55-7B0C-4E0D-9B58-5B1B6E1F5A02}', r'susur-roma
          'Susur Sudachi': ('{0C6B4A5E-93D7-4B1F-8E52-7A9D3C1F6E48}', r'susur-sudachi-(\d[\d.-]*)-setup\.exe'),
          'Susur': ('{6E0B1C55-7B0C-4E0D-9B58-5B1B6E1F5A01}', r'susur-(\d[\d.]*)-setup\.exe')}
 SENYAP = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']
+sibuk = threading.Lock()        # pembaruan dan pemasangan tambahan bergantian, karena foldernya sama
 
 
 def terpasang(paket, isi='DisplayVersion'):
@@ -42,22 +43,26 @@ def buka(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'susur'}), timeout=20)
 
 
-def cari():
-    """[(paket, versi, aset)] yang lebih baru daripada yang terpasang."""
+def rilis():
+    """[(paket, versi, aset)] di rilis terbaru."""
     with buka(RILIS) as r:
         aset = json.loads(r.read(1 << 22))['assets']
-    baru = []
-    for paket, (_, pola) in PAKET.items():
-        kini = terpasang(paket)
-        for a in aset:
-            m = re.fullmatch(pola, a['name'])
-            if m and kini and angka(m[1]) > angka(kini):
-                baru.append((paket, m[1], a))
-    return baru
+    return [(paket, m[1], a) for paket, (_, pola) in PAKET.items() for a in aset if (m := re.fullmatch(pola, a['name']))]
 
 
-def unduh(aset):
-    """Unduh satu pemasang. Yang isinya tidak cocok dengan catatan GitHub dibuang."""
+def cari():
+    """[(paket, versi, aset)] yang lebih baru daripada yang terpasang."""
+    return [(paket, versi, a) for paket, versi, a in rilis()
+            if (kini := terpasang(paket)) and angka(versi) > angka(kini)]
+
+
+def lingkungan():
+    """Pemasang dan Susur yang dibukanya lagi tidak boleh mewarisi lingkungan dari PyInstaller."""
+    return {k: v for k, v in os.environ.items() if not k.startswith('_PYI')} | {'PYINSTALLER_RESET_ENVIRONMENT': '1'}
+
+
+def unduh(aset, kabar=lambda jumlah: None):
+    """Unduh satu pemasang. Yang isinya tidak cocok dengan catatan GitHub dibuang. kabar(jumlah byte sejauh ini)."""
     url, jenis, harapan = aset['browser_download_url'], *(aset.get('digest') or ':').split(':', 1)
     if not url.startswith(UNDUHAN) or jenis != 'sha256' or len(harapan) != 64:
         raise ValueError(f'{aset["name"]}: alamat atau hash tidak dikenal')
@@ -67,6 +72,7 @@ def unduh(aset):
             while potongan := r.read(1 << 18):
                 hitung.update(potongan)
                 h.write(potongan)
+                kabar(h.tell())
         if hitung.hexdigest() != harapan:
             raise ValueError(f'{aset["name"]}: hash tidak cocok')
     except BaseException:
@@ -74,6 +80,53 @@ def unduh(aset):
             os.remove(file)
         raise
     return file
+
+
+class Tambahan:
+    """Pasang Susur romaji atau Susur Sudachi dari jendela Susur. selesai(): dipanggil dari utas lain setelah terpasang."""
+    MODUL = {'Susur romaji': 'pykakasi', 'Susur Sudachi': 'sudachipy'}
+
+    def __init__(self, selesai):
+        self.selesai, self.tahap, self.persen = selesai, {}, {}
+
+    def ada(self, paket):
+        return romaji.ada(self.MODUL[paket])
+
+    def pasang(self, paket):
+        if self.tahap.get(paket, 'gagal') == 'gagal':
+            self.tahap[paket], self.persen[paket] = 'unduh', 0
+            threading.Thread(target=self.kerja, args=(paket,), daemon=True).start()
+
+    def tulisan(self, paket):
+        """(keadaan sekarang atau '', tulisan tombol, tombolnya bisa ditekan)"""
+        tahap = self.tahap.get(paket)
+        if tahap not in ('unduh', 'pasang') and self.ada(paket):
+            return '', tr('Terpasang'), False
+        return ({'gagal': tr('Gagal dipasang. Periksa koneksi internet, lalu coba lagi.')}.get(tahap, ''),
+                {'unduh': tr('Mengunduh… {}%').format(self.persen.get(paket)), 'pasang': tr('Memasang…'),
+                 'gagal': tr('Coba lagi')}.get(tahap, tr('Unduh dan pasang')), tahap in (None, 'gagal'))
+
+    def kerja(self, paket):
+        try:
+            with sibuk:
+                os.makedirs(FOLDER, exist_ok=True)
+                aset = next(a for p, _, a in rilis() if p == paket)
+
+                def kabar(jumlah):
+                    self.persen[paket] = min(100, jumlah * 100 // max(1, aset.get('size') or 1))
+
+                file = unduh(aset, kabar)
+                self.tahap[paket] = 'pasang'
+                subprocess.run([file, *SENYAP], env=lingkungan(), check=True, timeout=300)
+                os.remove(file)
+            if not self.ada(paket):
+                raise FileNotFoundError(paket)
+            self.tahap[paket] = 'selesai'
+        except Exception as e:      # jaringan putus, tidak ada di rilis, atau pemasangnya diblokir
+            print('tambahan:', repr(e), file=sys.stderr)
+            self.tahap[paket] = 'gagal'
+            return
+        self.selesai()
 
 
 class Pembaruan(threading.Thread):
@@ -118,9 +171,11 @@ class Pembaruan(threading.Thread):
             try:
                 if self.tahap == 'siap' and (
                         self.paksa or self.otomatis() and self.boleh() and not self.baru_dicoba()):
-                    self.pasang()
+                    with sibuk:
+                        self.pasang()
                 elif diminta or self.otomatis() and time.monotonic() > self.berikut:
-                    self.periksa()
+                    with sibuk:
+                        self.periksa()
             except Exception as e:      # jaringan putus, GitHub berubah, atau pemasangnya diblokir
                 print('pembaruan:', repr(e), file=sys.stderr)
                 self.tahap, self.siap, self.berikut = 'gagal', [], time.monotonic() + ULANG
@@ -145,8 +200,7 @@ class Pembaruan(threading.Thread):
         self.tahap = 'pasang'
         with open(DICOBA, 'w', encoding='utf-8') as h:
             json.dump({'versi': self.nama, 'saat': time.time()}, h)
-        # pemasang dan Susur yang dibukanya lagi tidak boleh mewarisi lingkungan dari PyInstaller
-        env = {k: v for k, v in os.environ.items() if not k.startswith('_PYI')} | {'PYINSTALLER_RESET_ENVIRONMENT': '1'}
+        env = lingkungan()
         for paket, file in self.siap:
             if paket != 'Susur':
                 subprocess.run([file, *SENYAP], env=env, check=True, timeout=300)

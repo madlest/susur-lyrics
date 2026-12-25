@@ -28,11 +28,11 @@ Cara ini tidak diperbarui otomatis.
 
 ### Di Windows (percobaan)
 
-Butuh Windows 10 versi 1809 ke atas, 64-bit. Jalankan `susur-…-setup.exe`, dan `susur-romaji-…-setup.exe` untuk romaji dan pinyin. Romaji yang lebih tepat ([kelebihan dan kekurangannya](#romanisasi)) bisa dicentang saat memasang Susur; pemasangnya lalu mengunduh Sudachi, sekitar 30 MB. Untuk menambahkannya nanti, jalankan pemasang itu lagi. Tidak perlu izin administrator. Kalau SmartScreen memperingatkan, pilih "More info", lalu "Run anyway".
+Butuh Windows 10 versi 1809 ke atas, 64-bit. Jalankan `susur-…-setup.exe`. Tambahan untuk romaji dan pinyin ([perbandingannya](#romanisasi)) bisa dicentang di sana, lalu diunduh oleh pemasangnya. Tambahan itu juga bisa dipasang nanti dengan tombol "Unduh dan pasang" di halaman "Lirik". Tidak perlu izin administrator. Kalau SmartScreen memperingatkan, pilih "More info", lalu "Run anyway".
 
 Bedanya dengan Linux:
 
-- Susur mengikuti pemutar di kontrol media Windows, asalkan pemutar itu melaporkan posisi lagunya.
+- Susur mengikuti pemutar di kontrol media Windows, asalkan pemutar itu melaporkan posisi lagunya. VLC 3 tidak melapor ke sana, jadi belum bisa diikuti.
 - File `.lrc` di sebelah lagu tidak dipakai; [folder lirik](#sumber-lirik) tetap bisa.
 - Susur memperbarui dirinya dari GitHub saat tidak ada lagu yang diputar. Ini bisa dimatikan di halaman "Pembaruan". Versi sebelum 0.4.0 harus diperbarui sendiri sekali.
 
@@ -67,7 +67,9 @@ rm -f ~/.config/autostart/{susur,lirik-notch}.desktop ~/.local/share/application
 
 ## Pakai
 
-Klik biasa menembus notch. Untuk mengaturnya, tahan **Ctrl** dengan kursor di atas notch, atau pilih "Atur posisi notch" di menu tray atau halaman "Posisi dan ukuran". Dengan cara kedua, notch tetap tampil sampai ikon centangnya diklik.
+Setelah baru dipasang, Susur membuka jendela sambutan berisi panduan singkat dan pilihan yang disarankan. Jendela itu hanya muncul sekali; panduannya selalu ada di halaman "Panduan" di pengaturan dan di menu tray.
+
+Klik biasa menembus notch. Untuk mengaturnya, tahan **Ctrl** dengan kursor di atas notch; bingkai dan tombolnya baru terlihat saat itu. Atau pilih "Atur posisi notch" di menu tray atau halaman "Posisi dan ukuran". Dengan cara kedua, notch tetap tampil sampai ikon centangnya diklik.
 
 | Tindakan | Hasil |
 |---|---|
@@ -100,6 +102,12 @@ Pilihan ini diingat untuk lagu itu dan didahulukan dari semua sumber lain.
 
 Semuanya ada di jendela pengaturan, dan tersimpan di `~/.config/susur/config.toml`. File itu boleh diubah langsung; perubahannya segera dipakai. Daftar isiannya ada di `SETTINGS` dalam `susur.py`.
 
+Beberapa yang sering dicari:
+
+- **Jumlah baris lirik** (halaman "Lirik"): dari satu baris sampai sebanyak yang muat.
+- **Ukuran huruf judul** dan **tinggi panel judul** (halaman "Tampilan"): mengikuti ukuran huruf lirik sampai Anda mengubahnya.
+- **Kelengkungan sudut** (halaman "Tampilan"): 0 untuk sudut siku.
+
 Jendela pengaturan mengikuti tema terang atau gelap di sistem. Untuk memilih sendiri, pakai "Tema jendela pengaturan" di halaman "Tampilan".
 
 Visualizer kecil di belakang lirik bisa dinyalakan di halaman "Tampilan" (hanya Linux, lewat `parec` dari paket `pulseaudio-utils`). Batangnya memakai warna lirik yang sudah dinyanyikan dan mengikuti semua suara yang keluar dari komputer, bukan mikrofon.
@@ -125,7 +133,7 @@ Dicari berurutan:
 1. Database Limusic, kalau yang memutar Limusic.
 2. File `.lrc` dengan nama yang sama di sebelah lagunya.
 3. Folder lirik Anda, kalau dipilih di halaman "Layanan lirik". Nama filenya `Artis - Judul.lrc`.
-4. Layanan di internet. Yang menyala secara bawaan hanya [LRCLIB](https://lrclib.net). LyricsPlus, Unison, Netease, QQ Music, dan Kugou bisa dinyalakan dan diurutkan; Kugou belum pernah berhasil saat diuji.
+4. Layanan di internet. [LRCLIB](https://lrclib.net), LyricsPlus, Unison, Netease, QQ Music, dan Kugou, semuanya menyala secara bawaan. Masing-masing bisa dimatikan dan diurutkan. Kalau Anda sudah memakai Susur sebelum versi 0.5.1, pilihan lama Anda tidak diubah.
 
 Server lain yang kompatibel dengan LRCLIB bisa ditambahkan di halaman yang sama. Alamatnya harus `https`, kecuali server di komputer sendiri.
 
@@ -145,7 +153,7 @@ Kalau sumber liriknya tidak menyertakan cara baca, Susur membuatnya di komputer 
 | Mandarin | pinyin: *wǒ ài nǐ* | `susur-romaji` atau `pasang.sh` |
 | Korea | menurut bunyinya: *joahae* | tidak ada, sudah di Susur |
 
-Untuk lagu Jepang, romaji dari Netease dipakai lebih dulu kalau layanan itu dinyalakan di halaman "Layanan lirik", karena biasanya lebih cocok dengan yang dinyanyikan. Salah satu paket di atas tetap dibutuhkan.
+Untuk lagu Jepang, romaji dari Netease dipakai lebih dulu selama layanan itu menyala di halaman "Layanan lirik", karena biasanya lebih cocok dengan yang dinyanyikan. Salah satu paket di atas tetap dibutuhkan.
 
 `susur-sudachi` adalah tambahan opsional untuk lagu Jepang. Kalau keduanya terpasang, Sudachi yang dipakai. Ini bisa dimatikan lewat "Pakai Sudachi untuk romaji" di halaman "Lirik", yang hanya muncul kalau Sudachi terpasang:
 
@@ -191,9 +199,9 @@ Susur tidak punya akun, iklan, analitik, atau server yang menerima data Anda. Su
 
 | Tersambung ke | Kapan | Yang dikirim |
 |---|---|---|
-| Layanan lirik yang Anda nyalakan, termasuk server tambahan; bawaannya hanya [LRCLIB](https://lrclib.net) | saat liriknya tidak ada di komputer ini, dan saat "Cari lirik" ditekan | judul, artis, album, dan durasi lagu, atau sebagian darinya; untuk lagu tanpa tag, nama filenya atau tebakan darinya |
-| Netease, kalau Anda menyalakannya | saat lagu Jepang tidak punya romaji, juga kalau liriknya sudah ada di komputer ini | judul dan artis lagu, atau tebakan dari nama filenya |
-| GitHub, hanya di versi Windows yang dipasang | saat memasang, kalau Sudachi dicentang; lalu tidak lama setelah Susur terbuka, dua kali sehari, dan saat tombol periksa ditekan | permintaan rilis terbaru dan unduhannya; tidak ada data tentang Anda atau musik Anda |
+| Layanan lirik yang menyala, termasuk server tambahan; bawaannya [LRCLIB](https://lrclib.net), LyricsPlus, Unison, Netease, QQ Music, dan Kugou | saat liriknya tidak ada di komputer ini, dan saat "Cari lirik" ditekan | judul, artis, album, dan durasi lagu, atau sebagian darinya; untuk lagu tanpa tag, nama filenya atau tebakan darinya |
+| Netease, selama layanan itu menyala | saat lagu Jepang tidak punya romaji, juga kalau liriknya sudah ada di komputer ini | judul dan artis lagu, atau tebakan dari nama filenya |
+| GitHub, hanya di versi Windows yang dipasang | saat memasang, kalau ada tambahan yang dicentang; saat tombol "Unduh dan pasang" ditekan; lalu tidak lama setelah Susur terbuka, dua kali sehari, dan saat tombol periksa ditekan | permintaan rilis terbaru dan unduhannya; tidak ada data tentang Anda atau musik Anda |
 
 Layanan itu bisa melihat alamat IP Anda dan punya kebijakan privasi sendiri, termasuk [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). Semuanya bisa dimatikan di pengaturan. Kalau ada browser yang tidak dikenali sebagai browser, matikan di "Pemutar yang diikuti".
 

@@ -58,14 +58,22 @@ DAFTAR = {
 }
 KUNCI = ('background', 'text_color', 'sung_color', 'title_color', 'title_background', 'font', 'title_font',
          'size', 'line_height', 'padding', 'align', 'title_align', 'title')
+OTOMATIS = {'title_size': 0, 'title_height': 0}       # ukuran judul mengikuti huruf lirik
+
+
+def judul(ukuran, huruf=0, tinggi=0):
+    """(ukuran huruf judul, tinggi panelnya) dalam piksel. ukuran: huruf lirik. huruf dan tinggi: 0 berarti otomatis."""
+    huruf = huruf or ukuran * 0.75
+    return huruf, max(tinggi, huruf * 1.35) if tinggi else huruf * 1.6 / 0.75
 
 
 def siap(bawaan):
     """[(nama, gaya)], yang pertama gaya bawaan Susur. bawaan: {nama di config.toml: nilai bawaannya}."""
-    out = [('Bawaan', {k: bawaan[k] for k in KUNCI})]
+    out = [('Bawaan', {k: bawaan[k] for k in KUNCI} | OTOMATIS)]
     for nama, isi in DAFTAR.items():
         gaya = dict(zip(KUNCI, isi))
         gaya['font'], gaya['title_font'] = font(*gaya['font']), font(*gaya['title_font'])
+        gaya |= OTOMATIS
         if gaya['title_font'] == gaya['font']:
             gaya['title_font'] = ''
         out.append((nama, gaya))

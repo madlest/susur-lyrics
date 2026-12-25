@@ -26,13 +26,13 @@ GAMBAR = os.path.join(getattr(sys, '_MEIPASS', ''), 'susur.png')      # dibuat p
 
 
 class Tray:
-    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, diatur, atur, periksa=None):
+    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, diatur, atur, panduan, periksa=None):
         """buka(waktu): jendela pengaturan. tersembunyi() dan sembunyikan(ya): notch.
         salah(waktu): halaman untuk lirik yang salah. diatur() dan atur(ya): mode atur tanpa Ctrl.
-        periksa(): cari pembaruan, kalau Susur bisa memperbarui dirinya."""
+        panduan(waktu): halaman panduan. periksa(): cari pembaruan, kalau Susur bisa memperbarui dirinya."""
         self.buka, self.tersembunyi, self.sembunyikan = buka, tersembunyi, sembunyikan
         self.keluar, self.salah, self.periksa = keluar, salah, periksa
-        self.diatur, self.atur = diatur, atur
+        self.diatur, self.atur, self.panduan = diatur, atur, panduan
         self.bahasa, self.busy = None, False
         self.terlihat = None
         if XApp:
@@ -62,6 +62,7 @@ class Tray:
                 (tr('Sembunyikan notch'), self.sembunyikan, self.tersembunyi),
                 (tr('Atur posisi notch'), self.atur, self.diatur),
                 *([(tr('Periksa pembaruan'), self.periksa, None)] if self.periksa else []),
+                (tr('Panduan'), lambda: self.panduan(Gtk.get_current_event_time()), None),
                 None, (tr('Keluar dari Susur'), self.keluar, None)]
 
     def sync(self):

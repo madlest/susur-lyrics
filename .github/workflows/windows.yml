@@ -52,15 +52,17 @@ jobs:
           (cd /c/gtk/share/doc && find . -type f \( -iname 'COPYING*' -o -iname 'LICENSE*' \) -exec cp --parents {} "$GITHUB_WORKSPACE/build/licenses/gtk/" \;)
           du -sh dist/susur; du -a dist/susur | sort -rn | sed -n 1,40p
           iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          sudachi=$(sed -n 's/^versi_sudachi=\([^ ]*\).*/\1/p' buat-deb.sh)
-          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$sudachi" 'pemasang\susur-sudachi.iss'
-          # pemasang Susur hanya menerima file Sudachi dengan hash ini, jadi rilis harus memakai keduanya dari hasil yang sama
-          isi=("/DVersiSudachi=$sudachi" "/DHashSudachi=$(sha256sum "dist/susur-sudachi-$sudachi-setup.exe" | cut -d' ' -f1)")
+          isi=()
+          # pemasang Susur hanya menerima file tambahan dengan hash ini, jadi rilis harus memakai semuanya dari hasil yang sama
+          for t in Romaji Sudachi; do
+            n=$(sed -n "s/^versi_${t,}=\([^ ]*\).*/\1/p" buat-deb.sh)
+            MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$n" "pemasang\\susur-${t,}.iss"
+            isi+=("/DVersi$t=$n" "/DHash$t=$(sha256sum "dist/susur-${t,}-$n-setup.exe" | cut -d' ' -f1)")
+          done
           MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$versi" "${isi[@]}" 'pemasang\susur.iss'
-          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$(sed -n 's/^versi_romaji=\([^ ]*\).*/\1/p' buat-deb.sh)" 'pemasang\susur-romaji.iss'
           sha256sum dist/*.exe; ls -l dist
           # isi yang sama dengan nomor lebih tinggi, untuk menguji pembaruan otomatis; tidak ikut diunggah
-          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp /DVersi=99.0.0 "${isi[@]}" "/DAlamatSudachi=http://127.0.0.1:8765/susur-sudachi-$sudachi-setup.exe" '/Obuild\baru' 'pemasang\susur.iss'
+          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp /DVersi=99.0.0 "${isi[@]}" "/DAlamatTambahan=http://127.0.0.1:8765/" '/Obuild\baru' 'pemasang\susur.iss'
       - name: Periksa nama dan versi di file .exe
         if: success() || failure()
         run: |
@@ -85,34 +87,36 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\Susur"
           Get-ChildItem $app; Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Susur*
           python pemasang\uji.py terpasang "$app\susur.exe"; $kode = $LASTEXITCODE
-          python pemasang\uji_pembaruan.py "$app\susur.exe" build\baru\susur-99.0.0-setup.exe; $kode += $LASTEXITCODE
+          python pemasang\uji_pembaruan.py "$app\susur.exe" build\baru\susur-99.0.0-setup.exe (Get-Item dist\susur-romaji-*-setup.exe).FullName; $kode += $LASTEXITCODE
           foreach ($f in @((Get-ChildItem "$app\lib\unins*.exe").FullName) + "$app\unins000.exe") { Start-Process $f '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
           Start-Sleep 3
           if (Test-Path "$app\susur.exe") { throw 'susur.exe masih ada setelah dihapus' }
           Get-ChildItem $app -Recurse -ErrorAction SilentlyContinue
           exit $kode
-      - name: Uji centang Sudachi di pemasang
+      - name: Uji centang tambahan di pemasang
         if: success() || failure()
         run: |
           $lib = "$env:LOCALAPPDATA\Programs\Susur\lib"; $app = "$env:LOCALAPPDATA\Programs\Susur"; $salah = 0
-          function Pasang($catatan, $sudachi) {
-            Start-Process build\baru\susur-99.0.0-setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /sudachi=$sudachi /LOG=build\uji\$catatan.txt" -Wait
+          function Pasang($catatan, $romaji, $sudachi) {
+            Start-Process build\baru\susur-99.0.0-setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /romaji=$romaji /sudachi=$sudachi /LOG=build\uji\$catatan.txt" -Wait
           }
           function Cek($apa, $ya) { if ($ya) { "LOLOS $apa" } else { "GAGAL $apa"; $script:salah++ } }
-          # potret halaman Sudachi, untuk memastikan tulisannya muat
+          # potret halaman tambahan, untuk memastikan tulisannya muat
           $setup = Start-Process build\baru\susur-99.0.0-setup.exe -PassThru; Start-Sleep 5
           $w = New-Object -ComObject WScript.Shell; [void]$w.AppActivate('Setup - Susur'); Start-Sleep 1; $w.SendKeys('%n'); Start-Sleep 2
-          python -c "from PIL import ImageGrab; ImageGrab.grab().save('build/uji/pasang-sudachi.png')"
+          python -c "from PIL import ImageGrab; ImageGrab.grab().save('build/uji/pasang-tambahan.png')"
           Get-Process susur-99* | Stop-Process -Force
-          Pasang 'pasang-tanpa' 0
-          Cek 'tanpa centang: Susur terpasang, Sudachi tidak' ((Test-Path "$app\susur.exe") -and -not (Test-Path "$lib\sudachipy"))
-          Pasang 'pasang-putus' 1
-          Cek 'unduhan gagal: Susur tetap terpasang' ((Test-Path "$app\susur.exe") -and -not (Test-Path "$lib\sudachipy"))
+          Pasang 'pasang-tanpa' 0 0
+          Cek 'tanpa centang: Susur terpasang, tambahan tidak' ((Test-Path "$app\susur.exe") -and -not (Test-Path "$lib\sudachipy") -and -not (Test-Path "$lib\pykakasi"))
+          Pasang 'pasang-putus' 1 1
+          Cek 'unduhan gagal: Susur tetap terpasang' ((Test-Path "$app\susur.exe") -and -not (Test-Path "$lib\sudachipy") -and -not (Test-Path "$lib\pykakasi"))
           $server = Start-Process python '-m http.server 8765 --bind 127.0.0.1 --directory dist' -PassThru
           Start-Sleep 3
-          Pasang 'pasang-sudachi' 1
+          Pasang 'pasang-romaji' 1 0
+          Cek 'hanya romaji: hanya itu yang terpasang' ((Test-Path "$lib\pykakasi") -and (Test-Path "$lib\pypinyin") -and -not (Test-Path "$lib\sudachipy"))
+          Pasang 'pasang-sudachi' 1 1
           Stop-Process $server.Id
-          Cek 'dicentang: Sudachi diunduh dan terpasang' ((Test-Path "$lib\sudachipy") -and (Test-Path "$lib\sudachidict_small"))
+          Cek 'keduanya: Sudachi menyusul' ((Test-Path "$lib\pykakasi") -and (Test-Path "$lib\sudachipy") -and (Test-Path "$lib\sudachidict_small"))
           foreach ($f in @((Get-ChildItem "$lib\unins*.exe").FullName) + "$app\unins000.exe") { Start-Process $f '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
           if ($salah) { Get-Content build\uji\pasang-*.txt -Tail 60; throw "$salah gagal" }
       - uses: actions/upload-artifact@v4
