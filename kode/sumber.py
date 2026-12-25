@@ -429,7 +429,12 @@ def qq_cari(q, durasi=0):
 def qq_lirik(nomor):
     s = ambil(query('https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg', songmid=nomor,
                     format='json', nobase64=1), Referer='https://y.qq.com/').get('lyric') or ''
-    return s if '[' in s else base64.b64decode(s).decode('utf-8', 'replace')
+    if '[' in s:
+        return s
+    try:
+        return base64.b64decode(s, validate=True).decode('utf-8', 'replace')
+    except ValueError:      # lirik tanpa waktu, dikirim apa adanya; tidak bisa dipakai, tetapi layanannya tidak gagal
+        return ''
 
 
 def kugou_cari(q, durasi=0):
