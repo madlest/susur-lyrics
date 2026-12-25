@@ -38,7 +38,7 @@ def kotak(hwnd):
 def halaman(hwnd, nomor):
     """Klik satu baris di menu kiri jendela pengaturan."""
     r = kotak(hwnd)
-    user32.SetCursorPos(r.left + 90, r.top + 68 + 38 * nomor)
+    user32.SetCursorPos(r.left + 90, r.top + 68 + 42 * nomor)
     time.sleep(0.2)
     user32.mouse_event(2, 0, 0, 0, 0)
     user32.mouse_event(4, 0, 0, 0, 0)

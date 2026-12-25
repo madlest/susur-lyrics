@@ -9,8 +9,8 @@ WINDOWS = sys.platform == 'win32'
 if WINDOWS:
     import gaya_windows
 
-# dua kolom, tiap kolom: (judul bagian, [(nama di config.toml, tulisan, jenis, *batas dan langkah)])
-KOLOM = [[
+# judul bagian: [(nama di config.toml, tulisan, jenis, *batas dan langkah)]
+ISIAN = dict([
     ('Lirik', [
         ('title', 'Tampilkan panel judul', 'saklar'),
         ('romaji', 'Romanisasi (romaji, pinyin)', 'saklar'),
@@ -31,7 +31,6 @@ KOLOM = [[
         ('anim', 'Lama pergantian baris (detik)', 'angka', 0.05, 3, 0.05, 2),
         ('padding', 'Jarak teks dari tepi', 'angka', 0, 500, 1, 0),
     ]),
-], [
     ('Warna', [
         ('text_color', 'Lirik belum dinyanyikan', 'warna'),
         ('sung_color', 'Lirik sudah dinyanyikan', 'warna'),
@@ -50,18 +49,29 @@ KOLOM = [[
         ('width', 'Lebar', 'angka', 120, 10000, 5, 0),
         ('height', 'Tinggi', 'angka', 20, 10000, 1, 0),
     ]),
-]]
+])
 
 
-# halaman di Windows: (judul, ikon di huruf Segoe, [judul bagian])
+# halaman: (judul, ikon, [judul bagian])
 HALAMAN = [
-    ('Lirik', '\ue8d6', ['Lirik']),
-    ('Tampilan', '\ue8d2', ['Tampilan', 'Huruf']),
-    ('Warna', '\ue790', ['Warna', 'Preset gaya']),
-    ('Posisi dan ukuran', '\ue740', ['Posisi dan ukuran']),
-    ('Pemutar yang diikuti', '\ue768', ['Pemutar yang diikuti']),
-    ('Layanan lirik', '\ue774', ['Layanan lirik']),
+    ('Lirik', 'audio-x-generic-symbolic', ['Lirik']),
+    ('Tampilan', 'preferences-desktop-font-symbolic', ['Tampilan', 'Huruf']),
+    ('Warna', 'applications-graphics-symbolic', ['Warna', 'Preset gaya']),
+    ('Posisi dan ukuran', 'view-fullscreen-symbolic', ['Posisi dan ukuran']),
+    ('Pemutar yang diikuti', 'media-playback-start-symbolic', ['Pemutar yang diikuti']),
+    ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik']),
 ]
+
+
+# di Linux warna dan bentuk alatnya mengikuti tema desktop; ini hanya untuk susunannya
+GAYA_LINUX = b'''
+.susur list, .susur .halaman { background: none; }
+.susur .judul { font-size: 150%; font-weight: bold; }
+.susur .bagian { font-weight: bold; }
+.susur .redup { opacity: 0.7; }
+.susur .kartu { background-color: @theme_base_color; border: 1px solid alpha(currentColor, 0.13); border-radius: 6px; padding: 6px 14px; min-height: 34px; }
+.susur row { padding: 8px 10px; border-radius: 6px; margin: 1px 0; }
+'''
 
 
 def berkelas(w, *kelas):
@@ -120,7 +130,7 @@ class Preset(Gtk.Box):
         tombol = Gtk.Box(spacing=6)
         self.t_pakai = Gtk.Button(label=tr('Pakai'))
         self.t_simpan = Gtk.Button(label=tr('Simpan'), tooltip_text=tr('Simpan gaya sekarang di slot ini'))
-        self.t_hapus = Gtk.Button.new_from_icon_name('edit-delete-symbolic', Gtk.IconSize.BUTTON)
+        self.t_hapus = Gtk.Button.new_from_icon_name('user-trash-symbolic', Gtk.IconSize.BUTTON)
         self.t_hapus.set_tooltip_text(tr('Kosongkan slot ini'))
         self.t_pakai.connect('clicked', lambda _: self.pakai(self.data))
         self.t_simpan.connect('clicked', self.simpan)
@@ -310,7 +320,7 @@ class Warna(Gtk.Box):
                        jendela.connect('key-press-event', tuts)]
 
 
-class Daftar(Gtk.ScrolledWindow):
+class Daftar(Gtk.Grid):
     """Daftar bersaklar. isi(): [(kode, nama, menyala)]. saklar(kode, menyala): dipanggil saat diubah.
     pindah(kode, langkah): kalau ada, tiap baris punya tombol untuk naik dan turun."""
 
@@ -318,13 +328,8 @@ class Daftar(Gtk.ScrolledWindow):
     RINGKAS.load_from_data(b'button { padding: 0 4px; min-height: 22px; }')
 
     def __init__(self, isi, saklar, pindah=None):
-        super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
-                         max_content_height=250)
-        if WINDOWS:     # halamannya sendiri sudah bisa digulir
-            self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.NEVER)
+        super().__init__(column_spacing=6, row_spacing=12)
         self.isi, self.saklar, self.pindah, self.kini = isi, saklar, pindah, None
-        self.grid = Gtk.Grid(column_spacing=6, row_spacing=12 if WINDOWS else 6, margin_start=0 if WINDOWS else 12)
-        self.add(self.grid)
         self.sync()
 
     def sync(self):
@@ -337,11 +342,11 @@ class Daftar(Gtk.ScrolledWindow):
             self.busy = False
             return
         self.kini, self.sakelar, self.busy = nama, [], False
-        for w in self.grid.get_children():
+        for w in self.get_children():
             w.destroy()
         for i, (kode, nama, nyala) in enumerate(baru):
-            self.grid.attach(Gtk.Label(label=nama, xalign=0, hexpand=True, max_width_chars=24,
-                                       ellipsize=Pango.EllipsizeMode.END, tooltip_text=nama), 0, i, 1, 1)
+            self.attach(Gtk.Label(label=nama, xalign=0, hexpand=True, max_width_chars=24,
+                                  ellipsize=Pango.EllipsizeMode.END, tooltip_text=nama), 0, i, 1, 1)
             if self.pindah:
                 for kolom, (langkah, gambar, tip) in enumerate((
                         (-1, 'go-up-symbolic', tr('Tanyai lebih dulu')),
@@ -352,17 +357,18 @@ class Daftar(Gtk.ScrolledWindow):
                     t.set_tooltip_text(tip)
                     t.set_sensitive(0 <= i + langkah < len(baru))
                     t.connect('clicked', lambda _, k=kode, n=langkah: self.pindah(k, n))
-                    self.grid.attach(t, kolom, i, 1, 1)
+                    self.attach(t, kolom, i, 1, 1)
             s = Gtk.Switch(active=nyala, valign=Gtk.Align.CENTER, halign=Gtk.Align.END)
             s.connect('notify::active', lambda s, _, k=kode: self.busy or self.saklar(k, s.get_active()))
             self.sakelar.append(s)
-            self.grid.attach(s, 3, i, 1, 1)
-        self.grid.show_all()
+            self.attach(s, 3, i, 1, 1)
+        self.show_all()
 
 
 class Pengaturan(Gtk.Window):
-    LEBAR, TINGGI = 860, 620        # di Windows
-    terakhir = 0                    # halaman yang terakhir dibuka, di Windows
+    LEBAR, TINGGI = 860, 620        # dikecilkan kalau layarnya tidak cukup
+    terakhir = 0                    # halaman yang terakhir dibuka
+    GAYA = []
 
     def __init__(self, get, set_, bawaan, ambil_gaya, pakai_gaya, presets, simpan_presets,
                  pemutar, ikuti, layanan, nama_layanan, tutup):
@@ -379,9 +385,13 @@ class Pengaturan(Gtk.Window):
             gaya_windows.kepala(self)
         else:
             self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
-            self.set_resizable(False)
-            self.set_position(Gtk.WindowPosition.CENTER)
             self.set_icon_name('preferences-system')
+            berkelas(self, 'susur')
+            if not self.GAYA:
+                self.GAYA.append(Gtk.CssProvider())
+                self.GAYA[0].load_from_data(GAYA_LINUX)
+                Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.GAYA[0],
+                                                         Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
         self.isi, self.alat = {}, {}
 
@@ -422,53 +432,21 @@ class Pengaturan(Gtk.Window):
             self, tr('Tutup notch?'), tr('Notch berhenti berjalan. Buka lagi dari "Susur" di menu Start.')
             if WINDOWS else tr('Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.'),
             tr('Tutup'), tutup))
-        luar = self.susun_halaman() if WINDOWS else self.susun_kolom()
+        luar = self.susun_halaman()
         self.add(luar)
         self.sync()
         luar.show_all()
-        if WINDOWS:     # baru bisa dipilih setelah ditampilkan
-            self.menu.select_row(self.menu.get_row_at_index(Pengaturan.terakhir))
-
-    def susun_kolom(self):
-        """Semua bagian sekaligus dalam tiga kolom."""
-        luar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, border_width=18)
-        kolom = Gtk.Box(spacing=36)
-        luar.pack_start(kolom, False, False, 0)
-        for bagian in KOLOM:
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-            kolom.pack_start(box, True, True, 0)
-            self.isi_kolom(box, bagian)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        kolom.pack_start(box, True, True, 0)
-        for judul, isi, catatan in self.daftar:
-            label = Gtk.Label(xalign=0, margin_top=6)
-            label.set_markup(f'<b>{judul}</b>')
-            box.pack_start(label, False, False, 0)
-            box.pack_start(isi, False, False, 0)
-            label = Gtk.Label(label=catatan, xalign=0, wrap=True, width_chars=36, max_width_chars=36,
-                              margin_start=12)
-            label.get_style_context().add_class('dim-label')
-            box.pack_start(label, False, False, 0)
-        label = Gtk.Label(xalign=0, margin_top=6)
-        label.set_markup(f'<b>{tr("Preset gaya")}</b>')
-        luar.pack_start(label, False, False, 0)
-        self.kotak_preset.set_margin_start(12)
-        luar.pack_start(self.kotak_preset, False, False, 0)
-        baris = Gtk.Box(spacing=10, homogeneous=True, margin_top=12)
-        luar.pack_start(baris, False, False, 0)
-        baris.pack_start(self.t_bawaan, True, True, 0)
-        baris.pack_start(self.t_tutup, True, True, 0)
-        return luar
+        # baru bisa dipilih setelah ditampilkan
+        self.menu.select_row(self.menu.get_row_at_index(Pengaturan.terakhir))
 
     def susun_halaman(self):
-        """Menu di kiri dan satu halaman di kanan, seperti Pengaturan Windows 11."""
+        """Menu di kiri dan satu halaman di kanan, supaya muat di layar kecil."""
         tegak = Gtk.Orientation.VERTICAL
-        isian = {judul: baris for bagian in KOLOM for judul, baris in bagian}
         daftar = {judul: (isi, catatan) for judul, isi, catatan in self.daftar}
         self.menu, tumpukan = Gtk.ListBox(), Gtk.Stack()
         for nomor, (nama, ikon, bagian) in enumerate(HALAMAN):
             baris = Gtk.Box(spacing=12)
-            baris.pack_start(berkelas(Gtk.Label(label=ikon), 'ikon'), False, False, 0)
+            baris.pack_start(Gtk.Image.new_from_icon_name(ikon, Gtk.IconSize.MENU), False, False, 0)
             baris.pack_start(Gtk.Label(label=tr(nama), xalign=0), True, True, 0)
             self.menu.add(baris)
             box = Gtk.Box(orientation=tegak, spacing=4, margin_top=16, margin_bottom=20, margin_start=12, margin_end=24)
@@ -477,8 +455,8 @@ class Pengaturan(Gtk.Window):
                 if judul != nama:
                     box.pack_start(berkelas(Gtk.Label(label=tr(judul), xalign=0, margin_top=14, margin_bottom=4),
                                             'bagian'), False, False, 0)
-                if judul in isian:
-                    for isi in isian[judul]:
+                if judul in ISIAN:
+                    for isi in ISIAN[judul]:
                         box.pack_start(self.kartu(*isi), False, False, 0)
                     continue
                 isi, catatan = daftar.get(tr(judul), (self.kotak_preset, ''))
@@ -492,6 +470,7 @@ class Pengaturan(Gtk.Window):
                                                       max_width_chars=60), 'redup'), False, False, 0)
             gulir = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             gulir.add(box)
+            berkelas(gulir.get_child(), 'halaman')
             tumpukan.add_named(gulir, str(nomor))
 
         def pindah(_, baris):
@@ -527,20 +506,6 @@ class Pengaturan(Gtk.Window):
               tr('Warna, huruf, posisi, ukuran notch, pemutar, layanan lirik, dan bahasa kembali seperti semula. '
                  'Preset yang tersimpan tidak ikut terhapus.'),
               tr('Kembalikan'), self.bawaan)
-
-    def isi_kolom(self, box, bagian):
-        for judul, baris in bagian:
-            label = Gtk.Label(xalign=0, margin_top=6)
-            label.set_markup(f'<b>{tr(judul)}</b>')
-            box.pack_start(label, False, False, 0)
-            grid = Gtk.Grid(column_spacing=24, row_spacing=6, margin_start=12)
-            box.pack_start(grid, False, False, 0)
-            for i, (nama, tulisan, jenis, *batas) in enumerate(baris):
-                tulisan = tr(tulisan)
-                grid.attach(Gtk.Label(label=tulisan, xalign=0, hexpand=True), 0, i, 1, 1)
-                w = self.buat(nama, tulisan, jenis, *batas)
-                w.set_halign(Gtk.Align.END)
-                grid.attach(w, 1, i, 1, 1)
 
     def buat(self, nama, tulisan, jenis, lo=0, hi=1, langkah=1, desimal=0):
         """Buat satu isian dan catat cara mengisinya kembali. Untuk pilihan, lo berisi daftarnya."""

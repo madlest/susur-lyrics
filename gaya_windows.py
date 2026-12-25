@@ -15,7 +15,6 @@ CSS = '''
 .susur scrolledwindow, .susur viewport, .susur stack, .susur list { background: none; border: none; }
 .susur .judul { font-size: 20pt; font-weight: 600; }
 .susur .bagian { font-weight: 600; }
-.susur .ikon { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 12pt; font-weight: 400; }
 .susur .redup, .susur .dim-label { color: REDUP; opacity: 1; font-size: 9pt; }
 .susur .kartu { background: KARTU; border: 1px solid TEPI; border-radius: 5px; padding: 8px 16px; min-height: 34px; }
 

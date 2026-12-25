@@ -1403,8 +1403,7 @@ def retranslate():
         settings.destroy()
         open_settings()
         settings.move(*place)
-        if WINDOWS:
-            settings.resize(*size)
+        settings.resize(*size)
     return False
 
 
@@ -1531,8 +1530,7 @@ def open_settings(when=0):
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
                               {k: v[0] for k, v in sumber.LAYANAN.items()}, close_notch)
         settings.connect('destroy', closed)
-        if WINDOWS:
-            settings_beside_notch()
+        settings_beside_notch()
     settings.realize()
     if WINDOWS:
         settings.present()
