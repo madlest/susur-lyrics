@@ -967,6 +967,7 @@ class Notch(Gtk.Window):
     SWAY, REST = 18, 2.0    # judul panjang: piksel per detik, dan lama berhenti di tiap ujung
     THIN = 60       # tinggi terkecil yang diingat untuk sisi kiri dan kanan
     FADE = 0.22     # lama memudar (detik)
+    PELAN = 0.026   # jarak antar gambar isian dan visualizer: kira-kira 30 kali per detik, di layar secepat apa pun
 
     def __init__(self):
         super().__init__(type=Gtk.WindowType.TOPLEVEL if WAYLAND else Gtk.WindowType.POPUP)   # POPUP: tampil di atas panel
@@ -997,7 +998,7 @@ class Notch(Gtk.Window):
         self.edit, self.drag, self.cursor = False, None, None
         self.arrange = False        # mode atur tanpa Ctrl, lihat set_arrange()
         self.pressed = None         # tombol yang sedang ditekan: (tombol, x, y)
-        self.inside, self.frame = False, 0
+        self.inside, self.done = False, {}      # done: kapan tiap pekerjaan terakhir dilakukan, lihat due()
         self.unsaved, self.save_timer = {}, 0
         self.grabbed = False
         self.seat = Gdk.Display.get_default().get_default_seat()
@@ -1018,6 +1019,7 @@ class Notch(Gtk.Window):
         self.head, self.head_at = None, 0.0     # judul yang tampil, dan sejak kapan
         self.bars, self.levels = (), []     # visualizer: tinggi batang (piksel), dan kuat tiap pita (0 sampai 1)
         self.swaying, self.swayed = [], None    # [(kelebihan lebar, y, tinggi)] tulisan judul yang bergeser
+        self.napping = 0            # timer pengganti tick() selama tidak ada yang bergerak, lihat resting()
         self.place()
         self.add_tick_callback(self.tick)     # mengikuti refresh layar
 
@@ -1195,6 +1197,7 @@ class Notch(Gtk.Window):
         elif not shown and self.get_visible() and not self.edit:   # Ctrl ditahan: bisa dilanjutkan
             self.set_edit(False)
             self.hide()
+        self.wake()
 
     # ---------- mode atur (Ctrl, atau set_arrange) ----------
     def grab(self):
@@ -1425,11 +1428,54 @@ class Notch(Gtk.Window):
 
     # ---------- gambar ----------
     def tick(self, _, frames):
-        self.frame += 1
+        # waktu bingkai layar lebih rata daripada waktu saat fungsi ini kebetulan dipanggil
+        self.step(frames.get_frame_time() / 1e6)
+        if self.resting():      # pegangan yang disembunyikan harus cepat bisa diklik saat kursor datang
+            self.napping = GLib.timeout_add(50 if cfg.collapsed else 100, self.nap)
+            return False
+        return True
+
+    def nap(self):
+        """Pengganti tick() selama tidak ada yang bergerak: hanya melihat apakah ada yang berubah."""
+        if self.get_visible():
+            self.step(GLib.get_monotonic_time() / 1e6)
+        if self.resting():
+            return True
+        self.napping = 0
+        self.add_tick_callback(self.tick)
+        return False
+
+    def wake(self):
+        if self.napping and not self.resting():
+            GLib.source_remove(self.napping)
+            self.napping = 0
+            self.add_tick_callback(self.tick)
+
+    def resting(self):
+        """Tidak ada yang bergerak, jadi tidak perlu mengikuti refresh layar. Jendela yang tidak tampil
+        sudah diistirahatkan oleh GTK."""
+        if (self.inside or self.edit or self.arrange or self.drag or self.pressed or not self.get_visible()
+                or abs(self.alpha - self.goal) > 1e-6):
+            return False
+        if cfg.collapsed or not self.alpha:
+            return True
+        return not (st['status'] == 'Playing' and st['texts'] or self.bars or self.swaying
+                    or self.now - st['anim'] < cfg.anim + 0.05)
+
+    def due(self, what, every):
+        """Sudah waktunya? Dihitung dengan jam, bukan jumlah bingkai, karena laju layar berbeda-beda."""
+        if self.now - self.done.get(what, -9) < every:
+            return False
+        self.done[what] = self.now
+        return True
+
+    def step(self, now):
+        """Satu langkah: baca kursor, majukan lirik, lalu gambar ulang yang berubah."""
+        now = self.now = max(now, self.now)
         if WAYLAND:
             ctrl = False
             if self.desktop:
-                if self.frame % (3 if self.inside else 7) == 0:
+                if self.due('kursor', 0.045 if self.inside else 0.095):
                     self.desktop.ask()
                 px, py, mods = self.desktop.pointer or (-1, -1, 0)
                 x, y, w, h = self.box
@@ -1437,7 +1483,7 @@ class Notch(Gtk.Window):
                 ctrl = bool(mods & Gdk.ModifierType.CONTROL_MASK)
             self.set_edit(bool(self.arrange or self.drag or self.pressed and not cfg.collapsed
                                or self.inside and ctrl and not cfg.collapsed))
-        elif self.inside or self.frame % 3 == 0:      # bertanya ke server X itu lambat
+        elif self.due('kursor', 0.012 if self.inside else 0.045):      # bertanya ke server X itu lambat
             _, px, py, mods = self.root.get_device_position(self.pointer)
             x, y, w, h = self.box
             self.inside = x <= px < x + w and y <= py < y + h
@@ -1446,10 +1492,8 @@ class Notch(Gtk.Window):
             used = bool(self.drag or self.pressed) or (
                 self.inside and (ctrl or cfg.collapsed or self.arrange) and (self.edit or not self.hidden))
             self.set_edit(used or self.arrange, used)
-        if self.frame % 12 == 0 or cfg.pinned:
+        if cfg.pinned or self.due('tertutup', 0.19):
             self.hidden = self.covered()
-        # waktu bingkai layar lebih rata daripada waktu saat fungsi ini kebetulan dipanggil
-        now = self.now = frames.get_frame_time() / 1e6
         goal = 1.0 if self.edit else 0.0 if self.hidden else 0.7 if cfg.collapsed else cfg.hover_alpha if self.inside else 1.0
         if goal != self.goal:
             self.goal, self.fade_from, self.fade_at = goal, self.alpha, now
@@ -1458,7 +1502,7 @@ class Notch(Gtk.Window):
             if self.drawn != self.alpha:
                 self.repaint()
                 self.drawn = self.alpha
-            return True
+            return
         # selisih kecil dikejar pelan-pelan, bukan dilompati
         dt, self.prev = now - self.prev, now
         if st['status'] == 'Playing':
@@ -1486,13 +1530,13 @@ class Notch(Gtk.Window):
         if state != self.drawn:
             self.repaint()
             self.drawn, self.fill = state, fill
-        elif fill != self.fill and self.frame % 2:
+        elif fill != self.fill and self.due('isian', self.PELAN):
             # hanya isian yang maju: cukup jalur baris aktif, dan cukup 30 kali per detik
             _, gap, mid = self.rows()
             y = int(mid - cfg.size)
             self.repaint(0, y, cfg.width, math.ceil(mid + cfg.size + gap * 1.3) - y)
             self.fill = fill
-        if (bars or self.bars) and self.frame % 2:      # cukup 30 kali per detik, dihaluskan di antara data yang masuk
+        if (bars or self.bars) and self.due('batang', self.PELAN):      # cukup 30 kali per detik, dihaluskan di antara data yang masuk
             old = self.levels if len(self.levels) == len(bars) else [0.0] * len(bars)
             self.levels = [a + (b - a) * 0.4 for a, b in zip(old, bars)]
             bars = self.bar_heights()
@@ -1507,7 +1551,6 @@ class Notch(Gtk.Window):
                     self.repaint(0, int(y), cfg.width, math.ceil(h) + 1)
         if not moving:
             self.warm(i)
-        return True
 
     def bars_room(self):
         """Tinggi terbesar batang visualizer: separuh notch, dan tidak lebih dari 40 piksel."""
