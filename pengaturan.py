@@ -32,6 +32,8 @@ KOLOM = [[
         ('background', 'Latar notch', 'warna'),
     ]),
     ('Posisi dan ukuran', [
+        ('edge', 'Menempel di', 'pilihan', [('top', 'Atas'), ('bottom', 'Bawah'), ('left', 'Kiri'),
+                                            ('right', 'Kanan'), ('free', 'Bebas')]),
         ('pinned', 'Selalu paling atas', 'saklar'),
         ('movable', 'Bisa digeser (Ctrl + tarik)', 'saklar'),
         ('x', 'Dari kiri layar', 'angka', -30000, 30000, 1, 0),
@@ -92,7 +94,7 @@ class Preset(Gtk.Box):
         self.t_simpan = Gtk.Button(label='Simpan', tooltip_text='Simpan gaya sekarang di slot ini')
         self.t_hapus = Gtk.Button.new_from_icon_name('edit-delete-symbolic', Gtk.IconSize.BUTTON)
         self.t_hapus.set_tooltip_text('Kosongkan slot ini')
-        self.t_pakai.connect('clicked', lambda _: self.pakai(self.data['isi']))
+        self.t_pakai.connect('clicked', lambda _: self.pakai(self.data))
         self.t_simpan.connect('clicked', self.simpan)
         self.t_hapus.connect('clicked', self.hapus)
         tombol.pack_start(self.t_pakai, True, True, 0)
@@ -160,7 +162,7 @@ class Preset(Gtk.Box):
         nama = self.nama.get_text().strip() or f'Preset {self.nomor}'
 
         def lanjut():
-            self.data = {'nama': nama, 'isi': self.ambil_gaya()}
+            self.data = {'nama': nama, **self.ambil_gaya()}
             self.tampil()
             self.berubah()
 
@@ -278,11 +280,11 @@ class Warna(Gtk.Box):
 
 
 class Pengaturan(Gtk.Window):
-    def __init__(self, get, set_, set_semua, defaults, gaya, presets, simpan_presets):
-        """get(): nilai sekarang (dict). set_(nama, nilai) dan set_semua(dict): pakai dan simpan.
-        gaya: nama pengaturan yang ikut dalam preset."""
+    def __init__(self, get, set_, bawaan, ambil_gaya, pakai_gaya, presets, simpan_presets):
+        """get(): nilai sekarang (dict). set_(nama, nilai): pakai dan simpan.
+        bawaan(): kembalikan semuanya. ambil_gaya() dan pakai_gaya(preset): untuk slot preset."""
         super().__init__(title='Pengaturan Lirik Notch')
-        self.get, self.set_, self.set_semua, self.busy = get, set_, set_semua, False
+        self.get, self.set_, self.bawaan, self.busy = get, set_, bawaan, False
         # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
         self.set_resizable(False)
@@ -303,22 +305,22 @@ class Pengaturan(Gtk.Window):
         luar.pack_start(label, False, False, 0)
         baris = Gtk.Box(spacing=18, homogeneous=True, margin_start=12)
         luar.pack_start(baris, False, False, 0)
-        self.presets = [Preset(i + 1, data, lambda: {k: get()[k] for k in gaya}, set_semua,
+        self.presets = [Preset(i + 1, data, ambil_gaya, pakai_gaya,
                                lambda: simpan_presets([p.data for p in self.presets]))
                         for i, data in enumerate(presets)]
         for p in self.presets:
             baris.pack_start(p, True, True, 0)
         tombol = Gtk.Button(label='Kembalikan ke bawaan', margin_top=12)
-        tombol.connect('clicked', self.tanya_bawaan, defaults)
+        tombol.connect('clicked', self.tanya_bawaan)
         luar.pack_start(tombol, False, False, 0)
         self.sync()
         luar.show_all()
 
-    def tanya_bawaan(self, _, defaults):
+    def tanya_bawaan(self, _):
         tanya(self, 'Kembalikan ke bawaan?',
               'Warna, huruf, posisi, dan ukuran notch kembali seperti semula. '
               'Preset yang tersimpan tidak ikut terhapus.',
-              'Kembalikan', lambda: self.set_semua(defaults))
+              'Kembalikan', self.bawaan)
 
     def isi_kolom(self, box, bagian):
         for judul, baris in bagian:
@@ -334,7 +336,7 @@ class Pengaturan(Gtk.Window):
                 grid.attach(w, 1, i, 1, 1)
 
     def buat(self, nama, tulisan, jenis, lo=0, hi=1, langkah=1, desimal=0):
-        """Buat satu isian dan catat cara mengisinya kembali."""
+        """Buat satu isian dan catat cara mengisinya kembali. Untuk pilihan, lo berisi daftarnya."""
         def kirim(nilai):
             if not self.busy:
                 self.set_(nama, nilai)
@@ -350,6 +352,12 @@ class Pengaturan(Gtk.Window):
             w.connect('value-changed', lambda w: kirim(
                 round(w.get_value(), desimal) if desimal else w.get_value_as_int()))
             tampil = w.set_value
+        elif jenis == 'pilihan':
+            w = Gtk.ComboBoxText()
+            for kode, sebutan in lo:
+                w.append(kode, sebutan)
+            w.connect('changed', lambda w: kirim(w.get_active_id()))
+            tampil = w.set_active_id
         elif jenis == 'geser':
             w = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 0.01)
             w.set_size_request(180, -1)
@@ -378,5 +386,9 @@ class Pengaturan(Gtk.Window):
         self.busy = True
         for nama, nilai in self.get().items():
             self.isi[nama](nilai)
-        self.alat['romaji_only'].set_sensitive(self.get()['romaji'])
+        kini = self.get()
+        self.alat['romaji_only'].set_sensitive(kini['romaji'])
+        # di sisi yang menempel, hanya letak di sepanjang sisi itu yang bisa diatur
+        self.alat['x'].set_sensitive(kini['edge'] not in ('left', 'right'))
+        self.alat['y'].set_sensitive(kini['edge'] in ('left', 'right', 'free'))
         self.busy = False

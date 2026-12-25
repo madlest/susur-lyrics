@@ -2,7 +2,7 @@
 """Notch lirik untuk Limusic (X11). Lirik dan romaji dari Limusic, cadangannya lrclib.net.
 
 Tahan Ctrl dengan kursor di atas notch untuk mengatur: tarik tepi kiri, kanan, atau bawah
-untuk mengubah ukuran, tarik bagian lain untuk menggeser, gulir untuk ukuran huruf, klik ikon pin untuk selalu di atas atau tidak,
+untuk mengubah ukuran, tarik bagian lain untuk menggeser atau menempelkannya ke sisi layar, gulir untuk ukuran huruf, klik ikon pin untuk selalu di atas atau tidak,
 klik ikon gear untuk semua pengaturan. Di kiri ada tombol sebelumnya, jeda, dan berikutnya.
 
 lirik-notch.py --pengaturan membuka jendela pengaturan, juga kalau notch sudah berjalan.
@@ -43,6 +43,10 @@ def saklar(v):
     return type(v) is bool
 
 
+def sisi(v):
+    return v in ('top', 'left', 'right', 'bottom', 'free')
+
+
 def warna(v):
     return isinstance(v, list) and len(v) == 4 and all(map(angka(0, 1), v))
 
@@ -50,6 +54,7 @@ def warna(v):
 # nama di config.toml: (nilai bawaan, pemeriksa isi)
 SETTINGS = {
     'player': ('limusic', teks),
+    'edge': ('top', sisi),                  # sisi layar tempat notch menempel, free: bebas
     'x': (1095, bulat(-30000, 30000)),      # jarak dari kiri layar
     'y': (0, bulat(-30000, 30000)),         # jarak dari atas layar
     'width': (365, bulat(40, 10000)),
@@ -83,14 +88,14 @@ PRESETS = os.path.expanduser('~/.config/lirik-notch/presets.json')
 
 
 def load_presets():
-    """Tiga slot, masing-masing None atau {'nama': ..., 'isi': {pengaturan gaya}}."""
+    """Tiga slot, masing-masing None atau {'nama', 'sisi', 'isi': {pengaturan gaya}}."""
     slots = [None] * 3
     try:
         with open(PRESETS, encoding='utf-8') as h:
             data = json.load(h)
         for i, p in enumerate(data[:3]):
             if p:
-                slots[i] = {'nama': str(p['nama']), 'isi': {
+                slots[i] = {'nama': str(p['nama']), 'sisi': p.get('sisi', 'top'), 'isi': {
                     k: v for k, v in p['isi'].items() if k in GAYA and SETTINGS[k][1](v)}}
     except FileNotFoundError:
         pass
@@ -111,6 +116,33 @@ def save_presets(slots):
         print('presets.json tidak bisa disimpan:', e, file=sys.stderr)
 
 
+TEGAK = ('left', 'right')
+SIDES = os.path.expanduser('~/.config/lirik-notch/sisi.json')
+
+
+def load_sides():
+    """Ukuran dan posisi terakhir di tiap sisi: {'right': [lebar, tinggi, x, y], ...}"""
+    try:
+        with open(SIDES, encoding='utf-8') as h:
+            return {k: v for k, v in json.load(h).items() if sisi(k) and len(v) == 4 and all(
+                SETTINGS[n][1](a) for n, a in zip(('width', 'height', 'x', 'y'), v))}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, TypeError, AttributeError) as e:
+        print('sisi.json tidak terbaca:', e, file=sys.stderr)
+        return {}
+
+
+def save_sides():
+    try:
+        os.makedirs(os.path.dirname(SIDES), exist_ok=True)
+        with open(SIDES + '.tmp', 'w', encoding='utf-8') as h:
+            json.dump(sides, h)
+        os.replace(SIDES + '.tmp', SIDES)
+    except OSError as e:
+        print('sisi.json tidak bisa disimpan:', e, file=sys.stderr)
+
+
 def load_config():
     """Isi config.toml; yang tidak ada atau salah diganti nilai bawaan."""
     vals = {k: default for k, (default, _) in SETTINGS.items()}
@@ -129,6 +161,8 @@ def load_config():
             print(f'config.toml: {k} = {v!r} salah, memakai {vals[k]!r}', file=sys.stderr)
         else:
             vals[k] = v
+    if 'edge' not in data and vals['y'] != 0:   # config lama yang notch-nya tidak di tepi atas
+        vals['edge'] = 'free'
     if vals['padding'] * 2 >= vals['width']:
         print('config.toml: padding tidak muat di width, keduanya memakai nilai bawaan',
               file=sys.stderr)
@@ -166,6 +200,7 @@ def save_config(changes):
         print('config.toml tidak bisa disimpan:', e, file=sys.stderr)
 
 
+sides = load_sides()
 cfg = load_config()     # selalu diganti utuh, jadi aman dibaca dari utas watch()
 CACHE = os.path.expanduser('~/.cache/conky-lirik')
 os.makedirs(CACHE, exist_ok=True)
@@ -425,10 +460,12 @@ def update(info, pos, when):
 
 class Notch(Gtk.Window):
     EDGE = 12       # lebar daerah tarik di tepi, saat mode atur
-    CURSORS = {'l': 'ew-resize', 'r': 'ew-resize', 'b': 'ns-resize',
-               'lb': 'nesw-resize', 'rb': 'nwse-resize', 'pin': 'pointer', 'gear': 'pointer', '': 'default',
+    CURSORS = {'l': 'ew-resize', 'r': 'ew-resize', 'b': 'ns-resize', 't': 'ns-resize',
+               'lb': 'nesw-resize', 'rb': 'nwse-resize', 'lt': 'nwse-resize',
+               'rt': 'nesw-resize', 'pin': 'pointer', 'gear': 'pointer', '': 'default',
                'Previous': 'pointer', 'PlayPause': 'pointer', 'Next': 'pointer'}
     SMALLEST = 0.6  # pengecilan terjauh untuk baris panjang
+    SNAP, PULL = 24, 60     # jarak ke tepi untuk menempel, dan tarikan untuk melepasnya
     FADE = 0.22     # lama memudar (detik)
 
     def __init__(self):
@@ -472,8 +509,67 @@ class Notch(Gtk.Window):
         self.place()
         self.add_tick_callback(self.tick)     # mengikuti refresh layar
 
+    def area(self):
+        """(layar, layar tanpa panel) tempat notch berada."""
+        m = Gdk.Display.get_default().get_monitor_at_point(cfg.x + cfg.width // 2,
+                                                           cfg.y + cfg.height // 2)
+        return m.get_geometry(), m.get_workarea()
+
     def place(self):
-        self.move(cfg.x, cfg.y)
+        """Tempatkan notch. Di sisi atas ia menutupi panel, di sisi lain ia menghindarinya."""
+        self.x, self.y = cfg.x, cfg.y
+        if cfg.edge != 'free':
+            full, free = self.area()
+            if cfg.edge in TEGAK:
+                self.x = full.x if cfg.edge == 'left' else full.x + full.width - cfg.width
+                self.y = max(free.y, min(free.y + free.height - cfg.height, cfg.y))
+            else:
+                self.x = max(full.x, min(full.x + full.width - cfg.width, cfg.x))
+                self.y = full.y if cfg.edge == 'top' else free.y + free.height - cfg.height
+        self.move(self.x, self.y)
+
+    def remember(self):
+        """Catat ukuran dan posisi untuk sisi yang sekarang."""
+        now = [cfg.width, cfg.height, self.x, self.y]
+        if sides.get(cfg.edge) != now:
+            sides[cfg.edge] = now
+            save_sides()
+
+    def dock(self, edge, at=None):
+        """Pindah ke sisi lain dengan ukuran terakhir di sana.
+        at: (kursor x, y, letak kursor di dalam notch 0..1) saat ditarik dengan mouse."""
+        full, free = self.area()
+        old = cfg.width, cfg.height, self.x, self.y
+        twin = {'left': 'right', 'right': 'left', 'top': 'bottom', 'bottom': 'top'}.get(edge)
+        if edge in sides:
+            w, h, x, y = sides[edge]
+        else:
+            if edge == 'free':
+                w, h = old[:2]
+            elif twin in sides:
+                w, h = sides[twin][:2]
+            else:
+                w, h = (260, 400) if edge in TEGAK else (SETTINGS['width'][0], SETTINGS['height'][0])
+            x = old[2] + (old[0] - w) // 2
+            y = free.y + (free.height - h) // 2 if edge in TEGAK else old[3]
+            if edge == 'free' and not at:       # geser sedikit supaya terlihat sudah lepas
+                x += {'left': 40, 'right': -40}.get(cfg.edge, 0)
+                y += {'top': 40, 'bottom': -40}.get(cfg.edge, 0)
+        if at:
+            px, py, fx, fy = at
+            x, y = round(px - w * fx), round(py - h * fy)
+        new = {'edge': edge, 'width': max(w, math.ceil(cfg.padding * 2) + 40), 'height': h,
+               'x': x, 'y': y}
+        change(**new)
+        self.save_later(new)
+
+    def near(self, px, py):
+        """Sisi layar yang sedang didekati kursor, atau None."""
+        full, free = self.area()
+        gaps = {'top': py - full.y, 'bottom': free.y + free.height - py,
+                'left': px - full.x, 'right': full.x + full.width - 1 - px}
+        edge = min(gaps, key=gaps.get)
+        return edge if gaps[edge] <= self.SNAP else None
 
     def reconfigure(self):
         self.layouts.clear()
@@ -528,8 +624,8 @@ class Notch(Gtk.Window):
                 continue
             x, y, ww, wh = w.get_geometry()
             # bersinggungan sedikit di tepi belum dianggap menutupi
-            if (min(x + ww, cfg.x + cfg.width) - max(x, cfg.x) > 8
-                    and min(y + wh, cfg.y + cfg.height) - max(y, cfg.y) > 8):
+            if (min(x + ww, self.x + cfg.width) - max(x, self.x) > 8
+                    and min(y + wh, self.y + cfg.height) - max(y, self.y) > 8):
                 return True
         return False
 
@@ -540,8 +636,12 @@ class Notch(Gtk.Window):
             return 'gear'
         if cfg.width >= 190 and 12 <= x < 96 and y < 28:
             return ('Previous', 'PlayPause', 'Next')[int(x - 12) // 28]
-        side = 'l' if x < self.EDGE else 'r' if x >= cfg.width - self.EDGE else ''
-        return side + ('b' if y >= cfg.height - min(self.EDGE, cfg.height // 4) else '')
+        # sisi yang menempel ke layar tidak bisa ditarik
+        side = ('l' if x < self.EDGE and cfg.edge != 'left' else
+                'r' if x >= cfg.width - self.EDGE and cfg.edge != 'right' else '')
+        if y >= cfg.height - min(self.EDGE, cfg.height // 4) and cfg.edge != 'bottom':
+            return side + 'b'
+        return side + ('t' if y < min(8, cfg.height // 4) and cfg.edge != 'top' else '')
 
     def on_press(self, _, e):
         if e.type != Gdk.EventType.BUTTON_PRESS or e.button != 1:
@@ -556,7 +656,8 @@ class Notch(Gtk.Window):
         elif z in ('Previous', 'PlayPause', 'Next'):
             control(z)
         elif z or cfg.movable:
-            self.drag = z, e.x_root, e.y_root, cfg.x, cfg.y, cfg.width, cfg.height
+            self.remember()
+            self.drag = z, e.x_root, e.y_root, self.x, self.y, cfg.width, cfg.height
         return True
 
     def on_motion(self, _, e):
@@ -572,7 +673,22 @@ class Notch(Gtk.Window):
         dx, dy = round(e.x_root - x0), round(e.y_root - y0)
         least = max(120, math.ceil(cfg.padding * 2) + 40)
         new = {}
-        if not z:       # digeser; sebagian notch selalu tersisa di layar
+        if not z:
+            px, py = round(e.x_root), round(e.y_root)
+            edge, near = cfg.edge, self.near(px, py)
+            pull = {'top': dy, 'bottom': -dy, 'left': dx, 'right': -dx}.get(edge, 0)
+            if edge == 'free':
+                edge = near or edge
+            elif pull > self.PULL:
+                edge = near if near != edge and near else 'free'
+            if edge != cfg.edge:
+                at = [min(1, max(0, (px - self.x) / cfg.width)),
+                      min(1, max(0, (py - self.y) / cfg.height))]
+                self.dock(edge, (px, py, *at))
+                # tarikan berikutnya dihitung dari keadaan yang baru
+                self.drag = z, e.x_root, e.y_root, cfg.x, cfg.y, cfg.width, cfg.height
+                return True
+            # sebagian notch selalu tersisa di layar
             new['x'] = min(self.root.get_width() - 40, max(40 - w, x + dx))
             new['y'] = min(self.root.get_height() - 40, max(0, y + dy))
         if 'r' in z:
@@ -582,6 +698,9 @@ class Notch(Gtk.Window):
             new['x'] = x + w - new['width']
         if 'b' in z:
             new['height'] = min(10000, max(20, h + dy))
+        if 't' in z:
+            new['height'] = min(y + h, max(20, h - dy))
+            new['y'] = y + h - new['height']
         change(**new)
         self.save_later(new)
         return True
@@ -609,8 +728,13 @@ class Notch(Gtk.Window):
         if self.drag:       # masih ditarik
             self.save_later({})
         elif self.unsaved:
+            if self.unsaved.keys() & {'x', 'y'}:       # simpan letak sebenarnya, bukan titik kursor
+                new = {'x': self.x, 'y': self.y}
+                change(**new)
+                self.unsaved.update(new)
             save_config(self.unsaved)
             self.unsaved = {}
+            self.remember()
         return False
 
     # ---------- gambar ----------
@@ -618,7 +742,8 @@ class Notch(Gtk.Window):
         self.frame += 1
         if self.inside or self.frame % 3 == 0:      # bertanya ke server X itu lambat
             _, px, py, mods = self.root.get_device_position(self.pointer)
-            self.inside = cfg.x <= px < cfg.x + cfg.width and cfg.y <= py < cfg.y + cfg.height
+            self.inside = (self.x <= px < self.x + cfg.width
+                           and self.y <= py < self.y + cfg.height)
             ctrl = bool(mods & Gdk.ModifierType.CONTROL_MASK)
             # yang sedang hilang tertutup tidak ikut mencegat klik
             self.set_edit(bool(self.drag) or
@@ -807,10 +932,14 @@ class Notch(Gtk.Window):
             cr.push_group()
         cr.save()
         r = min(20, W / 2, H / 2)
-        cr.move_to(0, 0)
-        cr.line_to(W, 0)
-        cr.arc(W - r, H - r, r, 0, math.pi / 2)
-        cr.arc(r, H - r, r, math.pi / 2, math.pi)
+        # sudut membulat hanya di seberang sisi yang menempel; searah jarum jam dari kiri atas
+        for i, (x, y, cx, cy, touching) in enumerate((
+                (0, 0, r, r, ('top', 'left')), (W, 0, W - r, r, ('top', 'right')),
+                (W, H, W - r, H - r, ('bottom', 'right')), (0, H, r, H - r, ('bottom', 'left')))):
+            if cfg.edge in touching:
+                cr.line_to(x, y)
+            else:
+                cr.arc(cx, cy, r, (i + 2) * math.pi / 2, (i + 3) * math.pi / 2)
         cr.close_path()
         cr.set_source_rgba(*cfg.background)
         cr.fill_preserve()
@@ -978,6 +1107,10 @@ def open_settings(when=0):
         settings = None
 
     def put(k, v):
+        if k == 'edge':
+            win.remember()
+            win.dock(v)
+            return
         if k == 'size':
             new = set_size(v)
         else:
@@ -997,10 +1130,21 @@ def open_settings(when=0):
         change(**values)
         win.save_later(values)
 
+    def reset():
+        sides.clear()
+        put_all({k: v for k, (v, _) in SETTINGS.items()})
+
+    def take_style():
+        return {'sisi': cfg.edge, 'isi': {k: vars(cfg)[k] for k in GAYA}}
+
+    def use_style(preset):
+        """Ukuran hanya ikut kalau arahnya sama: 360x20 dari atas tidak cocok di kanan."""
+        same = (preset['sisi'] in TEGAK) == (cfg.edge in TEGAK)
+        put_all({k: v for k, v in preset['isi'].items() if same or k not in ('width', 'height')})
+
     if not settings:
-        settings = Pengaturan(lambda: vars(cfg), put, put_all,
-                              {k: v for k, (v, _) in SETTINGS.items()},
-                              GAYA, load_presets(), save_presets)
+        settings = Pengaturan(lambda: vars(cfg), put, reset, take_style, use_style,
+                              load_presets(), save_presets)
         settings.connect('destroy', closed)
     settings.realize()
     settings.present_with_time(when or GdkX11.x11_get_server_time(settings.get_window()))
@@ -1042,6 +1186,7 @@ pending = 0
 # realpath: kalau config.toml berupa symlink, yang berubah adalah file tujuannya
 monitor = Gio.File.new_for_path(os.path.realpath(CONFIG)).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
 monitor.connect('changed', config_changed)
+win.get_screen().connect('monitors-changed', lambda *_: win.place())
 bus.signal_subscribe(None, NAMA, 'OpenSettings', '/', None, Gio.DBusSignalFlags.NONE,
                      lambda *_: open_settings())
 if '--pengaturan' in sys.argv:
