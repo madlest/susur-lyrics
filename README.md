@@ -1,81 +1,89 @@
 # Susur
 
-Lirik berjalan yang menempel di tepi layar, untuk Linux Mint (Cinnamon, X11). Bentuknya notch kecil yang bisa digeser menyusuri tepi ke sisi mana pun. Notch muncul saat lagu diputar, menampilkan lirik dan romaji mengikuti lagu, dan hilang saat lagu dijeda. Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Spotify, Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS.
+[Bahasa Indonesia](README.id.md)
 
-## Pasang
+Synced lyrics that sit on the edge of your screen, for Linux Mint (Cinnamon, X11). Susur is a small notch that you can slide along the screen edge to any side. It appears when a song plays, shows the lyrics and romaji in time with the music, and disappears when you pause. It works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS, such as Spotify.
+
+*Susur* is Indonesian for moving along an edge. The interface is in Indonesian only for now, so this page gives the original labels with their meaning.
+
+## Install
 
 ```
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0
+sudo apt install git python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0
+git clone https://github.com/madlest/susur-lyrics.git
+cd susur-lyrics
 ./pasang.sh
 ```
 
-`pasang.sh` memasang autostart, entri "Susur" di menu aplikasi, dan `pykakasi` untuk romaji. Jalankan lagi kalau folder ini dipindah. Butuh Python 3.11 ke atas.
+`pasang.sh` ("install") sets up autostart, a "Susur" entry in the application menu, and `pykakasi` for romaji. Installing `pykakasi` needs `pip` or `uv`; without it, Susur still runs, but romaji only appears when the lyrics source provides it. Run the script again if you move the folder. Python 3.11 or later is required.
 
-Dulu namanya Lirik Notch. Pengaturan, preset, dan simpanan lirik dari versi itu dipindahkan sendiri saat Susur pertama dijalankan; jalankan `./pasang.sh` sekali lagi supaya entri menu dan autostart ikut berganti.
+The menu entry starts Susur if it is not running and opens the settings window. To run it without opening the settings, use `/usr/bin/python3 susur.py`.
 
-Untuk menjalankannya langsung: `/usr/bin/python3 susur.py`
+## Usage
 
-## Pakai
+Normal clicks pass through the notch to the window underneath. Hold **Ctrl** with the pointer over the notch to control it:
 
-Klik biasa menembus notch ke jendela di bawahnya. Tahan **Ctrl** dengan kursor di atas notch untuk mengaturnya:
-
-| Tindakan | Hasil |
+| Action | Result |
 |---|---|
-| Tarik tepi notch | ubah ukuran; tepi yang menempel ke layar tidak bisa ditarik |
-| Tarik bagian tengah | geser notch di sepanjang sisi layar |
-| Tarik bagian tengah menjauh dari sisi layar | lepaskan notch |
-| Tarik notch sampai menyentuh tepi layar | tempelkan ke sisi itu |
-| Geser notch di sepanjang sisi sampai melewati pojok | pindahkan ke sisi sebelahnya |
-| Gulir | ubah ukuran huruf |
-| Tombol di kiri | lagu sebelumnya, jeda, lagu berikutnya (lebar minimal 190); kalau ditarik, notch yang bergeser |
-| Ikon gear | buka pengaturan |
-| Ikon dua panah | sembunyikan notch; yang tersisa pegangan kecil di sisi layar, klik tanpa Ctrl untuk memunculkannya lagi |
-| Ikon silang | tutup notch; buka lagi dari menu aplikasi |
-| Ikon pin | selalu paling atas, atau hilang saat tertutup jendela lain |
+| Drag an edge of the notch | resize it; the edge attached to the screen can't be dragged |
+| Drag the middle | slide it along the side of the screen |
+| Drag the middle away from the side | detach it |
+| Drag it until it touches a screen edge | attach it to that side |
+| Slide it along a side and past the corner | move it to the adjacent side |
+| Scroll | change the font size |
+| Buttons on the left | previous, pause, next (the notch must be at least 190 pixels wide); dragging them moves the notch |
+| Gear icon | open the settings |
+| Double-arrow icon | hide the notch; a small handle stays on the side of the screen, and clicking it without Ctrl brings the notch back |
+| Cross icon | close Susur; open it again from the application menu |
+| Pin icon | always stay on top, or disappear when another window covers it |
 
-Pengaturan juga bisa dibuka dari menu aplikasi, termasuk saat notch tidak terlihat. Di sana juga ada saklar sembunyi dan tombol tutup, untuk notch yang terlalu kecil untuk memuat ikonnya.
+You can also open the settings from the application menu, even when the notch isn't visible. The settings window has a hide switch ("Sembunyikan notch") and a close button ("Tutup notch"), for notches too small to fit the icons.
 
-Notch bisa menempel di sisi atas, bawah, kiri, atau kanan layar, atau bebas. Di atas ia menutupi panel; di sisi lain ia menghindari panel. Ukuran dan posisinya diingat untuk tiap sisi di `~/.config/susur/sisi.json`. Di kiri dan kanan, ukuran yang lebih pendek dari 60 piksel tidak diingat.
+The notch can be attached to the top, bottom, left, or right of the screen, or float freely. At the top it covers the panel; on the other sides it avoids the panel. Its size and position are remembered for each side in `~/.config/susur/sisi.json`. On the left and right, sizes shorter than 60 pixels are not remembered.
 
-Pada notch yang pendek, judul lalu romaji otomatis tidak ditampilkan supaya baris lirik tetap muat.
+On a short notch, the title and then the romaji are left out so that the lyric line still fits.
 
-## Pengaturan
+## Settings
 
-Semua tersimpan di `~/.config/susur/config.toml` dan langsung dipakai begitu file disimpan. Nilai yang salah atau tidak ada diganti nilai bawaan. Daftar lengkapnya ada di `SETTINGS` dalam `susur.py`.
+Everything is stored in `~/.config/susur/config.toml`, and changes apply as soon as you save the file. Invalid or missing values fall back to the defaults. The full list is in `SETTINGS` in `susur.py`.
 
-Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, layanan lirik, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/susur/presets.json`.
+The settings window has three slots for style presets. A preset stores the colors, font, notch size, and display options. It does not store the position, side, pin, players, lyrics services, or time offset. The notch size is only applied when the orientation matches: a preset saved at the top won't resize a notch on the right. Presets are stored in `~/.config/susur/presets.json`.
 
-## Pemutar
+## Players
 
-Notch mengikuti pemutar yang sedang memutar lagu. Kalau ada beberapa, yang diikuti adalah yang terakhir mulai. Tiap pemutar bisa dimatikan di jendela pengaturan; pemutar yang belum ada di daftar muncul di sana selama ia berjalan.
+The notch follows whichever player is playing. If several are playing, it follows the one that started last. You can turn each player off in the settings window under "Pemutar yang diikuti" ("Players to follow"). A player that isn't in the list yet shows up there while it is running.
 
-Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik. Selama mati, notch tidak membaca apa yang diputar browser.
+Browsers are off by default, because the titles you play are sent to the lyrics services. While a browser is off, Susur doesn't read what it is playing.
 
-Limusic selalu menampilkan notch. Untuk pemutar lain, notch hanya muncul kalau liriknya ditemukan, supaya tidak mengganggu saat menonton video.
+The notch always appears for Limusic. For other players it only appears when lyrics are found, so it stays out of the way while you watch videos.
 
-Di `config.toml`, `players = ["firefox", "-vlc"]` berarti Firefox diikuti dan VLC tidak. Isian lama `player` masih dibaca: pemutar yang disebut di sana dinyalakan, tetapi yang lain juga diikuti.
+In `config.toml`, `players = ["firefox", "-vlc"]` means follow Firefox and ignore VLC.
 
-## Sumber lirik
+## Lyrics sources
 
-1. Database Limusic (hanya dibaca), kalau yang memutar Limusic. Termasuk romaji dan koreksi waktu per lagu.
-2. File `.lrc` dengan nama yang sama di folder lagu, kalau pemutar lain memutar file di komputer ini.
-3. Layanan lirik di internet, ditanya berurutan. Yang menyala secara bawaan hanya [LRCLIB](https://lrclib.net). LyricsPlus, Unison, Netease Cloud Music, QQ Music, dan Kugou bisa dinyalakan dan diurutkan di jendela pengaturan, atau lewat `sources` di `config.toml` (tanda `-` di depan berarti mati).
+1. The Limusic database (read only), when Limusic is the player. This includes its romaji and per-song time corrections.
+2. An `.lrc` file with the same name in the song's folder, when another player is playing a file on this computer.
+3. Online lyrics services, asked in order. Only [LRCLIB](https://lrclib.net) is on by default. You can turn on and reorder LyricsPlus, Unison, Netease Cloud Music, QQ Music, and Kugou in the settings window under "Layanan lirik" ("Lyrics services"), or with `sources` in `config.toml` (a leading `-` means off).
 
-Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai salah satunya punya lirik. Hasilnya disimpan di `~/.cache/susur`.
+The song's title, artist, album, and duration are sent to the services that are on, one after another, until one of them has lyrics. Results are cached in `~/.cache/susur`.
 
-Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio dan rekaman di atas satu jam tidak dicari.
+Songs without tags are identified from their file name, for example `03 - Artist - Title (Official Video).mp3`. If the artist or duration is unknown, lyrics are only used when the title clearly belongs to a single artist. Radio streams and recordings longer than one hour are not looked up.
 
-Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hanya romaji" dinyalakan. Kalau lirik Jepang dari sumber mana pun tidak punya romaji, `romaji.py` membuatnya dengan `pykakasi`. Hasilnya bisa keliru, terutama pada spasi dan cara baca kanji.
+Romaji appears below the current line, or replaces the Japanese text if you turn on "Hanya romaji" ("Romaji only"). When Japanese lyrics come without romaji, `romaji.py` generates it with `pykakasi`. The result can be wrong, especially in word spacing and kanji readings.
 
-## Hapus
+## Uninstall
+
+Close Susur first with the cross icon or the "Tutup notch" button, then run:
 
 ```
 rm ~/.config/autostart/susur.desktop ~/.local/share/applications/susur.desktop
 rm -r ~/.local/share/susur ~/.config/susur ~/.cache/susur
 ```
 
-## Tentang proyek ini
+After that, you can delete the `susur-lyrics` folder.
 
-Susur awalnya proyek pribadi, dan dibuat dengan cara *vibe coding*: kodenya ditulis oleh AI (Claude) dari arahan dan percobaan saya. Jadi wajar kalau ada bagian yang janggal atau belum teruji di komputer lain.
+## About this project
 
-Silakan disalin, diubah, atau ditulis ulang sesuka Anda, tanpa perlu minta izin. Lisensinya [MIT](LICENSE): cukup sertakan isi file lisensinya kalau kodenya dibagikan lagi.
+Susur started as a personal project and is vibe-coded: the code was written by an AI (Claude), based on my directions and testing. It has only been tried on one computer, so expect some rough edges. Limusic, Rhythmbox, VLC, Celluloid, and Brave have been tested. Spotify and Firefox have not, and fetching lyrics from Kugou has not worked in testing so far.
+
+Feel free to copy it, change it, or rewrite it, no permission needed. It is under the [MIT license](LICENSE): just include the license file if you share the code.
