@@ -1,0 +1,152 @@
+#!/bin/bash
+# Buat paket .deb di dist/: susur, dan susur-romaji yang berisi pykakasi. Tidak butuh root,
+# dan tidak memasang apa pun. Naikkan versi di bawah sebelum membuat rilis baru.
+set -eu
+umask 022
+versi=0.1.0
+versi_romaji=2.3.0-1        # versi pykakasi, lalu nomor paketnya
+pembuat='Madlest <46026019+madlest@users.noreply.github.com>'
+situs=https://github.com/madlest/susur-lyrics
+
+folder=$(dirname "$(readlink -f "$0")")
+dist=$folder/dist
+python=/usr/bin/python3
+pypi=https://files.pythonhosted.org/packages
+# tanggal file di dalam paket mengikuti commit terakhir, supaya hasilnya sama kalau dibuat ulang
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$folder" log -1 --format=%ct)}
+export SOURCE_DATE_EPOCH
+
+mkdir -p "$dist/unduhan"
+# disusun di luar folder proyek, karena drive NTFS tidak menyimpan izin file
+kerja=$(mktemp -d)
+trap 'rm -rf "$kerja"' EXIT
+
+unduh() {   # unduh ALAMAT SHA256
+    local file=$dist/unduhan/${1##*/}
+    if [ ! -f "$file" ] || ! echo "$2  $file" | sha256sum --check --status; then
+        curl -fsSL --retry 3 -o "$file.tmp" "$1"
+        echo "$2  $file.tmp" | sha256sum --check --quiet
+        mv "$file.tmp" "$file"
+    fi
+}
+
+kontrol() {   # kontrol PAKET VERSI, sisa isian dari stdin
+    mkdir -p "$kerja/$1/DEBIAN"
+    {
+        printf 'Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: %s\nHomepage: %s\n' \
+            "$1" "$2" "$pembuat" "$situs"
+        echo "Installed-Size: $(du -k --apparent-size -s --exclude=DEBIAN "$kerja/$1" | cut -f1)"
+        cat
+    } > "$kerja/$1/DEBIAN/control"
+}
+
+bungkus() {   # bungkus PAKET VERSI
+    (cd "$kerja/$1" && find . -path ./DEBIAN -prune -o -type f -printf '%P\0' | LC_ALL=C sort -z \
+        | xargs -0 md5sum > DEBIAN/md5sums)
+    chmod -R u=rwX,go=rX "$kerja/$1"
+    dpkg-deb --root-owner-group -Zxz --build "$kerja/$1" "$dist/$1_$2_all.deb"
+}
+
+# --- susur ---
+a=$kerja/susur
+install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,pengaturan,romaji}.py
+install -Dm644 -t "$a/usr/share/doc/susur" "$folder"/README.md "$folder"/README.id.md
+{
+    printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n'
+    printf 'Upstream-Name: Susur\nSource: %s\n\nFiles: *\n' "$situs"
+    grep -m1 '^Copyright' "$folder/LICENSE" | sed -E 's/^Copyright (\(c\) )?/Copyright: /'
+    printf 'License: Expat\n'
+    sed '1,/^Copyright/d' "$folder/LICENSE" | sed '1{/^$/d}' | sed 's/^$/./; s/^/ /'
+} > "$a/usr/share/doc/susur/copyright"
+
+mkdir -p "$a/usr/bin" "$a/usr/share/applications" "$a/etc/xdg/autostart"
+cat > "$a/usr/bin/susur" <<'EOF'
+#!/bin/sh
+# /usr/bin/python3, bukan python3 dari PATH: conda dan sejenisnya tidak punya GTK
+exec /usr/bin/python3 "$(dirname "$(readlink -f "$0")")/../share/susur/susur.py" "$@"
+EOF
+chmod 755 "$a/usr/bin/susur"
+cat > "$a/usr/share/applications/susur.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Susur
+Comment=Synced lyrics on the edge of your screen
+Comment[id]=Buka pengaturan notch lirik
+Icon=audio-x-generic
+Exec=susur --pengaturan
+Categories=AudioVideo;Audio;
+EOF
+# TryExec: file di /etc tetap ada setelah "apt remove", dan tanpa programnya harus diabaikan
+cat > "$a/etc/xdg/autostart/susur.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Susur
+Comment=Appears when a song plays
+Comment[id]=Muncul saat lagu diputar
+Icon=audio-x-generic
+TryExec=/usr/bin/susur
+Exec=susur
+X-GNOME-Autostart-enabled=true
+EOF
+kontrol susur "$versi" <<'EOF'
+Section: sound
+Priority: optional
+Depends: python3 (>= 3.11), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0
+Suggests: susur-romaji
+Description: synced lyrics that sit on the edge of the screen
+ Susur is a small notch that shows the lyrics of the current song in time with
+ the music. It can be attached to any side of the screen, and disappears when
+ the music is paused. It follows any player that supports MPRIS.
+ .
+ It needs an X11 session. The interface is in Indonesian. Install susur-romaji
+ to get romaji for Japanese lyrics that come without it.
+EOF
+echo /etc/xdg/autostart/susur.desktop > "$a/DEBIAN/conffiles"
+bungkus susur "$versi"
+
+# --- susur-romaji ---
+roda_pykakasi=$pypi/0f/e8/11644fe823e05c583b330e9fb81e3e8fc5d079036512a8300fc157be349d/pykakasi-2.3.0-py3-none-any.whl
+roda_jaconv=$pypi/3b/da/9657d637bcacdbaf6a914ce504000da5639f9d945f8d3552a940f021d6c0/jaconv-0.5.0-py3-none-any.whl
+unduh "$roda_pykakasi" 26d21b090048ff45c6a4d8e962426b7951767216008ec30358e8a9d74af77f29
+unduh "$roda_jaconv" 2914114fe761ca49fc7089e25e6ad4a400c26f262ffce84e13b176916b71610a
+# kode sumber pykakasi, untuk dilampirkan di rilis bersama susur-romaji (diminta GPL)
+unduh "$pypi/ad/32/2a8e213fd744459a03864af7cf4c6142ee061fc915757c8152d147b16015/pykakasi-2.3.0.tar.gz" \
+    fa052a8e63f59fb8d6569abbe719a8c9f9daf15ed27a67a56ab1705f0f67b0a1
+cp "$dist/unduhan/pykakasi-2.3.0.tar.gz" "$dist/"
+
+b=$kerja/susur-romaji
+lib=$b/usr/share/susur/lib
+dok=$b/usr/share/doc/susur-romaji
+mkdir -p "$lib" "$dok"
+for roda in "$roda_pykakasi" "$roda_jaconv"; do
+    "$python" -I -m zipfile -e "$dist/unduhan/${roda##*/}" "$lib"
+done
+mv "$lib"/pykakasi-*.dist-info/COPYING "$dok/COPYING.pykakasi"
+mv "$lib"/pykakasi-*.dist-info/AUTHORS "$dok/AUTHORS.pykakasi"
+mv "$lib"/jaconv-*.dist-info/licenses/LICENSE "$dok/LICENSE.jaconv"
+rm -r "$lib"/*.dist-info
+cat > "$dok/copyright" <<EOF
+This package contains two unmodified Python libraries from PyPI, used by Susur
+to write romaji for Japanese lyrics.
+
+pykakasi 2.3.0, in /usr/share/susur/lib/pykakasi
+  License: GPL-3.0-or-later, see COPYING.pykakasi in this folder.
+  Authors: see AUTHORS.pykakasi in this folder.
+  Source:  pykakasi-2.3.0.tar.gz, attached to the same release as this package at
+           $situs/releases
+           and also at https://pypi.org/project/pykakasi/2.3.0/#files
+
+jaconv 0.5.0, in /usr/share/susur/lib/jaconv
+  License: MIT, see LICENSE.jaconv in this folder.
+  Source:  https://pypi.org/project/jaconv/0.5.0/#files
+EOF
+kontrol susur-romaji "$versi_romaji" <<'EOF'
+Section: sound
+Priority: optional
+Depends: susur, python3-deprecated
+Description: romaji for Japanese lyrics in Susur
+ Lets Susur write romaji for Japanese lyrics when the lyrics source does not
+ provide it. Contains the pykakasi library (GPL-3.0-or-later) and the jaconv
+ library (MIT).
+EOF
+bungkus susur-romaji "$versi_romaji"

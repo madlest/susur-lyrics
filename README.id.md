@@ -6,6 +6,28 @@ Lirik berjalan yang menempel di tepi layar, untuk Linux Mint (Cinnamon, X11). Be
 
 ## Pasang
 
+Butuh Python 3.11 ke atas, misalnya Linux Mint 22 atau yang lebih baru.
+
+### Lewat paket .deb
+
+Unduh `susur_…_all.deb` dari [halaman rilis](https://github.com/madlest/susur-lyrics/releases). Unduh juga `susur-romaji_…_all.deb` kalau ingin romaji untuk lirik Jepang yang tidak menyertakannya. Lalu, di folder unduhannya:
+
+```
+sudo apt install ./susur*_all.deb
+```
+
+Susur jalan sendiri mulai login berikutnya. Untuk langsung memakainya, buka "Susur" dari menu aplikasi. Paket ini berlaku untuk semua pengguna di komputer itu. Untuk memperbarui, unduh versi barunya dan jalankan perintah yang sama.
+
+Pernah memasang dengan `pasang.sh`? Entri yang dibuatnya di folder home didahulukan daripada entri dari paket, jadi yang terbuka tetap salinan lama. Tutup Susur, lalu hapus entri itu:
+
+```
+rm -f ~/.config/autostart/{susur,lirik-notch}.desktop ~/.local/share/applications/{susur,lirik-notch}.desktop
+```
+
+Pengaturan, preset, dan simpanan lirik tetap dipakai. `pykakasi` yang sudah dipasang `pasang.sh` juga tetap dipakai, jadi `susur-romaji` tidak wajib.
+
+### Dari kode sumber
+
 ```
 sudo apt install git python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0
 git clone https://github.com/madlest/susur-lyrics.git
@@ -13,11 +35,13 @@ cd susur-lyrics
 ./pasang.sh
 ```
 
-`pasang.sh` memasang autostart, entri "Susur" di menu aplikasi, dan `pykakasi` untuk romaji. Memasang `pykakasi` butuh `pip` atau `uv`; tanpa itu Susur tetap jalan, tetapi romaji hanya ada kalau sumber liriknya punya. Jalankan lagi kalau folder ini dipindah. Butuh Python 3.11 ke atas.
+`pasang.sh` memasang autostart, entri "Susur" di menu aplikasi, dan `pykakasi` untuk romaji. Memasang `pykakasi` butuh `pip` atau `uv`; tanpa itu Susur tetap jalan, tetapi romaji hanya ada kalau sumber liriknya punya. Jalankan lagi kalau folder ini dipindah.
 
 Dulu namanya Lirik Notch. Pengaturan, preset, dan simpanan lirik dari versi itu dipindahkan sendiri saat Susur pertama dijalankan; jalankan `./pasang.sh` sekali lagi supaya entri menu dan autostart ikut berganti.
 
 Untuk menjalankannya langsung: `/usr/bin/python3 susur.py`
+
+`./buat-deb.sh` membuat kedua paket `.deb` di folder `dist`. Skrip ini mengunduh `pykakasi` dan `jaconv` dari PyPI, dan tidak memasang apa pun.
 
 ## Pakai
 
@@ -69,19 +93,34 @@ Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai sal
 
 Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio dan rekaman di atas satu jam tidak dicari.
 
-Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hanya romaji" dinyalakan. Kalau lirik Jepang dari sumber mana pun tidak punya romaji, `romaji.py` membuatnya dengan `pykakasi`. Hasilnya bisa keliru, terutama pada spasi dan cara baca kanji.
+Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hanya romaji" dinyalakan. Kalau lirik Jepang dari sumber mana pun tidak punya romaji, `romaji.py` membuatnya dengan `pykakasi`, dari paket `susur-romaji` atau dari `pasang.sh`. Hasilnya bisa keliru, terutama pada spasi dan cara baca kanji.
 
 ## Hapus
 
-Tutup dulu Susur dengan ikon silang atau tombol "Tutup notch", lalu jalankan:
+Tutup dulu Susur dengan ikon silang atau tombol "Tutup notch".
+
+Kalau dipasang lewat `.deb`:
+
+```
+sudo apt purge susur
+```
+
+`susur-romaji` ikut terhapus. Dengan `apt remove`, file autostart-nya tertinggal di `/etc/xdg/autostart`, tetapi tidak menjalankan apa pun.
+
+Kalau dipasang dengan `pasang.sh`:
 
 ```
 rm ~/.config/autostart/susur.desktop ~/.local/share/applications/susur.desktop
-rm -r ~/.local/share/susur ~/.config/susur ~/.cache/susur
+```
+
+Kedua cara itu menyisakan pengaturan dan simpanan lirik di folder home. Untuk menghapusnya juga, termasuk `pykakasi` dari `pasang.sh`:
+
+```
+rm -rf ~/.local/share/susur ~/.config/susur ~/.cache/susur
 ```
 
 ## Tentang proyek ini
 
 Susur awalnya proyek pribadi, dan dibuat dengan cara *vibe coding*: kodenya ditulis oleh AI (Claude) dari arahan dan percobaan saya. Susur baru dicoba di satu komputer, jadi wajar kalau ada bagian yang janggal. Yang sudah diuji: Limusic, Rhythmbox, VLC, Celluloid, dan Brave. Spotify dan Firefox belum, dan mengambil lirik dari Kugou belum pernah berhasil saat diuji.
 
-Silakan disalin, diubah, atau ditulis ulang sesuka Anda, tanpa perlu minta izin. Lisensinya [MIT](LICENSE): cukup sertakan isi file lisensinya kalau kodenya dibagikan lagi.
+Silakan disalin, diubah, atau ditulis ulang sesuka Anda, tanpa perlu minta izin. Lisensinya [MIT](LICENSE): cukup sertakan isi file lisensinya kalau kodenya dibagikan lagi. Paket `susur-romaji` memuat `pykakasi`, yang lisensinya GPL-3.0-or-later; kode sumbernya dilampirkan di halaman rilis.

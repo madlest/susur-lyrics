@@ -2,12 +2,14 @@
 """Romaji untuk lirik Jepang yang tidak disertai romaji dari sumbernya.
 
 Dijalankan susur.py sebagai proses terpisah, karena memuat kamus bisa menahan animasi.
-Masukan dan keluaran: daftar baris lirik dalam JSON. Butuh pykakasi di LIB:
+Masukan dan keluaran: daftar baris lirik dalam JSON. Butuh pykakasi, dari paket susur-romaji
+(folder lib di sebelah file ini) atau dipasang sendiri di HOME:
     uv pip install --python /usr/bin/python3 --target ~/.local/share/susur/lib pykakasi
 """
 import json, os, re, sys, unicodedata
 
-LIB = os.path.expanduser('~/.local/share/susur/lib')
+LIB = [os.path.join(os.path.dirname(os.path.realpath(__file__)), 'lib'),
+       os.path.expanduser('~/.local/share/susur/lib')]
 JEPANG = re.compile('[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff々]')
 KANJI = re.compile('[\u3400-\u4dbf\u4e00-\u9fff々]')
 HIRAGANA = re.compile('[\u3041-\u309fー]+')
@@ -85,7 +87,7 @@ def romaji(convert, line):
 
 
 if __name__ == '__main__':
-    sys.path.insert(0, LIB)
+    sys.path[:0] = LIB
     import pykakasi
     convert = pykakasi.kakasi().convert
     json.dump([romaji(convert, s) for s in json.load(sys.stdin)], sys.stdout)

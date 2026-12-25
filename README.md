@@ -8,6 +8,28 @@ Synced lyrics that sit on the edge of your screen, for Linux Mint (Cinnamon, X11
 
 ## Install
 
+Python 3.11 or later is required, for example Linux Mint 22 or newer.
+
+### With the .deb package
+
+Download `susur_…_all.deb` from the [releases page](https://github.com/madlest/susur-lyrics/releases). Also download `susur-romaji_…_all.deb` if you want romaji for Japanese lyrics that come without it. Then, in the download folder:
+
+```
+sudo apt install ./susur*_all.deb
+```
+
+Susur starts by itself from your next login. To use it right away, open "Susur" from the application menu. The package applies to every user on the computer. To update, download the new version and run the same command.
+
+Did you install with `pasang.sh` before? The entries it created in your home folder take priority over the ones from the package, so the old copy would still open. Close Susur, then delete those entries:
+
+```
+rm -f ~/.config/autostart/{susur,lirik-notch}.desktop ~/.local/share/applications/{susur,lirik-notch}.desktop
+```
+
+Your settings, presets, and cached lyrics are kept. The `pykakasi` that `pasang.sh` installed also keeps working, so `susur-romaji` is optional.
+
+### From source
+
 ```
 sudo apt install git python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0
 git clone https://github.com/madlest/susur-lyrics.git
@@ -15,9 +37,11 @@ cd susur-lyrics
 ./pasang.sh
 ```
 
-`pasang.sh` ("install") sets up autostart, a "Susur" entry in the application menu, and `pykakasi` for romaji. Installing `pykakasi` needs `pip` or `uv`; without it, Susur still runs, but romaji only appears when the lyrics source provides it. Run the script again if you move the folder. Python 3.11 or later is required.
+`pasang.sh` ("install") sets up autostart, a "Susur" entry in the application menu, and `pykakasi` for romaji. Installing `pykakasi` needs `pip` or `uv`; without it, Susur still runs, but romaji only appears when the lyrics source provides it. Run the script again if you move the folder.
 
-The menu entry starts Susur if it is not running and opens the settings window. To run it without opening the settings, use `/usr/bin/python3 susur.py`.
+The menu entry starts Susur if it is not running and opens the settings window. To run it without opening the settings, use `/usr/bin/python3 susur.py`, or `susur` if you installed the package.
+
+`./buat-deb.sh` ("build deb") builds both `.deb` packages in the `dist` folder. It downloads `pykakasi` and `jaconv` from PyPI and doesn't install anything.
 
 ## Usage
 
@@ -69,21 +93,36 @@ The song's title, artist, album, and duration are sent to the services that are 
 
 Songs without tags are identified from their file name, for example `03 - Artist - Title (Official Video).mp3`. If the artist or duration is unknown, lyrics are only used when the title clearly belongs to a single artist. Radio streams and recordings longer than one hour are not looked up.
 
-Romaji appears below the current line, or replaces the Japanese text if you turn on "Hanya romaji" ("Romaji only"). When Japanese lyrics come without romaji, `romaji.py` generates it with `pykakasi`. The result can be wrong, especially in word spacing and kanji readings.
+Romaji appears below the current line, or replaces the Japanese text if you turn on "Hanya romaji" ("Romaji only"). When Japanese lyrics come without romaji, `romaji.py` generates it with `pykakasi`, from the `susur-romaji` package or from `pasang.sh`. The result can be wrong, especially in word spacing and kanji readings.
 
 ## Uninstall
 
-Close Susur first with the cross icon or the "Tutup notch" button, then run:
+Close Susur first with the cross icon or the "Tutup notch" button.
+
+If you installed the `.deb`:
+
+```
+sudo apt purge susur
+```
+
+This also removes `susur-romaji`. With `apt remove`, the autostart file stays in `/etc/xdg/autostart`, but it doesn't start anything.
+
+If you installed with `pasang.sh`:
 
 ```
 rm ~/.config/autostart/susur.desktop ~/.local/share/applications/susur.desktop
-rm -r ~/.local/share/susur ~/.config/susur ~/.cache/susur
 ```
 
 After that, you can delete the `susur-lyrics` folder.
+
+Both ways leave your settings and cached lyrics in your home folder. To delete those too, along with the `pykakasi` from `pasang.sh`:
+
+```
+rm -rf ~/.local/share/susur ~/.config/susur ~/.cache/susur
+```
 
 ## About this project
 
 Susur started as a personal project and is vibe-coded: the code was written by an AI (Claude), based on my directions and testing. It has only been tried on one computer, so expect some rough edges. Limusic, Rhythmbox, VLC, Celluloid, and Brave have been tested. Spotify and Firefox have not, and fetching lyrics from Kugou has not worked in testing so far.
 
-Feel free to copy it, change it, or rewrite it, no permission needed. It is under the [MIT license](LICENSE): just include the license file if you share the code.
+Feel free to copy it, change it, or rewrite it, no permission needed. It is under the [MIT license](LICENSE): just include the license file if you share the code. The `susur-romaji` package contains `pykakasi`, which is under GPL-3.0-or-later; its source code is attached to the release.
