@@ -12,7 +12,7 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/lisensi-MIT-5b6bc0" alt="lisensi: MIT"></a>
 <a href="https://trakteer.id/madlest"><img src="https://img.shields.io/badge/Trakteer-traktir%20saya-e50027?labelColor=b8001f&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABEAAAAcCAQAAAAt%2BpyvAAABNUlEQVQoz3VTK3bDMBCc9fMR5ENERwgK6wGCy4z6XoAvUVpWFhRRg8CyoLIa1jzYXExToL%2Ba7IBdr%2BZp9iOD4uEGGlpajjETgRR6gqV1uqZ0AABQ4egjzAAVSksy%2Fg7jNA0tjRueCDnNJZDHRgjghBkrgF1IHOJJHwPZ8EoFYIYGANzSCQWgwpAS%2B3Tvt6y53DE2XMO33wf%2BXLXppX6LWmRfajcxhEIl9%2FC1Bh%2B7mjnJ1lPJF4ATr2hMPnAUcALN%2F60kjLQc8Wi3BQyXrtqXqr23vIAdLnLHJflMS0KmGdzYCFGFcWU7NEKy4bNm8D3OKNdyRbmEk8Qxrl1%2BDJwS6YTzg44K0lxPuq9GvnGSG6%2ByPaUAsuEs7bK4cMmvvYbTtDTitPxgbVsO9gbwBZTix2hhnKb8AQuJNSK%2BLBWUAAAAAElFTkSuQmCC" alt="Traktir saya di Trakteer"></a>
 
-<img src="gambar/notch.gif" width="640" alt="Notch menampilkan lirik Jepang dengan romaji, bergerak mengikuti lagu">
+<img src="gambar/notch.gif" width="800" alt="Notch di atas desktop mewarnai lirik Jepang dan romajinya kata demi kata. Dengan Ctrl ia ditarik ke tepi kanan, ke bawah, lalu kembali ke atas, menghilang selama musik dijeda, dan memudar sehingga kotak centang di bawahnya bisa diklik">
 
 </div>
 
