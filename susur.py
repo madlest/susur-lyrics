@@ -30,7 +30,7 @@ try:
     from gi.repository import Wnck
 except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
     Wnck = None
-import bahasa, sumber, tray
+import bahasa, pemutar, sumber, tray
 if WINDOWS:
     import pembaruan, windows
 from bahasa import tr
@@ -74,13 +74,14 @@ def daftar(v):
 
 def layanan(v):         # tiap layanan paling banyak sekali
     kode = [x.lstrip('-') for x in v] if daftar(v) else [None]
-    return len(set(kode)) == len(kode) and set(kode) <= sumber.LAYANAN.keys()
+    return len(set(kode)) == len(kode) and all(k in sumber.LAYANAN or k and sumber.server(k) == k for k in kode)
 
 
 # nama di config.toml: (nilai bawaan, pemeriksa isi)
 SETTINGS = {
     'players': ([], daftar),                # "vlc": diikuti, "-vlc": tidak; lainnya lihat enabled()
-    'sources': (sumber.BAWAAN, layanan),    # layanan lirik menurut urutan, "-" di depan: mati
+    'sources': (sumber.BAWAAN, layanan),    # layanan lirik menurut urutan, "-" di depan: mati; alamat https: server sendiri
+    'lyrics_folder': ('', lambda v: isinstance(v, str)),    # folder berisi "Artis - Judul.lrc"
     'language': ('auto', lambda v: v in [k for k, _ in bahasa.NAMA]),     # auto: ikut sistem, en, id
     'edge': ('top', sisi),                  # sisi layar tempat notch menempel, free: bebas
     'x': (1095, bulat(-30000, 30000)),      # jarak dari kiri layar
@@ -102,7 +103,7 @@ SETTINGS = {
     'title': (True, saklar),                # judul lagu di bagian atas notch
     'romaji': (True, saklar),               # romaji, romanisasi Korea, atau pinyin di bawah baris aktif
     'romaji_only': (False, saklar),         # hanya itu yang tampil, tanpa tulisan aslinya
-    'scroll': (True, saklar),               # baris panjang bergeser; False: mengecil agar muat
+    'scroll': (True, saklar),               # judul dan baris panjang bergeser; False: dipotong atau mengecil agar muat
     'movable': (True, saklar),              # bisa digeser dengan Ctrl + tarik
     'no_lyrics': ('brief', lambda v: v in ('brief', 'always', 'never')),    # kabar kalau lirik tidak ditemukan
     'collapsed': (False, saklar),           # disembunyikan: tinggal pegangan kecil di sisi layar
@@ -240,10 +241,6 @@ def save_config(changes):
 
 
 MPRIS = 'org.mpris.MediaPlayer2.'
-# mati kecuali dinyalakan, karena judul yang diputar dikirim ke layanan lirik
-BROWSER = re.compile(r'firefox|librewolf|waterfox|floorp|mullvad|chrom|brave|vivaldi|browser|epiphany|falkon|'
-                     r'kdeconnect|thorium|duckduckgo|palemoon|seamonkey|ladybird|iridium|yandex|cromite|konqueror|'
-                     r'\b(?:zen|opera|edge|msedge|tor|arc|whale|helium|mercury|comet|atlas|dia|midori|min)\b')
 # selalu ada di daftar pengaturan kalau terpasang; yang lain muncul saat berjalan
 PEMUTAR = {'limusic': ('Limusic', 'limusic'), 'spotify': ('Spotify', 'spotify'),
            'rhythmbox': ('Rhythmbox', 'org.gnome.Rhythmbox3'), 'vlc': ('VLC', 'vlc'),
@@ -258,7 +255,7 @@ def player_id(name):
 
 def enabled(pid, players):
     chosen = {p.lower() for p in players}
-    return '-' + pid not in chosen and (pid in chosen or not BROWSER.search(pid))
+    return '-' + pid not in chosen and (pid in chosen or not pemutar.browser(pid))
 
 
 def only_one():
@@ -310,6 +307,7 @@ LIMUSIC_DB = os.path.join(os.environ.get('APPDATA', '') if WINDOWS else os.path.
                           'com.limusic.desktop', 'limusic.sqlite')
 ROMAJI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'romaji.py')
 st = dict(status='', name=None, key=None, track=None, artist='', title='', searching=False,
+          loading=False, blank=0.0,         # lirik lagu ini belum selesai dicari; sejak kapan judulnya kosong
           missing='', missing_at=0.0,       # lirik tidak ada: 'none', 'failed' kalau layanannya tidak bisa dihubungi
           times=[], texts=[], romaji=[], idx=-1, anim=0.0, turn=0)
 running = {}        # pemutar yang sedang berjalan: {id: nama}
@@ -372,7 +370,7 @@ def fetch(turn, key, track, settle):
         return st['turn'] == turn and (track.pid == 'limusic' or enabled(track.pid, cfg.players))
 
     # radio: posisinya sejak tersambung, bukan sejak lagunya mulai, jadi liriknya pasti meleset
-    radio = not track.dur and track.url.startswith('http') and not BROWSER.search(track.pid)
+    radio = not track.dur and track.url.startswith('http') and not pemutar.browser(track.pid)
     # video tanpa artis bisa berupa rekaman pribadi, jadi nama filenya tidak dikirim ke layanan lirik
     private = track.video and sumber.tanpa_artis(track.artist)
     # yang tidak dicari juga tidak perlu dikabarkan tidak ditemukan
@@ -390,6 +388,8 @@ def fetch(turn, key, track, settle):
                 print(tr('Gagal membaca lirik Limusic:'), e, file=sys.stderr)
         elif track.url:
             got = sumber.di_sebelah(track.url)
+        if not got and cfg.lyrics_folder and not radio:
+            got = sumber.di_folder(cfg.lyrics_folder, sumber.Lagu(*track[1:5]))
         if not got and not shown and failed and n < 8:      # yang gagal dihubungi dicoba lagi
             if settle and not n:
                 time.sleep(0.8)
@@ -448,7 +448,7 @@ def report(turn, missing):
 def searched(turn, found):
     """Pencarian pertama selesai."""
     if st['turn'] == turn:
-        st['searching'] = False
+        st['searching'] = st['loading'] = False
         if not found:
             st.update(times=[], texts=[], romaji=[])
     return False
@@ -494,6 +494,24 @@ def ease(t):
     return t * t * (3 - 2 * t)
 
 
+def check_browser(name):
+    """Sebelum apa yang diputar dibaca, pastikan dulu ini bukan browser."""
+    if WINDOWS:
+        if windows.pemutar.get(name, {}).get('browser'):
+            pemutar.ketahuan.add(player_id(name))
+        return
+    try:
+        desktop = str(prop(name, 'DesktopEntry', 'org.mpris.MediaPlayer2'))
+    except GLib.Error:      # boleh tidak ada
+        desktop = ''
+    try:
+        process = call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                       'GetConnectionUnixProcessID', GLib.Variant('(s)', (name,)), '(u)')[0]
+    except GLib.Error:      # baru saja ditutup
+        process = 0
+    pemutar.periksa(player_id(name), process, desktop)
+
+
 def scout():
     """Utas terpisah: mencari pemutar yang harus diikuti, yaitu yang terakhir mulai memutar.
     Pemutar yang macet hanya menahan utas ini, bukan pembacaan posisi di watch()."""
@@ -518,6 +536,7 @@ def scout():
                     names[n] = str(prop(n, 'Identity', 'org.mpris.MediaPlayer2')) or player_id(n)
                 except GLib.Error:      # belum siap; ditanya lagi nanti
                     pass
+                check_browser(n)
             if not enabled(player_id(n), cfg.players):
                 status.pop(n, None)
                 continue
@@ -554,7 +573,7 @@ def pick(cur, status, start, stop):
 
 def watch():
     """Utas terpisah: menanyai pemutar tanpa menahan animasi."""
-    name, info, last, complaint = None, None, 0.0, None
+    name, info, last, complaint, before = None, None, 0.0, None, 0.0
     while True:
         try:
             if time.monotonic() - last > 0.4 or st['name'] != name:
@@ -567,6 +586,10 @@ def watch():
                 try:
                     pos = prop(name, 'Position') / 1e6
                     when = (a + time.monotonic()) / 2
+                    if pos < before - 1.5:      # mundur: mungkin lagunya baru berganti, jadi judulnya dibaca lagi
+                        info = (name, prop(name, 'PlaybackStatus'), prop(name, 'Metadata'))
+                        last = time.monotonic()
+                    before = pos
                 except (GLib.Error, TypeError) as e:    # ada pemutar yang tidak melaporkannya
                     if complaint != name:
                         complaint = name
@@ -619,7 +642,13 @@ def update(info, pos, when):
     status = info[1] if info else ''
     new = read_track(info[0], info[2]) if info else None
     if new and not new.title:       # belum ada lagu, misalnya sedang dimuat
-        new = None if status == 'Playing' or not old or old.pid != new.pid else old
+        st['blank'] = st['blank'] or time.monotonic()
+        same = old and old.pid == new.pid
+        # di antara dua lagu judulnya bisa kosong sekejap; yang lama dipertahankan supaya notch tidak berkedip
+        new = old if same and (status != 'Playing' or time.monotonic() - st['blank'] < GAP) else None
+        pos = None
+    else:
+        st['blank'] = 0.0
     # durasi dari VLC terus berubah sedikit selama lagu berjalan
     if new and old and (new.pid, new.artist, new.title, new.url) == (old.pid, old.artist, old.title, old.url) \
             and abs(new.dur - old.dur) <= 2:
@@ -630,7 +659,7 @@ def update(info, pos, when):
     if new != old:
         key = new and hashlib.md5(f'{new.artist}|{new.title}|{new.dur}'.encode()).hexdigest()
         st.update(key=key, track=new, artist=new.artist if new else '', title=new.title if new else '',
-                  times=[], texts=[], romaji=[], idx=-1, missing='',
+                  times=[], texts=[], romaji=[], idx=-1, missing='', loading=bool(new),
                   # di antara dua lagu dari pemutar yang sama notch tidak perlu hilang dulu
                   searching=bool(new and old and new.pid == old.pid and win.get_visible()))
         if new:
@@ -643,6 +672,7 @@ def update(info, pos, when):
     return False
 
 
+GAP = 0.7       # berhenti sesingkat ini dianggap jeda di antara dua lagu (detik)
 BRIEF = 6       # lama kabar lirik tidak ditemukan (detik)
 
 
@@ -671,6 +701,7 @@ class Notch(Gtk.Window):
     SMALLEST = 0.6  # pengecilan terjauh untuk baris panjang
     SNAP, PULL = 24, 60     # jarak ke tepi untuk menempel, dan tarikan untuk melepasnya
     TOUCH = 8       # jarak notch ke tepi yang sudah dianggap menyentuh
+    SWAY, REST = 18, 2.0    # judul panjang: piksel per detik, dan lama berhenti di tiap ujung
     THIN = 60       # tinggi terkecil yang diingat untuk sisi kiri dan kanan
     FADE = 0.22     # lama memudar (detik)
 
@@ -713,6 +744,9 @@ class Notch(Gtk.Window):
         self.now = self.prev = 0.0
         self.moving, self.canvas = False, None
         self.layouts, self.drawn, self.fill = {}, None, 0
+        self.played = 0.0       # terakhir kali ada yang perlu ditampilkan
+        self.head, self.head_at = None, 0.0     # judul yang tampil, dan sejak kapan
+        self.swaying, self.swayed = [], None    # [(kelebihan lebar, y, tinggi)] tulisan judul yang bergeser
         self.place()
         self.add_tick_callback(self.tick)     # mengikuti refresh layar
 
@@ -817,6 +851,11 @@ class Notch(Gtk.Window):
 
     def refresh(self):
         playing = cfg.always_show or st['status'] == 'Playing' and worth_showing()
+        now = time.monotonic()
+        if playing:
+            self.played = now
+        elif st['track'] and st['status'] != 'Playing' and now - self.played < GAP:
+            return      # mungkin hanya berganti lagu
         if playing and not self.get_visible():
             self.show()
             self.place()
@@ -1057,11 +1096,13 @@ class Notch(Gtk.Window):
         i = bisect.bisect_right(st['times'], self.cur) - 1
         if i != st['idx']:
             st['idx'], st['anim'] = i, now
+        if self.head != (st['title'], st['artist']):
+            self.head, self.head_at = (st['title'], st['artist']), now
         # gambar ulang hanya kalau ada yang berubah
         moving = now if now - st['anim'] < cfg.anim + 0.05 else 0
         fill = round(self.progress(i) * cfg.width * 8)
         state = (i, moving, self.alpha, self.edit, st['title'], st['artist'], id(st['texts']),
-                 id(st['romaji']), st['status'], st['missing'], bahasa.kode)
+                 id(st['romaji']), st['status'], st['missing'], st['loading'], bahasa.kode)
         if state != self.drawn:
             self.queue_draw()
             self.drawn, self.fill = state, fill
@@ -1071,6 +1112,12 @@ class Notch(Gtk.Window):
             y = int(mid - cfg.size)
             self.queue_draw_area(0, y, cfg.width, math.ceil(mid + cfg.size + gap * 1.3) - y)
             self.fill = fill
+        if self.swaying and self.alpha:
+            swayed = [round(self.sway(over) * 2) for over, _, _ in self.swaying]    # cukup per setengah piksel
+            if swayed != self.swayed:
+                self.swayed = swayed
+                for _, y, h in self.swaying:
+                    self.queue_draw_area(0, int(y), cfg.width, math.ceil(h) + 1)
         if not moving:
             self.warm(i)
         return True
@@ -1158,11 +1205,21 @@ class Notch(Gtk.Window):
         """Berapa baris yang mungkin terlihat di atas dan di bawah baris aktif."""
         return math.ceil((cfg.height - self.rows()[0]) / 2 / cfg.line_height) + 1
 
-    def text(self, cr, s, y, scale, color, alpha=1.0, prog=None, size=1.0, fit=0.8):
-        """size: ukuran huruf terhadap cfg.size. fit: skala saat menghitung pemotongan."""
+    def sway(self, over):
+        """Geseran judul sekarang: diam, pelan-pelan ke ujung, diam, lalu kembali."""
+        trip = over / self.SWAY
+        t = max(0.0, self.now - self.head_at) % (2 * (self.REST + trip))
+        if t > self.REST + trip:
+            return over * (1 - ease((t - 2 * self.REST - trip) / trip))
+        return over * ease((t - self.REST) / trip)
+
+    def text(self, cr, s, y, scale, color, alpha=1.0, prog=None, size=1.0, fit=0.8, sway=False):
+        """size: ukuran huruf terhadap cfg.size. fit: skala saat menghitung pemotongan.
+        sway: kalau terlalu panjang, bergeser bolak-balik."""
         room = cfg.width - 2 * cfg.padding
         full = prog is not None
-        item = self.layout(s, full, size, fit)
+        sway = sway and cfg.scroll
+        item = self.layout(s, full or sway, size, fit)
         if not cfg.scroll and fit < 1:      # kecilkan agar muat; yang terlalu panjang tetap dipotong
             whole = self.layout(s, True, size, fit)
             shrink = room / max(1, whole[1])
@@ -1178,6 +1235,10 @@ class Notch(Gtk.Window):
         if full and lw * scale > room + 0.5:      # baris panjang bergeser mengikuti isiannya
             over = lw * scale - room
             x = cfg.padding - min(over, max(0, lw * scale * prog - room / 2))
+        elif sway and lw * scale > room + 0.5:
+            over = lw * scale - room
+            x = cfg.padding - self.sway(over)
+            self.swaying.append((over, y - lh * scale / 2, lh * scale))
         _, y1, _, y2 = cr.clip_extents()
         if y + lh * scale / 2 < y1 or y - lh * scale / 2 > y2:
             return      # di luar bagian yang digambar ulang
@@ -1329,6 +1390,7 @@ class Notch(Gtk.Window):
         texts, romaji, idx = st['texts'], st['romaji'], st['idx']
         t = (self.now - st['anim']) / cfg.anim
         self.moving = bool(texts) and 0 <= t < 1
+        self.swaying = []
         if not st['track']:
             self.text(cr, tr('Tidak ada lagu yang diputar'), H / 2, 0.8, cfg.title_color)
             return
@@ -1339,27 +1401,28 @@ class Notch(Gtk.Window):
             if H < cfg.size * 3:
                 self.text(cr, note, H / 2, 0.8, cfg.sung_color)
             elif H < cfg.size * 5 or not st['artist']:
-                self.text(cr, '♪ ' + head, H / 2 - cfg.size * 0.8, 0.9, cfg.sung_color)
+                self.text(cr, '♪ ' + head, H / 2 - cfg.size * 0.8, 0.9, cfg.sung_color, sway=True)
                 self.text(cr, note, H / 2 + cfg.size * 0.9, 0.8, cfg.title_color)
             else:
-                self.text(cr, '♪ ' + st['title'], H / 2 - cfg.size * 1.7, 1.0, cfg.sung_color)
-                self.text(cr, st['artist'], H / 2, 0.8, cfg.title_color)
+                self.text(cr, '♪ ' + st['title'], H / 2 - cfg.size * 1.7, 1.0, cfg.sung_color, sway=True)
+                self.text(cr, st['artist'], H / 2, 0.8, cfg.title_color, sway=True)
                 self.text(cr, note, H / 2 + cfg.size * 1.8, 0.8, cfg.text_color)
             return
-        if not texts and H < cfg.size * 3:
-            self.text(cr, '♪ ' + head, H / 2, 0.8, cfg.sung_color)
-            return
-        if not texts:
-            self.text(cr, '♪ ' + st['title'], H / 2 - 12, 1.0, cfg.sung_color)
-            self.text(cr, st['artist'], H / 2 + 14, 0.8, cfg.title_color)
-            return
         top, gap, mid = self.rows()
+        waiting = st['loading'] and top     # judulnya tetap di atas, liriknya menyusul
+        if not texts and not waiting and H < cfg.size * 3:
+            self.text(cr, '♪ ' + head, H / 2, 0.8, cfg.sung_color, sway=True)
+            return
+        if not texts and not waiting:
+            self.text(cr, '♪ ' + st['title'], H / 2 - 12, 1.0, cfg.sung_color, sway=True)
+            self.text(cr, st['artist'], H / 2 + 14, 0.8, cfg.title_color, sway=True)
+            return
         if top:
             if cfg.title_background[3]:
                 cr.rectangle(0, 0, W, top)
                 cr.set_source_rgba(*cfg.title_background)
                 cr.fill()
-            self.text(cr, head, top / 2 + 2, 1.0, cfg.title_color, size=0.75, fit=1.0)
+            self.text(cr, head, top / 2 + 2, 1.0, cfg.title_color, size=0.75, fit=1.0, sway=True)
             cr.rectangle(0, top, W, H - top)
             cr.clip()
         lh = min(cfg.line_height, H - top)      # notch pendek: baris berikutnya langsung menyusul
@@ -1403,8 +1466,8 @@ def change(**new):
 def reconfigure():
     global asked
     win.reconfigure()
-    if cfg.sources != asked:        # cari ulang lagu yang sekarang dengan layanan yang baru
-        asked = cfg.sources
+    if (cfg.sources, cfg.lyrics_folder) != asked:       # cari ulang lagu yang sekarang dengan sumber yang baru
+        asked = cfg.sources, cfg.lyrics_folder
         if st['track']:
             start_fetch(True)
     icon.tampil(cfg.tray)
@@ -1429,14 +1492,15 @@ def retranslate():
 def players_changed(new):
     running.clear()
     running.update(new)
+    pemutar.catat(new)
     if settings:
         settings.sync()
     return False
 
 
 def list_players():
-    """[(id, nama, diikuti)] untuk jendela pengaturan."""
-    out = {}
+    """[(id, nama, diikuti, bisa dihapus)] untuk jendela pengaturan."""
+    out, fixed = {}, set(running)
     for pid, (name, desktop) in PEMUTAR.items():
         try:        # di Windows hanya yang sedang berjalan yang didaftar
             installed = not WINDOWS and bool(Gio.DesktopAppInfo.new(desktop + '.desktop'))
@@ -1444,17 +1508,31 @@ def list_players():
             installed = False
         if installed or pid in running:
             out[pid] = name
+            fixed.add(pid)
     for pid, name in sorted(running.items()):
+        out.setdefault(pid, name)
+    for pid, (name, _) in sorted(pemutar.ingat.items()):
         out.setdefault(pid, name)
     for p in cfg.players:
         out.setdefault(p.lower().lstrip('-'), p.lstrip('-'))
-    return [(pid, name, enabled(pid, cfg.players)) for pid, name in out.items()]
+    return [(pid, name, enabled(pid, cfg.players), pid not in fixed) for pid, name in out.items()]
 
 
 def follow(pid, on):
     """Isi baru untuk players setelah satu pemutar dinyalakan atau dimatikan."""
     rest = [p for p in cfg.players if p.lower().lstrip('-') != pid]
     return rest if enabled(pid, rest) == on else rest + [pid if on else '-' + pid]
+
+
+def forget(pid):
+    """Hapus pemutar yang tidak berjalan dari daftar. Kalau dibuka lagi, ia muncul lagi."""
+    pemutar.lupakan(pid)
+    rest = [p for p in cfg.players if p.lower().lstrip('-') != pid]
+    if rest != cfg.players:
+        change(players=rest)
+        win.save_later({'players': rest})
+    elif settings:
+        settings.sync()
 
 
 def close_notch():
@@ -1548,7 +1626,7 @@ def open_settings(when=0):
         settings = Pengaturan(lambda: vars(cfg), put, reset, take_style, use_style,
                               load_presets(), save_presets, list_players,
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
-                              {k: v[0] for k, v in sumber.LAYANAN.items()}, close_notch, updater)
+                              close_notch, forget, updater)
         settings.connect('destroy', closed)
         settings_beside_notch()
     settings.realize()
@@ -1580,7 +1658,7 @@ def config_changed(*_):
 sys.setswitchinterval(0.001)     # utas lain cepat memberi giliran ke animasi
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 Gtk.init(None)
-settings, asked, updater = None, cfg.sources, None
+settings, asked, updater = None, (cfg.sources, cfg.lyrics_folder), None
 win = Notch()
 pending = 0
 

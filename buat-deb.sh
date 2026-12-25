@@ -51,7 +51,7 @@ bungkus() {   # bungkus PAKET VERSI
 
 # --- susur ---
 a=$kerja/susur
-install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,pengaturan,bahasa,romaji,tray}.py
+install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,pemutar,pengaturan,bahasa,romaji,tray}.py
 install -Dm644 -t "$a/usr/share/doc/susur" "$folder"/README.md "$folder"/README.id.md
 {
     printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n'

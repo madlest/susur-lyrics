@@ -59,6 +59,13 @@ kunci = hashlib.md5('Tes|Uji|180'.encode()).hexdigest()
 config = pathlib.Path.home() / '.config/susur/config.toml'
 config.parent.mkdir(parents=True, exist_ok=True)
 config.write_text('x = 300\n', encoding='utf-8')
+if nama == 'sumber':        # browser dikenali dari pendaftarannya di Windows, bukan dari namanya
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Clients\StartMenuInternet\Aneh\shell\open\command') as k:
+        winreg.SetValueEx(k, None, 0, winreg.REG_SZ, r'"C:\Program Files\Aneh\aneh.exe"')
+    r = subprocess.run([sys.executable, '-c', 'import windows as w; print(w.browser("Aneh.ABC123"), w.browser("Uji.Pemutar"), '
+                        'w.browser("Spotify.exe"), w.kenali("308046B0AF4A39CB;PrivateBrowsingAUMID")[0])'],
+                       capture_output=True, text=True, timeout=30, env={**os.environ, 'PYTHONPATH': '.'})
+    cek('mengenali browser', r.stdout.split() == ['True', 'False', 'False', 'firefox'], (r.stdout, r.stderr[-500:]))
 log = open(hasil / f'{nama}.log', 'w', encoding='utf-8')
 putar = subprocess.Popen([sys.executable, 'pemasang/uji_pemutar.py'], stdout=subprocess.PIPE, stderr=log, text=True)
 susur = None

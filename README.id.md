@@ -103,6 +103,8 @@ Susur juga punya ikon di tray. Klik untuk membuka pengaturan, atau klik kanan un
 
 Notch bisa menempel di sisi atas, bawah, kiri, atau kanan layar, atau bebas. Di atas ia menutupi panel; di sisi lain ia menghindari panel. Ukuran dan posisinya diingat untuk tiap sisi di `~/.config/susur/sisi.json`. Di kiri dan kanan, ukuran yang lebih pendek dari 60 piksel tidak diingat.
 
+Judul yang terlalu panjang bergeser pelan bolak-balik. Untuk menghentikannya, matikan "Judul dan baris panjang bergeser" di jendela pengaturan.
+
 Pada notch yang pendek, judul lalu romaji otomatis tidak ditampilkan supaya baris lirik tetap muat.
 
 ## Pengaturan
@@ -115,9 +117,9 @@ Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, u
 
 ## Pemutar
 
-Notch mengikuti pemutar yang sedang memutar lagu. Kalau ada beberapa, yang diikuti adalah yang terakhir mulai. Tiap pemutar bisa dimatikan di jendela pengaturan; pemutar yang belum ada di daftar muncul di sana selama ia berjalan.
+Notch mengikuti pemutar yang sedang memutar lagu. Kalau ada beberapa, yang diikuti adalah yang terakhir mulai. Tiap pemutar bisa dimatikan di jendela pengaturan. Aplikasi lain yang melapor ke kontrol media sistem (MPRIS di Linux) masuk ke daftar saat pertama kali berjalan, dan tetap di sana sampai Anda menghapusnya.
 
-Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik. Selama mati, notch tidak membaca apa yang diputar browser.
+Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik. Selama mati, notch tidak membaca apa yang diputar browser. Browser dikenali dari mesinnya (Chromium atau Firefox) atau karena terdaftar sebagai browser di sistem, jadi yang jarang dipakai pun ikut dikenali.
 
 Limusic selalu menampilkan notch. Untuk pemutar lain, notch muncul kalau liriknya ditemukan. Kalau tidak, notch mengabarkan "Lirik tidak ditemukan" selama 6 detik lalu menghilang, supaya tidak mengganggu saat menonton video. Di jendela pengaturan, "Kalau lirik tidak ditemukan" bisa diganti supaya notch tampil terus atau tidak muncul sama sekali (`no_lyrics` di `config.toml`: `"brief"`, `"always"`, atau `"never"`). Kalau yang muncul "Layanan lirik tidak bisa dihubungi", periksa sambungan internet; Susur mencobanya lagi beberapa kali.
 
@@ -129,7 +131,10 @@ Di `config.toml`, `players = ["firefox", "-vlc"]` berarti Firefox diikuti dan VL
 
 1. Database Limusic (hanya dibaca), kalau yang memutar Limusic. Termasuk romaji dan koreksi waktu per lagu.
 2. File `.lrc` dengan nama yang sama di folder lagu, kalau pemutar lain memutar file di komputer ini.
-3. Layanan lirik di internet, ditanya berurutan. Yang menyala secara bawaan hanya [LRCLIB](https://lrclib.net). LyricsPlus, Unison, Netease Cloud Music, QQ Music, dan Kugou bisa dinyalakan dan diurutkan di jendela pengaturan, atau lewat `sources` di `config.toml` (tanda `-` di depan berarti mati).
+3. Folder lirik Anda sendiri, kalau dipilih di bagian "Layanan lirik" di jendela pengaturan (`lyrics_folder` di `config.toml`). Beri nama filenya `Artis - Judul.lrc`; folder di dalamnya ikut dicari. Ini berlaku untuk semua pemutar, juga di Windows.
+4. Layanan lirik di internet, ditanya berurutan. Yang menyala secara bawaan hanya [LRCLIB](https://lrclib.net). LyricsPlus, Unison, Netease Cloud Music, QQ Music, dan Kugou bisa dinyalakan dan diurutkan di jendela pengaturan, atau lewat `sources` di `config.toml` (tanda `-` di depan berarti mati).
+
+Server yang kompatibel dengan LRCLIB, misalnya yang Anda jalankan sendiri, bisa ditambahkan di bagian "Tambah server lirik". Alamatnya harus `https`, kecuali servernya ada di komputer yang sama. Di `config.toml`, tulis alamatnya di `sources`.
 
 Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai salah satunya punya lirik. Hasilnya disimpan di `~/.cache/susur`.
 
@@ -189,14 +194,14 @@ Susur tidak punya akun, iklan, atau analitik, dan proyek ini tidak punya server 
 
 | Tersambung ke | Kapan | Yang dikirim |
 |---|---|---|
-| Layanan lirik yang Anda nyalakan; bawaannya hanya [LRCLIB](https://lrclib.net) | saat ada lagu yang liriknya tidak ada di Limusic, file `.lrc`, atau simpanan | judul, artis, album, dan durasi lagu, atau sebagian darinya; untuk lagu tanpa tag, nama filenya, atau judul dan artis yang ditebak darinya. Video tanpa tag artis tidak ikut |
+| Layanan lirik yang Anda nyalakan, termasuk server yang Anda tambahkan; bawaannya hanya [LRCLIB](https://lrclib.net) | saat ada lagu yang liriknya tidak ada di Limusic, file `.lrc`, atau simpanan | judul, artis, album, dan durasi lagu, atau sebagian darinya; untuk lagu tanpa tag, nama filenya, atau judul dan artis yang ditebak darinya. Video tanpa tag artis tidak ikut |
 | GitHub, hanya di versi Windows yang dipasang | tidak lama setelah Susur terbuka lalu dua kali sehari, dan saat tombol periksa ditekan | permintaan rilis terbaru, dan unduhan versi baru; tidak ada data tentang Anda atau musik Anda |
 
 Seperti sambungan internet lainnya, layanan-layanan itu bisa melihat alamat IP Anda, dan masing-masing punya kebijakan privasi sendiri. Untuk GitHub, lihat [Pernyataan Privasi GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). Di Linux, pembaruan datang lewat apt, bukan dari Susur sendiri.
 
-Tiap layanan lirik bisa dimatikan di bagian "Layanan lirik", dan pembaruan otomatis di bagian "Pembaruan", di jendela pengaturan. Browser tidak diikuti kecuali Anda menyalakannya. Susur mengenalinya dari namanya, jadi periksa daftar pemutar di jendela pengaturan kalau browser Anda jarang dipakai orang.
+Tiap layanan lirik bisa dimatikan di bagian "Layanan lirik", dan pembaruan otomatis di bagian "Pembaruan", di jendela pengaturan. Browser tidak diikuti kecuali Anda menyalakannya. Kalau ada browser yang tidak dikenali, matikan di bagian "Pemutar yang diikuti".
 
-Pengaturan dan simpanan lirik tetap di komputer Anda, di `~/.config/susur` dan `~/.cache/susur`. Simpanan itu menunjukkan lagu yang pernah Anda putar, dan boleh dihapus kapan saja.
+Pengaturan, daftar pemutar, dan simpanan lirik tetap di komputer Anda, di `~/.config/susur` dan `~/.cache/susur`. Simpanan itu menunjukkan lagu yang pernah Anda putar, dan boleh dihapus kapan saja.
 
 ## Kebijakan tanda tangan kode
 

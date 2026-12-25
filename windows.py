@@ -3,7 +3,7 @@
 Pemutar dibaca lewat System Media Transport Controls (SMTC), yang juga dipakai panel media Windows.
 Isinya disajikan seperti MPRIS, supaya susur.py memperlakukan kedua sistem dengan cara yang sama.
 """
-import asyncio, ctypes, re, sys, threading, time, winreg
+import asyncio, ctypes, functools, re, sys, threading, time, winreg
 from ctypes import wintypes
 
 from gi.repository import GLib
@@ -13,7 +13,7 @@ from winrt.windows.media.control import (
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status)
 
 AWALAN = 'org.mpris.MediaPlayer2.'
-# potongan id aplikasi: (id, nama). Id browser harus dikenali BROWSER di susur.py
+# potongan id aplikasi: (id, nama). Id browser harus dikenali NAMA di pemutar.py
 APLIKASI = {'limusic': ('limusic', 'Limusic'), 'spotify': ('spotify', 'Spotify'),
             'msedge': ('msedge', 'Microsoft Edge'), 'firefox': ('firefox', 'Firefox'),
             'brave': ('brave', 'Brave'), 'vivaldi': ('vivaldi', 'Vivaldi'), 'opera': ('opera', 'Opera'),
@@ -38,6 +38,31 @@ def kenali(aumid):
     nama = paket.split('_')[0].split('.')[-1] if app.lower() in ('app', 'main') else app or paket
     nama = re.sub(r'(?i)\.exe$', '', nama) or 'pemutar'
     return re.sub(r'[^\w-]+', '-', nama.lower()), nama
+
+
+@functools.lru_cache(maxsize=None)
+def browser(aumid):
+    """Apakah aplikasi ini mendaftar sebagai browser di Windows? Dicocokkan dengan nama program dan sebutannya."""
+    kata = re.findall(r'[^\W_]+', re.sub(r'(?i)\.exe$', '', aumid).lower())
+    if 'browser' in aumid.lower():
+        return True
+    terdaftar = set()
+    for akar in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            with winreg.OpenKey(akar, r'SOFTWARE\Clients\StartMenuInternet') as k:
+                for i in range(winreg.QueryInfoKey(k)[0]):
+                    nama = winreg.EnumKey(k, i)
+                    terdaftar.add(re.sub(r'(?i)\.exe$|-[0-9a-f]{16}$', '', nama).lower())
+                    try:
+                        terdaftar.add(winreg.QueryValue(k, nama).lower())
+                        perintah = winreg.QueryValue(k, nama + r'\shell\open\command').lower()
+                        terdaftar.update(re.findall(r'([^\\/"]+)\.exe', perintah)[:1])
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    terdaftar = {re.sub(r'[\W_]+', '', n) for n in terdaftar} - {''}
+    return bool(terdaftar & {*kata, ''.join(kata), ''.join(kata[:2])})
 
 
 async def baca(sesi):
@@ -65,7 +90,7 @@ async def pantau():
                 isi = await baca(sesi)
             except OSError:         # pemutarnya baru saja ditutup
                 continue
-            isi['Identity'] = nama
+            isi['Identity'], isi['browser'] = nama, browser(sesi.source_app_user_model_id)
             kunci, n = AWALAN + kode, 2
             while kunci in baru:
                 kunci, n = f'{AWALAN}{kode}.instance{n}', n + 1

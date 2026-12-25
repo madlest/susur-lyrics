@@ -11,7 +11,7 @@ INGGRIS = {
     'Tampilkan panel judul': 'Show title panel',
     'Romanisasi (romaji, pinyin)': 'Romanization (romaji, pinyin)',
     'Hanya romanisasi, tanpa tulisan asli': 'Romanization only, no original text',
-    'Baris panjang bergeser mengikuti lagu': 'Scroll long lines with the song',
+    'Judul dan baris panjang bergeser': 'Scroll long titles and lines',
     'Kalau lirik tidak ditemukan': 'When no lyrics are found',
     'Kabarkan sebentar': 'Tell me briefly',
     'Tampilkan terus': 'Keep showing',
@@ -51,7 +51,9 @@ INGGRIS = {
     'Pilih warna': 'Choose a color',
     'Ambil warna dari layar (Esc untuk batal)': 'Pick a color from the screen (Esc to cancel)',
     'Pemutar yang diikuti': 'Players to follow',
+    'Aplikasi lain muncul di sini setelah memutar lagu, kalau ia melapor ke kontrol media sistem. '
     'Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik yang menyala.':
+        'Other apps appear here after they play a song, if they report to the system media controls. '
         'Browsers are off by default, because the titles you play are sent to the lyrics services that are on.',
     'Layanan lirik': 'Lyrics services',
     'Ditanya dari atas kalau lirik tidak ada di Limusic atau di file .lrc. Judul, artis, '
@@ -60,6 +62,29 @@ INGGRIS = {
         'Asked from the top when Limusic or an .lrc file has no lyrics. The title, artist, '
         'album, and duration of the song are sent to the services that are on. Lyrics come from '
         'third parties, not from Susur, and may be wrong or incomplete.',
+    'Hapus dari daftar': 'Remove from the list',
+    'Tambah server lirik': 'Add a lyrics server',
+    'Untuk server yang kompatibel dengan LRCLIB, misalnya yang Anda jalankan sendiri. '
+    'Alamatnya harus https, kecuali server di komputer ini.':
+        'For servers compatible with LRCLIB, such as one you run yourself. '
+        'The address must use https, unless the server is on this computer.',
+    'Tambahkan': 'Add',
+    'Tambahkan {}?': 'Add {}?',
+    'Judul, artis, album, dan durasi lagu yang diputar akan dikirim ke server ini, dan pengelolanya '
+    'bisa melihat alamat IP Anda. Tambahkan hanya server yang Anda percayai.':
+        'The title, artist, album, and duration of the songs you play will be sent to this server, and whoever '
+        'runs it can see your IP address. Only add servers you trust.',
+    'Server ini sudah ada di daftar.': 'This server is already in the list.',
+    'Alamat ini tidak bisa dipakai. Contoh yang benar: https://lirik.example.com':
+        "This address can't be used. A correct example: https://lyrics.example.com",
+    'Folder lirik': 'Lyrics folder',
+    'Folder berisi file .lrc': 'Folder with .lrc files',
+    'Pilih folder…': 'Choose a folder…',
+    'Jangan pakai folder': "Don't use a folder",
+    'Beri nama filenya "Artis - Judul.lrc". Folder ini dicari sebelum layanan di internet, dan '
+    'tidak ada yang dikirim ke mana pun.':
+        'Name the files "Artist - Title.lrc". This folder is searched before the online services, and '
+        'nothing is sent anywhere.',
     'Tanyai lebih dulu': 'Ask earlier',
     'Tanyai belakangan': 'Ask later',
     # menu tray

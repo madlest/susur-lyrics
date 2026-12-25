@@ -1,9 +1,9 @@
 """Jendela pengaturan notch. Setiap perubahan langsung dipakai dan disimpan."""
-import math, sys
+import math, os, sys
 
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
-import bahasa
+import bahasa, sumber
 from bahasa import tr
 WINDOWS = sys.platform == 'win32'
 if WINDOWS:
@@ -15,7 +15,7 @@ ISIAN = dict([
         ('title', 'Tampilkan panel judul', 'saklar'),
         ('romaji', 'Romanisasi (romaji, pinyin)', 'saklar'),
         ('romaji_only', 'Hanya romanisasi, tanpa tulisan asli', 'saklar'),
-        ('scroll', 'Baris panjang bergeser mengikuti lagu', 'saklar'),
+        ('scroll', 'Judul dan baris panjang bergeser', 'saklar'),
         ('no_lyrics', 'Kalau lirik tidak ditemukan', 'pilihan', [
             ('brief', 'Kabarkan sebentar'), ('always', 'Tampilkan terus'), ('never', 'Sembunyikan notch')]),
         ('offset', 'Geser waktu lirik (detik)', 'angka', -600, 600, 0.1, 2),
@@ -51,10 +51,19 @@ ISIAN = dict([
         ('width', 'Lebar', 'angka', 120, 10000, 5, 0),
         ('height', 'Tinggi', 'angka', 20, 10000, 1, 0),
     ]),
+    ('Folder lirik', [
+        ('lyrics_folder', 'Folder berisi file .lrc', 'folder'),
+    ]),
     ('Pembaruan', [
         ('auto_update', 'Perbarui otomatis', 'saklar'),
     ]),
 ])
+
+
+CATATAN = {
+    'Folder lirik': 'Beri nama filenya "Artis - Judul.lrc". Folder ini dicari sebelum layanan di internet, dan '
+                    'tidak ada yang dikirim ke mana pun.',
+}
 
 
 # halaman: (judul, ikon, [judul bagian])
@@ -64,7 +73,7 @@ HALAMAN = [
     ('Warna', 'applications-graphics-symbolic', ['Warna', 'Preset gaya']),
     ('Posisi dan ukuran', 'view-fullscreen-symbolic', ['Posisi dan ukuran']),
     ('Pemutar yang diikuti', 'media-playback-start-symbolic', ['Pemutar yang diikuti']),
-    ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik']),
+    ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik', 'Tambah server lirik', 'Folder lirik']),
 ]
 HALAMAN_PEMBARUAN = ('Pembaruan', 'view-refresh-symbolic', ['Pembaruan'])     # hanya di Windows
 
@@ -86,7 +95,7 @@ def berkelas(w, *kelas):
     return w
 
 
-def tanya(induk, judul, penjelasan, tombol, lanjut):
+def tanya(induk, judul, penjelasan, tombol, lanjut, merusak=True):
     """Kotak konfirmasi. lanjut() dipanggil hanya kalau pengguna setuju."""
     d = Gtk.Dialog(title='Susur', transient_for=induk, modal=True, resizable=False)
     if WINDOWS:
@@ -102,7 +111,7 @@ def tanya(induk, judul, penjelasan, tombol, lanjut):
                                max_width_chars=44), False, False, 0)
     baris = Gtk.Box(spacing=10, homogeneous=True, margin_top=10)
     batal, ya = Gtk.Button(label=tr('Batal')), Gtk.Button(label=tombol)
-    ya.get_style_context().add_class('destructive-action')
+    ya.get_style_context().add_class('destructive-action' if merusak else 'suggested-action')
     batal.connect('clicked', lambda _: d.response(Gtk.ResponseType.CANCEL))
     ya.connect('clicked', lambda _: d.response(Gtk.ResponseType.OK))
     baris.pack_start(batal, True, True, 0)
@@ -327,48 +336,56 @@ class Warna(Gtk.Box):
 
 
 class Daftar(Gtk.Grid):
-    """Daftar bersaklar. isi(): [(kode, nama, menyala)]. saklar(kode, menyala): dipanggil saat diubah.
+    """Daftar bersaklar. isi(): [(kode, nama, menyala, bisa dihapus)]. saklar(kode, menyala): dipanggil saat diubah.
+    hapus(kode): untuk baris yang bisa dihapus.
     pindah(kode, langkah): kalau ada, tiap baris punya tombol untuk naik dan turun."""
 
     RINGKAS = Gtk.CssProvider()
     RINGKAS.load_from_data(b'button { padding: 0 4px; min-height: 22px; }')
 
-    def __init__(self, isi, saklar, pindah=None):
+    def __init__(self, isi, saklar, hapus, pindah=None):
         super().__init__(column_spacing=6, row_spacing=12)
-        self.isi, self.saklar, self.pindah, self.kini = isi, saklar, pindah, None
+        self.isi, self.saklar, self.hapus, self.pindah, self.kini = isi, saklar, hapus, pindah, None
         self.sync()
 
     def sync(self):
         baru = self.isi()
-        nama = [b[:2] for b in baru]
+        nama = [(*b[:2], b[3]) for b in baru]
         if nama == self.kini:       # cukup samakan saklarnya
             self.busy = True
-            for s, (_, _, nyala) in zip(self.sakelar, baru):
+            for s, (_, _, nyala, _) in zip(self.sakelar, baru):
                 s.set_active(nyala)
             self.busy = False
             return
         self.kini, self.sakelar, self.busy = nama, [], False
         for w in self.get_children():
             w.destroy()
-        for i, (kode, nama, nyala) in enumerate(baru):
+        for i, (kode, nama, nyala, bisa_dihapus) in enumerate(baru):
             self.attach(Gtk.Label(label=nama, xalign=0, hexpand=True, max_width_chars=24,
                                   ellipsize=Pango.EllipsizeMode.END, tooltip_text=nama), 0, i, 1, 1)
             if self.pindah:
                 for kolom, (langkah, gambar, tip) in enumerate((
                         (-1, 'go-up-symbolic', tr('Tanyai lebih dulu')),
                         (1, 'go-down-symbolic', tr('Tanyai belakangan'))), 1):
-                    t = Gtk.Button.new_from_icon_name(gambar, Gtk.IconSize.BUTTON)
-                    t.set_relief(Gtk.ReliefStyle.NONE)
-                    t.get_style_context().add_provider(self.RINGKAS, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-                    t.set_tooltip_text(tip)
+                    t = self.tombol(gambar, tip, lambda _, k=kode, n=langkah: self.pindah(k, n))
                     t.set_sensitive(0 <= i + langkah < len(baru))
-                    t.connect('clicked', lambda _, k=kode, n=langkah: self.pindah(k, n))
                     self.attach(t, kolom, i, 1, 1)
+            if bisa_dihapus:
+                self.attach(self.tombol('user-trash-symbolic', tr('Hapus dari daftar'),
+                                        lambda _, k=kode: self.hapus(k)), 3, i, 1, 1)
             s = Gtk.Switch(active=nyala, valign=Gtk.Align.CENTER, halign=Gtk.Align.END)
             s.connect('notify::active', lambda s, _, k=kode: self.busy or self.saklar(k, s.get_active()))
             self.sakelar.append(s)
-            self.attach(s, 3, i, 1, 1)
+            self.attach(s, 4, i, 1, 1)
         self.show_all()
+
+    def tombol(self, gambar, tip, tekan):
+        t = Gtk.Button.new_from_icon_name(gambar, Gtk.IconSize.BUTTON)
+        t.set_relief(Gtk.ReliefStyle.NONE)
+        t.get_style_context().add_provider(self.RINGKAS, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        t.set_tooltip_text(tip)
+        t.connect('clicked', tekan)
+        return t
 
 
 class Pengaturan(Gtk.Window):
@@ -377,10 +394,11 @@ class Pengaturan(Gtk.Window):
     GAYA = []
 
     def __init__(self, get, set_, bawaan, ambil_gaya, pakai_gaya, presets, simpan_presets,
-                 pemutar, ikuti, layanan, nama_layanan, tutup, pembaruan=None):
+                 pemutar, ikuti, layanan, tutup, lupakan, pembaruan=None):
         """get(): nilai sekarang (dict). set_(nama, nilai): pakai dan simpan.
         bawaan(): kembalikan semuanya. ambil_gaya() dan pakai_gaya(preset): untuk slot preset.
-        pemutar(): [(id, nama, diikuti)]. ikuti(id, menyala). layanan(): [(kode, menyala)].
+        pemutar(): [(id, nama, diikuti, bisa dihapus)]. ikuti(id, menyala). lupakan(id): hapus dari daftar.
+        layanan(): [(kode, menyala)].
         tutup(): hentikan Susur. pembaruan: utas dari pembaruan.py, kalau ada."""
         super().__init__(title=tr('Pengaturan Susur'))
         self.pembaruan = pembaruan
@@ -414,18 +432,49 @@ class Pengaturan(Gtk.Window):
             daftar.insert(i + langkah, daftar.pop(i))
             simpan_layanan(daftar)
 
-        self.pemutar = Daftar(pemutar, ikuti)
-        self.layanan = Daftar(lambda: [(k, nama_layanan[k], v) for k, v in layanan()],
-                              saklar_layanan, pindah_layanan)
+        def hapus_layanan(kode):
+            simpan_layanan([b for b in layanan() if b[0] != kode])
+
+        def tambah_layanan(_):
+            alamat = sumber.server(self.alamat.get_text())
+            sudah = alamat in ('https://lrclib.net', *(k for k, _ in layanan()))
+            self.salah.set_text('' if alamat and not sudah else tr('Server ini sudah ada di daftar.') if sudah else
+                                tr('Alamat ini tidak bisa dipakai. Contoh yang benar: https://lirik.example.com'))
+            if alamat and not sudah:
+                tanya(self, tr('Tambahkan {}?').format(sumber.layanan(alamat)[0]),
+                      tr('Judul, artis, album, dan durasi lagu yang diputar akan dikirim ke server ini, dan pengelolanya '
+                         'bisa melihat alamat IP Anda. Tambahkan hanya server yang Anda percayai.'), tr('Tambahkan'),
+                      lambda: (self.alamat.set_text(''), simpan_layanan([*layanan(), (alamat, True)])), merusak=False)
+
+        self.pemutar = Daftar(pemutar, ikuti, lupakan)
+        self.layanan = Daftar(lambda: [(k, sumber.layanan(k)[0], v, k not in sumber.LAYANAN) for k, v in layanan()],
+                              saklar_layanan, hapus_layanan, pindah_layanan)
+        self.alamat = Gtk.Entry(hexpand=True, placeholder_text='https://', max_length=300)
+        self.salah = Gtk.Label(xalign=0, wrap=True, max_width_chars=50, no_show_all=True)
+        self.salah.connect('notify::label', lambda w, _: w.set_visible(bool(w.get_text())))
+        t_tambah = Gtk.Button(label=tr('Tambahkan'))
+        for w, sinyal in ((self.alamat, 'activate'), (t_tambah, 'clicked')):
+            w.connect(sinyal, tambah_layanan)
+        self.alamat.connect('changed', lambda _: self.salah.set_text(''))
+        baris = Gtk.Box(spacing=10)
+        baris.pack_start(self.alamat, True, True, 0)
+        baris.pack_start(t_tambah, False, False, 0)
+        tambah = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        tambah.pack_start(baris, False, False, 0)
+        tambah.pack_start(self.salah, False, False, 0)
         self.isi['players'] = lambda _: self.pemutar.sync()
         self.isi['sources'] = lambda _: self.layanan.sync()
         self.daftar = (
                 (tr('Pemutar yang diikuti'), self.pemutar, tr(
+                    'Aplikasi lain muncul di sini setelah memutar lagu, kalau ia melapor ke kontrol media sistem. '
                     'Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik yang menyala.')),
                 (tr('Layanan lirik'), self.layanan, tr(
                     'Ditanya dari atas kalau lirik tidak ada di Limusic atau di file .lrc. Judul, artis, '
                     'album, dan durasi lagu dikirim ke layanan yang menyala. Liriknya milik pihak ketiga, bukan '
-                    'dari Susur, dan bisa saja salah atau tidak lengkap.')))
+                    'dari Susur, dan bisa saja salah atau tidak lengkap.')),
+                (tr('Tambah server lirik'), tambah, tr(
+                    'Untuk server yang kompatibel dengan LRCLIB, misalnya yang Anda jalankan sendiri. '
+                    'Alamatnya harus https, kecuali server di komputer ini.')))
         self.presets = [Preset(i + 1, data, ambil_gaya, pakai_gaya,
                                lambda: simpan_presets([p.data for p in self.presets]))
                         for i, data in enumerate(presets)]
@@ -469,6 +518,8 @@ class Pengaturan(Gtk.Window):
                         box.pack_start(self.kartu(*isi), False, False, 0)
                     if judul == 'Pembaruan':
                         self.kartu_pembaruan(box)
+                    if judul in CATATAN:
+                        self.catatan(box, tr(CATATAN[judul]))
                     continue
                 isi, catatan = daftar.get(tr(judul), (self.kotak_preset, ''))
                 kartu = berkelas(Gtk.Box(orientation=tegak), 'kartu')
@@ -477,8 +528,7 @@ class Pengaturan(Gtk.Window):
                 kartu.pack_start(isi, False, False, 0)
                 box.pack_start(kartu, False, False, 0)
                 if catatan:
-                    box.pack_start(berkelas(Gtk.Label(label=catatan, xalign=0, wrap=True, margin_top=8,
-                                                      max_width_chars=60), 'redup'), False, False, 0)
+                    self.catatan(box, catatan)
             gulir = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             gulir.add(box)
             berkelas(gulir.get_child(), 'halaman')
@@ -498,6 +548,10 @@ class Pengaturan(Gtk.Window):
         luar.pack_start(samping, False, False, 0)
         luar.pack_start(tumpukan, True, True, 0)
         return luar
+
+    def catatan(self, box, teks):
+        box.pack_start(berkelas(Gtk.Label(label=teks, xalign=0, wrap=True, margin_top=8, max_width_chars=60), 'redup'),
+                       False, False, 0)
 
     def buka_pembaruan(self):
         self.menu.select_row(self.menu.get_children()[-1])
@@ -578,6 +632,29 @@ class Pengaturan(Gtk.Window):
         elif jenis == 'warna':
             w = Warna(tulisan, kirim)
             tampil = w.tampil
+        elif jenis == 'folder':
+            w = Gtk.Box(spacing=6)
+            pilih, kosongkan = Gtk.Button(), Gtk.Button.new_from_icon_name('edit-clear-symbolic', Gtk.IconSize.BUTTON)
+            pilih.add(Gtk.Label(max_width_chars=22, ellipsize=Pango.EllipsizeMode.MIDDLE))
+            kosongkan.set_tooltip_text(tr('Jangan pakai folder'))
+            w.pack_start(pilih, False, False, 0)
+            w.pack_start(kosongkan, False, False, 0)
+
+            def buka(_):
+                d = Gtk.FileChooserNative.new(tulisan, self, Gtk.FileChooserAction.SELECT_FOLDER, None, None)
+                if self.get()[nama]:
+                    d.set_filename(os.path.expanduser(self.get()[nama]))
+                if d.run() == Gtk.ResponseType.ACCEPT and d.get_filename():
+                    kirim(d.get_filename())
+                d.destroy()
+
+            def tampil(v):
+                pilih.get_child().set_text(os.path.basename(v.rstrip('/\\')) or v or tr('Pilih folder…'))
+                pilih.set_tooltip_text(v or None)
+                kosongkan.set_sensitive(bool(v))
+
+            pilih.connect('clicked', buka)
+            kosongkan.connect('clicked', lambda _: kirim(''))
         else:       # huruf
             w = Gtk.FontButton(level=Gtk.FontChooserLevel.FAMILY, show_size=False, title=tr('Jenis huruf'))
             w.connect('font-set', lambda w: kirim(w.get_font_family().get_name()))

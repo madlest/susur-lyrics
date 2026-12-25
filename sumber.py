@@ -1,9 +1,9 @@
-"""Sumber lirik: file .lrc di sebelah lagu, dan layanan lirik di internet.
+"""Sumber lirik: file .lrc di sebelah lagu atau di folder lirik, dan layanan lirik di internet.
 
 Semua fungsi di sini dipanggil dari utas terpisah, jadi boleh menunggu jaringan.
 Lirik selalu berbentuk (waktu dalam detik, teks, romaji), tiga daftar yang sama panjang.
 """
-import base64, collections, json, os, re, sys, unicodedata
+import base64, collections, functools, hashlib, json, os, re, sys, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
@@ -73,18 +73,60 @@ def di_sebelah(url):
     """Lirik dari file .lrc bernama sama di folder lagunya."""
     path = berkas(url)
     for akhiran in ('.lrc', '.LRC') if path else ():
-        f = os.path.splitext(path)[0] + akhiran
-        try:
-            if os.path.isfile(f):
-                raw = baca_teks(f)
-                waktu, teks, romaji = parse(raw)
-                m = OFFSET.search(raw)
-                if m:       # menurut kebiasaan LRC, positif berarti lirik lebih cepat
-                    waktu = [max(0.0, w - int(m[1]) / 1000) for w in waktu]
-                if waktu:
-                    return waktu, teks, romaji
-        except OSError as e:
-            print(tr('Gagal membaca {}:').format(f), e, file=sys.stderr)
+        lirik = baca_lrc(os.path.splitext(path)[0] + akhiran)
+        if lirik:
+            return lirik
+    return None
+
+
+def baca_lrc(f):
+    try:
+        if os.path.isfile(f):
+            raw = baca_teks(f)
+            waktu, teks, romaji = parse(raw)
+            m = OFFSET.search(raw)
+            if m:       # menurut kebiasaan LRC, positif berarti lirik lebih cepat
+                waktu = [max(0.0, w - int(m[1]) / 1000) for w in waktu]
+            if waktu:
+                return waktu, teks, romaji
+    except OSError as e:
+        print(tr('Gagal membaca {}:').format(f), e, file=sys.stderr)
+    return None
+
+
+@functools.lru_cache(maxsize=1)
+def indeks(folder, _):
+    """{judul: [(artis atau '', file)]} untuk semua .lrc di folder itu dan folder di dalamnya."""
+    isi, jumlah = collections.defaultdict(list), 0
+    for induk, anak, file in os.walk(folder):
+        anak.sort()
+        for f in sorted(file):
+            if f.lower().endswith('.lrc'):
+                f = os.path.join(induk, f)
+                for artis, judul in tebakan(Lagu('', dari_nama_file(f), '', 0)):
+                    isi[inti(judul)].append((artis, f))
+        jumlah += len(file) + len(anak)
+        if jumlah > 100_000:        # mungkin salah pilih folder, misalnya seluruh isi disk
+            break
+    return isi
+
+
+def di_folder(folder, lagu):
+    """Lirik dari folder lirik milik pengguna, dicocokkan dengan nama filenya: "Artis - Judul.lrc"."""
+    if not lagu.judul:
+        return None
+    isi = indeks(os.path.expanduser(folder), time.monotonic() // 30)     # dibaca ulang setiap 30 detik
+    lagu = lagu._replace(artis='' if tanpa_artis(lagu.artis) else lagu.artis)
+    for artis, judul in tebakan(lagu):
+        calon = isi.get(inti(judul), [])
+        if artis:       # nama file tanpa artis dipakai kalau tidak ada yang lebih pasti
+            cocok = [f for a, f in calon if a and artis_sama(artis, a)] or [f for a, f in calon if not a]
+        else:
+            cocok = [f for _, f in calon] if len(calon) == 1 else []
+        for f in cocok:
+            lirik = baca_lrc(f)
+            if lirik:
+                return lirik
     return None
 
 
@@ -161,11 +203,23 @@ def pilih(calon, artis, judul, durasi):
 
 
 # ---------- layanan di internet ----------
+class TetapAman(urllib.request.HTTPRedirectHandler):
+    """Judul lagu tidak boleh ikut dialihkan dari https ke sambungan yang bisa dibaca orang lain."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if req.full_url.startswith('https:') and not newurl.startswith('https:'):
+            raise urllib.error.HTTPError(newurl, code, 'https -> http', headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+pembuka = urllib.request.build_opener(TetapAman)
+
+
 def ambil(url, data=None, **kepala):
     if data is not None:
         data = urllib.parse.urlencode(data).encode()
     req = urllib.request.Request(url, data, {'User-Agent': 'susur/0.1', **kepala})
-    with urllib.request.urlopen(req, timeout=8) as r:
+    with pembuka.open(req, timeout=8) as r:
         return json.loads(r.read(1 << 22).decode('utf-8', 'replace'))
 
 
@@ -173,8 +227,7 @@ def query(alamat, **q):
     return alamat + '?' + urllib.parse.urlencode({k: v for k, v in q.items() if v not in ('', 0)})
 
 
-def lrclib(lagu, masih):
-    api = 'https://lrclib.net/api/'
+def lrclib(lagu, masih, api='https://lrclib.net/api/'):
     artis, judul, album, durasi = lagu
 
     def cari(judul, artis):
@@ -340,6 +393,31 @@ LAYANAN = {
     'qq': ('QQ Music', katalog(qq_cari, qq_lirik)),
     'kugou': ('Kugou', katalog(kugou_cari, kugou_lirik)),
 }
+
+
+def server(alamat):
+    """Alamat server yang kompatibel dengan LRCLIB dalam bentuk baku, atau None kalau tidak boleh dipakai.
+    Harus https, kecuali yang berjalan di komputer ini sendiri."""
+    alamat = alamat.strip()
+    if '://' not in alamat:
+        alamat = 'https://' + alamat
+    try:
+        u = urllib.parse.urlsplit(alamat)
+        u.port      # ValueError kalau bukan angka
+    except ValueError:
+        return None
+    aman = u.scheme == 'https' or u.scheme == 'http' and u.hostname in ('localhost', '127.0.0.1', '::1')
+    if not aman or not u.hostname or not re.fullmatch(r'[\w.:\[\]-]+', u.netloc) or u.query or u.fragment \
+            or re.search(r'\s', alamat):
+        return None
+    return f'{u.scheme}://{u.netloc.lower()}{u.path.rstrip("/").removesuffix("/api").rstrip("/")}'
+
+
+def layanan(kode):
+    """(nama, fungsi) untuk layanan bawaan atau server yang ditambahkan pengguna."""
+    return LAYANAN.get(kode) or (kode.split('://')[-1], functools.partial(lrclib, api=kode + '/api/'))
+
+
 BAWAAN = ['lrclib', '-lyricsplus', '-unison', '-netease', '-qq', '-kugou']
 
 
@@ -355,7 +433,8 @@ nihil = set()       # (kode, kunci) yang sudah pasti tidak ada, selama notch ber
 
 def simpanan(kode, kunci):
     # lrclib memakai nama lama supaya simpanan yang sudah ada tetap terpakai
-    return os.path.join(CACHE, kunci + ('.lrc' if kode == 'lrclib' else f'.{kode}.json'))
+    nama = kode if kode in LAYANAN else hashlib.md5(kode.encode()).hexdigest()[:12]
+    return os.path.join(CACHE, kunci + ('.lrc' if kode == 'lrclib' else f'.{nama}.json'))
 
 
 def cari(nilai, kunci, lagu, masih):
@@ -377,7 +456,7 @@ def cari(nilai, kunci, lagu, masih):
                 continue
             if not masih():
                 return None, gagal
-            dapat = LAYANAN[kode][1](lagu, masih)
+            dapat = layanan(kode)[1](lagu, masih)
             lirik = berwaktu(parse(dapat) if isinstance(dapat, str) else dapat)
             if lirik:
                 with open(f, 'w', encoding='utf-8') as h:
@@ -387,5 +466,5 @@ def cari(nilai, kunci, lagu, masih):
                 nihil.add((kode, kunci))
         except Exception as e:      # layanan bisa mati atau berubah bentuk kapan saja
             gagal = True
-            print(tr('Gagal mengambil lirik dari {}:').format(LAYANAN[kode][0]), e, file=sys.stderr)
+            print(tr('Gagal mengambil lirik dari {}:').format(layanan(kode)[0]), e, file=sys.stderr)
     return None, gagal

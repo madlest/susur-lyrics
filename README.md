@@ -103,6 +103,8 @@ Susur also has an icon in the tray. Click it to open the settings, or right-clic
 
 The notch can be attached to the top, bottom, left, or right of the screen, or float freely. At the top it covers the panel; on the other sides it avoids the panel. Its size and position are remembered for each side in `~/.config/susur/sisi.json`. On the left and right, sizes shorter than 60 pixels are not remembered.
 
+A title that is too long for the notch slides slowly from side to side. To stop this, turn off "Scroll long titles and lines" in the settings window.
+
 On a short notch, the title and then the romaji are left out so that the lyric line still fits.
 
 ## Settings
@@ -115,9 +117,9 @@ The settings window has three slots for style presets. A preset stores the color
 
 ## Players
 
-The notch follows whichever player is playing. If several are playing, it follows the one that started last. You can turn each player off in the settings window under "Players to follow". A player that isn't in the list yet shows up there while it is running.
+The notch follows whichever player is playing. If several are playing, it follows the one that started last. You can turn each player off in the settings window under "Players to follow". Any other app that reports to the system media controls (MPRIS on Linux) is added to the list the first time it runs, and stays there until you remove it.
 
-Browsers are off by default, because the titles you play are sent to the lyrics services. While a browser is off, Susur doesn't read what it is playing.
+Browsers are off by default, because the titles you play are sent to the lyrics services. While a browser is off, Susur doesn't read what it is playing. Browsers are recognized by their engine (Chromium or Firefox) or because they are registered as a browser on your system, so uncommon ones are included too.
 
 The notch always appears for Limusic. For other players it appears when lyrics are found. When there are none, it says "Lyrics not found" for 6 seconds and then disappears, so it stays out of the way while you watch videos. With "When no lyrics are found" in the settings window, you can keep the notch visible or not show it at all (`no_lyrics` in `config.toml`: `"brief"`, `"always"`, or `"never"`). If it says "Can't reach the lyrics services", check your internet connection; Susur tries again a few times.
 
@@ -129,7 +131,10 @@ In `config.toml`, `players = ["firefox", "-vlc"]` means follow Firefox and ignor
 
 1. The Limusic database (read only), when Limusic is the player. This includes its romaji and per-song time corrections.
 2. An `.lrc` file with the same name in the song's folder, when another player is playing a file on this computer.
-3. Online lyrics services, asked in order. Only [LRCLIB](https://lrclib.net) is on by default. You can turn on and reorder LyricsPlus, Unison, Netease Cloud Music, QQ Music, and Kugou in the settings window under "Lyrics services", or with `sources` in `config.toml` (a leading `-` means off).
+3. Your own lyrics folder, if you choose one under "Lyrics services" in the settings window (`lyrics_folder` in `config.toml`). Name the files `Artist - Title.lrc`; subfolders are searched too. This works for any player, also on Windows.
+4. Online lyrics services, asked in order. Only [LRCLIB](https://lrclib.net) is on by default. You can turn on and reorder LyricsPlus, Unison, Netease Cloud Music, QQ Music, and Kugou in the settings window under "Lyrics services", or with `sources` in `config.toml` (a leading `-` means off).
+
+You can also add a server that is compatible with LRCLIB, such as one you run yourself, under "Add a lyrics server". Its address must use `https`, unless the server is on the same computer. In `config.toml`, put the address in `sources`.
 
 The song's title, artist, album, and duration are sent to the services that are on, one after another, until one of them has lyrics. Results are cached in `~/.cache/susur`.
 
@@ -191,14 +196,14 @@ Susur has no account, no ads, and no analytics, and the project runs no server t
 
 | Connects to | When | What is sent |
 |---|---|---|
-| The lyrics services you have turned on; only [LRCLIB](https://lrclib.net) by default | a song plays that has no lyrics in Limusic, an `.lrc` file, or the cache | the song's title, artist, album, and duration, or part of them; for a song without tags, its file name, or the title and artist guessed from it. Videos without an artist tag are left out |
+| The lyrics services you have turned on, including servers you add; only [LRCLIB](https://lrclib.net) by default | a song plays that has no lyrics in Limusic, an `.lrc` file, or the cache | the song's title, artist, album, and duration, or part of them; for a song without tags, its file name, or the title and artist guessed from it. Videos without an artist tag are left out |
 | GitHub, only in the installed Windows version | shortly after Susur starts and then twice a day, and when you press the check button | a request for the latest release, and the download of a new version; nothing about you or your music |
 
 As with any connection, these services can see your IP address, and each has its own privacy policy. For GitHub, see the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). On Linux, updates come through apt, not from Susur itself.
 
-You can turn off each lyrics service under "Lyrics services" and automatic updates under "Updates" in the settings window. Browsers are not followed unless you turn them on. Susur recognizes them by name, so check "Players to follow" if you use an uncommon one.
+You can turn off each lyrics service under "Lyrics services" and automatic updates under "Updates" in the settings window. Browsers are not followed unless you turn them on. If one isn't recognized as a browser, turn it off under "Players to follow".
 
-Your settings and the cached lyrics stay on your computer, in `~/.config/susur` and `~/.cache/susur`. The cache shows which songs you have played; you can delete it at any time.
+Your settings, the list of players, and the cached lyrics stay on your computer, in `~/.config/susur` and `~/.cache/susur`. The cache shows which songs you have played; you can delete it at any time.
 
 ## Code signing policy
 
