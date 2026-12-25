@@ -68,10 +68,47 @@ SETTINGS = {
     'padding': (18, angka(0, 5000)),        # jarak teks dari tepi kiri dan kanan
     'title': (True, saklar),                # judul lagu di bagian atas notch
     'romaji': (True, saklar),               # romaji dari Limusic di bawah baris aktif
+    'romaji_only': (False, saklar),         # romaji menggantikan tulisan Jepang
     'scroll': (True, saklar),               # baris panjang bergeser; False: mengecil agar muat
     'movable': (True, saklar),              # bisa digeser dengan Ctrl + tarik
     'pinned': (True, saklar),               # False: menghilang saat tertutup jendela lain
 }
+
+
+# yang ikut disimpan dalam preset gaya; posisi, pin, pemutar, dan geseran waktu tidak
+GAYA = ('width', 'height', 'font', 'size', 'line_height', 'padding', 'background', 'text_color',
+        'sung_color', 'title_color', 'title_background', 'hover_alpha', 'anim', 'title', 'romaji',
+        'romaji_only', 'scroll')
+PRESETS = os.path.expanduser('~/.config/lirik-notch/presets.json')
+
+
+def load_presets():
+    """Tiga slot, masing-masing None atau {'nama': ..., 'isi': {pengaturan gaya}}."""
+    slots = [None] * 3
+    try:
+        with open(PRESETS, encoding='utf-8') as h:
+            data = json.load(h)
+        for i, p in enumerate(data[:3]):
+            if p:
+                slots[i] = {'nama': str(p['nama']), 'isi': {
+                    k: v for k, v in p['isi'].items() if k in GAYA and SETTINGS[k][1](v)}}
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        print('presets.json tidak terbaca:', e, file=sys.stderr)
+        if os.path.exists(PRESETS):     # jangan sampai tertimpa saat menyimpan preset baru
+            os.replace(PRESETS, PRESETS + '.rusak')
+    return slots
+
+
+def save_presets(slots):
+    try:
+        os.makedirs(os.path.dirname(PRESETS), exist_ok=True)
+        with open(PRESETS + '.tmp', 'w', encoding='utf-8') as h:
+            json.dump(slots, h, ensure_ascii=False, indent=1)
+        os.replace(PRESETS + '.tmp', PRESETS)
+    except OSError as e:
+        print('presets.json tidak bisa disimpan:', e, file=sys.stderr)
 
 
 def load_config():
@@ -236,7 +273,7 @@ def download(artist, title, album, dur):
 def fetch(turn, key, artist, title, album, dur):
     """Limusic dulu. Ia bisa baru menyimpan lirik setelah lagu mulai, dan lirik atau koreksi
     waktunya bisa diganti di tengah lagu, jadi terus dicek sesekali."""
-    shown = None
+    shown, made = None, False
     for n, wait in enumerate(itertools.chain((0, 1.5, 3, 5), itertools.repeat(10))):
         time.sleep(wait)
         if st['turn'] != turn:
@@ -249,12 +286,14 @@ def fetch(turn, key, artist, title, album, dur):
         if not got and n == 0:
             got = parse(lrclib(key, artist, title, album, dur))
         if got and got[0] and got != shown:
-            shown = got
+            shown, made = got, False
             GLib.idle_add(apply, key, got)
-            if cfg.romaji and not any(got[2]) and any(map(KANA.search, got[1])):
-                roman = make_romaji(got[1])
-                if roman:
-                    GLib.idle_add(apply, key, (got[0], got[1], roman))
+        if (shown and cfg.romaji and not made and not any(shown[2])
+                and any(map(KANA.search, shown[1]))):
+            made = True
+            roman = make_romaji(shown[1])
+            if roman:
+                GLib.idle_add(apply, key, (shown[0], shown[1], roman))
 
 
 def make_romaji(texts):
@@ -412,7 +451,7 @@ class Notch(Gtk.Window):
         self.cur, self.alpha = 0.0, 1.0
         self.goal, self.fade_from, self.fade_at = 1.0, 1.0, 0.0
         self.hidden = False         # pin dilepas dan ada jendela di atas notch
-        self.windows = Wnck.Screen.get_default() if Wnck else None
+        self.windows = None         # daftar jendela, baru dimuat kalau pin dilepas
         self.edit, self.drag, self.cursor = False, None, None
         self.inside, self.frame = False, 0
         self.unsaved, self.save_timer = {}, 0
@@ -477,8 +516,10 @@ class Notch(Gtk.Window):
 
     def covered(self):
         """Pin dilepas: apakah ada jendela yang menempati daerah notch?"""
-        if cfg.pinned or not self.windows:
+        if cfg.pinned or not Wnck:
             return False
+        if not self.windows:
+            self.windows = Wnck.Screen.get_default()
         space = self.windows.get_active_workspace()
         for w in self.windows.get_windows():
             if (w.get_window_type() in (Wnck.WindowType.DESKTOP, Wnck.WindowType.DOCK)
@@ -606,7 +647,7 @@ class Notch(Gtk.Window):
         moving = now if now - st['anim'] < cfg.anim + 0.05 else 0
         fill = round(self.progress(i) * cfg.width * 8)
         state = (i, moving, self.alpha, self.edit, st['title'], st['artist'], id(st['texts']),
-                 st['status'])
+                 id(st['romaji']), st['status'])
         if state != self.drawn:
             self.queue_draw()
             self.drawn, self.fill = state, fill
@@ -625,7 +666,7 @@ class Notch(Gtk.Window):
         # notch pendek: judul lalu romaji mengalah supaya baris aktif tetap muat
         top = round(cfg.size * 1.6) if cfg.title and cfg.height >= cfg.size * 3.1 else 0
         roomy = cfg.height - top >= cfg.size * 2.2
-        gap = cfg.size if cfg.romaji and roomy and any(st['romaji']) else 0
+        gap = cfg.size if cfg.romaji and not cfg.romaji_only and roomy and any(st['romaji']) else 0
         return top, gap, (top + cfg.height - gap) / 2
 
     def progress(self, k):
@@ -674,6 +715,8 @@ class Notch(Gtk.Window):
         return item[3]
 
     def line(self, k):
+        if k >= 0 and cfg.romaji and cfg.romaji_only and st['romaji'][k]:
+            return st['romaji'][k]
         return st['texts'][k] if k >= 0 else '♪' if self.rows()[0] else '♪ ' + st['title']
 
     def warm(self, i):
@@ -683,7 +726,7 @@ class Notch(Gtk.Window):
             return
         want = [(self.line(i + 1), True, 1.0), (self.line(i), True, 1.0)]
         want += [(st['romaji'][k], True, 0.75) for k in (i, i + 1)
-                 if cfg.romaji and k >= 0 and st['romaji'][k]]
+                 if cfg.romaji and not cfg.romaji_only and k >= 0 and st['romaji'][k]]
         reach = self.reach()
         want += [(self.line(k), False, 1.0) for k in range(max(-1, i - reach), min(n, i + reach + 2))]
         for s, full, size in want:
@@ -946,8 +989,18 @@ def open_settings(when=0):
             change(**new)
         win.save_later(new)
 
+    def put_all(values):
+        """Pakai banyak nilai sekaligus, tanpa saling menyesuaikan di tengah jalan."""
+        new = {**vars(cfg), **values}
+        if new['padding'] * 2 + 40 > new['width']:
+            values = {**values, 'padding': (new['width'] - 40) // 2}
+        change(**values)
+        win.save_later(values)
+
     if not settings:
-        settings = Pengaturan(lambda: vars(cfg), put, {k: v for k, (v, _) in SETTINGS.items()})
+        settings = Pengaturan(lambda: vars(cfg), put, put_all,
+                              {k: v for k, (v, _) in SETTINGS.items()},
+                              GAYA, load_presets(), save_presets)
         settings.connect('destroy', closed)
     settings.realize()
     settings.present_with_time(when or GdkX11.x11_get_server_time(settings.get_window()))
@@ -957,6 +1010,7 @@ def reload_config():
     global cfg, pending
     pending = 0
     new = load_config()
+    vars(new).update(win.unsaved)       # yang baru diubah dan belum tersimpan tetap dipakai
     if new != cfg:
         cfg = new
         reconfigure()

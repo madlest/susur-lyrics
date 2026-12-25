@@ -1,11 +1,14 @@
 """Jendela pengaturan notch. Setiap perubahan langsung dipakai dan disimpan."""
-from gi.repository import Gtk, Gdk
+import math
+
+from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
 # dua kolom, tiap kolom: (judul bagian, [(nama di config.toml, tulisan, jenis, *batas dan langkah)])
 KOLOM = [[
     ('Lirik', [
         ('title', 'Tampilkan panel judul', 'saklar'),
         ('romaji', 'Romaji', 'saklar'),
+        ('romaji_only', 'Hanya romaji, tanpa tulisan Jepang', 'saklar'),
         ('scroll', 'Baris panjang bergeser mengikuti lagu', 'saklar'),
         ('offset', 'Geser waktu lirik (detik)', 'angka', -600, 600, 0.1, 2),
         ('player', 'Nama pemutar', 'teks'),
@@ -37,6 +40,144 @@ KOLOM = [[
         ('height', 'Tinggi', 'angka', 20, 10000, 1, 0),
     ]),
 ]]
+
+
+def tanya(induk, judul, penjelasan, tombol, lanjut):
+    """Kotak konfirmasi. lanjut() dipanggil hanya kalau pengguna setuju."""
+    d = Gtk.Dialog(title='Lirik Notch', transient_for=induk, modal=True, resizable=False)
+    isi = d.get_content_area()
+    isi.set_property('border-width', 0)
+    kotak = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=22,
+                    margin_bottom=20, margin_start=24, margin_end=24)
+    kepala = Gtk.Label(xalign=0, wrap=True, max_width_chars=38)
+    kepala.set_markup(f'<span weight="bold" size="large">{GLib.markup_escape_text(judul)}</span>')
+    kotak.pack_start(kepala, False, False, 0)
+    kotak.pack_start(Gtk.Label(label=penjelasan, xalign=0, wrap=True, width_chars=44,
+                               max_width_chars=44), False, False, 0)
+    baris = Gtk.Box(spacing=10, homogeneous=True, margin_top=10)
+    batal, ya = Gtk.Button(label='Batal'), Gtk.Button(label=tombol)
+    ya.get_style_context().add_class('destructive-action')
+    batal.connect('clicked', lambda _: d.response(Gtk.ResponseType.CANCEL))
+    ya.connect('clicked', lambda _: d.response(Gtk.ResponseType.OK))
+    baris.pack_start(batal, True, True, 0)
+    baris.pack_start(ya, True, True, 0)
+    kotak.pack_start(baris, False, False, 0)
+    isi.pack_start(kotak, True, True, 0)
+
+    def jawab(_, jawaban):
+        d.destroy()
+        if jawaban == Gtk.ResponseType.OK:
+            lanjut()
+
+    d.connect('response', jawab)
+    d.show_all()
+    batal.grab_focus()      # Enter yang tidak sengaja berarti batal
+    return d
+
+
+class Preset(Gtk.Box):
+    """Satu slot preset: contoh gaya, nama, dan tombol pakai, simpan, hapus."""
+
+    def __init__(self, nomor, data, ambil_gaya, pakai, berubah):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.nomor, self.data = nomor, data
+        self.ambil_gaya, self.pakai, self.berubah = ambil_gaya, pakai, berubah
+        self.contoh = Gtk.DrawingArea(height_request=44)
+        self.contoh.connect('draw', self.gambar)
+        self.nama = Gtk.Entry(width_chars=14, max_length=30)
+        self.nama.connect('activate', self.ganti_nama)
+        self.nama.connect('focus-out-event', lambda *_: self.ganti_nama() or False)
+        tombol = Gtk.Box(spacing=6)
+        self.t_pakai = Gtk.Button(label='Pakai')
+        self.t_simpan = Gtk.Button(label='Simpan', tooltip_text='Simpan gaya sekarang di slot ini')
+        self.t_hapus = Gtk.Button.new_from_icon_name('edit-delete-symbolic', Gtk.IconSize.BUTTON)
+        self.t_hapus.set_tooltip_text('Kosongkan slot ini')
+        self.t_pakai.connect('clicked', lambda _: self.pakai(self.data['isi']))
+        self.t_simpan.connect('clicked', self.simpan)
+        self.t_hapus.connect('clicked', self.hapus)
+        tombol.pack_start(self.t_pakai, True, True, 0)
+        tombol.pack_start(self.t_simpan, True, True, 0)
+        tombol.pack_start(self.t_hapus, False, False, 0)
+        for w in (self.contoh, self.nama, tombol):
+            self.pack_start(w, False, False, 0)
+        self.tampil()
+
+    def tampil(self):
+        ada = bool(self.data)
+        self.nama.set_text(self.data['nama'] if ada else '')
+        self.nama.set_placeholder_text(f'Preset {self.nomor}')
+        self.t_pakai.set_sensitive(ada)
+        self.t_hapus.set_sensitive(ada)
+        self.contoh.queue_draw()
+
+    def gambar(self, w, cr):
+        lebar, tinggi = w.get_allocated_width(), w.get_allocated_height()
+        gaya = self.data['isi'] if self.data else {}
+        cr.arc(8, 8, 8, math.pi, 1.5 * math.pi)
+        cr.arc(lebar - 8, 8, 8, 1.5 * math.pi, 0)
+        cr.arc(lebar - 8, tinggi - 8, 8, 0, 0.5 * math.pi)
+        cr.arc(8, tinggi - 8, 8, 0.5 * math.pi, math.pi)
+        cr.close_path()
+        if not gaya:
+            cr.set_source_rgba(0.5, 0.5, 0.5, 0.18)
+            cr.fill()
+            warna = w.get_style_context().get_color(Gtk.StateFlags.INSENSITIVE)
+            potongan = [('kosong', [*warna])]
+        else:
+            cr.set_source_rgba(*gaya.get('background', [0, 0, 0, 1]))
+            cr.fill_preserve()
+            if gaya.get('title') and gaya.get('title_background', [0, 0, 0, 0])[3]:
+                cr.save()
+                cr.clip()
+                cr.rectangle(0, 0, lebar, 11)
+                cr.set_source_rgba(*gaya['title_background'])
+                cr.fill()
+                cr.restore()
+            cr.new_path()
+            potongan = [('kaze o ', gaya.get('sung_color', [1, 1, 1, 1])),
+                        ('matte ita', gaya.get('text_color', [1, 1, 1, 1]))]
+        tata = []
+        for teks, warna in potongan:
+            lay = w.create_pango_layout(teks)
+            fd = Pango.FontDescription(gaya.get('font', 'Sans') + (' Bold' if gaya else ''))
+            fd.set_absolute_size(13 * Pango.SCALE)
+            lay.set_font_description(fd)
+            tata.append((lay, warna, *lay.get_size()))
+        x = (lebar - sum(t[2] for t in tata) / Pango.SCALE) / 2
+        for lay, warna, lw, lh in tata:
+            cr.move_to(x, (tinggi - lh / Pango.SCALE) / 2 + (4 if gaya.get('title') else 0))
+            cr.set_source_rgba(*warna)
+            PangoCairo.show_layout(cr, lay)
+            x += lw / Pango.SCALE
+
+    def ganti_nama(self, *_):
+        nama = self.nama.get_text().strip()
+        if self.data and nama and nama != self.data['nama']:
+            self.data['nama'] = nama
+            self.berubah()
+
+    def simpan(self, _):
+        nama = self.nama.get_text().strip() or f'Preset {self.nomor}'
+
+        def lanjut():
+            self.data = {'nama': nama, 'isi': self.ambil_gaya()}
+            self.tampil()
+            self.berubah()
+
+        if self.data:
+            tanya(self.get_toplevel(), f'Timpa "{self.data["nama"]}"?',
+                  'Gaya yang tersimpan di slot ini diganti dengan gaya notch sekarang.', 'Timpa', lanjut)
+        else:
+            lanjut()
+
+    def hapus(self, _):
+        def lanjut():
+            self.data = None
+            self.tampil()
+            self.berubah()
+
+        tanya(self.get_toplevel(), f'Hapus "{self.data["nama"]}"?',
+              'Slot ini dikosongkan. Tampilan notch sekarang tidak berubah.', 'Hapus', lanjut)
 
 
 class Warna(Gtk.Box):
@@ -137,10 +278,11 @@ class Warna(Gtk.Box):
 
 
 class Pengaturan(Gtk.Window):
-    def __init__(self, get, set_, defaults):
-        """get(): nilai sekarang (dict). set_(nama, nilai): pakai dan simpan."""
+    def __init__(self, get, set_, set_semua, defaults, gaya, presets, simpan_presets):
+        """get(): nilai sekarang (dict). set_(nama, nilai) dan set_semua(dict): pakai dan simpan.
+        gaya: nama pengaturan yang ikut dalam preset."""
         super().__init__(title='Pengaturan Lirik Notch')
-        self.get, self.set_, self.busy = get, set_, False
+        self.get, self.set_, self.set_semua, self.busy = get, set_, set_semua, False
         # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
         self.set_resizable(False)
@@ -151,11 +293,21 @@ class Pengaturan(Gtk.Window):
         self.add(luar)
         kolom = Gtk.Box(spacing=36)
         luar.pack_start(kolom, False, False, 0)
-        self.isi = {}
+        self.isi, self.alat = {}, {}
         for bagian in KOLOM:
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             kolom.pack_start(box, True, True, 0)
             self.isi_kolom(box, bagian)
+        label = Gtk.Label(xalign=0, margin_top=6)
+        label.set_markup('<b>Preset gaya</b>')
+        luar.pack_start(label, False, False, 0)
+        baris = Gtk.Box(spacing=18, homogeneous=True, margin_start=12)
+        luar.pack_start(baris, False, False, 0)
+        self.presets = [Preset(i + 1, data, lambda: {k: get()[k] for k in gaya}, set_semua,
+                               lambda: simpan_presets([p.data for p in self.presets]))
+                        for i, data in enumerate(presets)]
+        for p in self.presets:
+            baris.pack_start(p, True, True, 0)
         tombol = Gtk.Button(label='Kembalikan ke bawaan', margin_top=12)
         tombol.connect('clicked', self.tanya_bawaan, defaults)
         luar.pack_start(tombol, False, False, 0)
@@ -163,21 +315,10 @@ class Pengaturan(Gtk.Window):
         luar.show_all()
 
     def tanya_bawaan(self, _, defaults):
-        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
-                              text='Kembalikan semua pengaturan ke bawaan?')
-        d.format_secondary_text('Warna, huruf, posisi, dan ukuran notch yang sudah Anda atur akan hilang.')
-        d.add_button('Batal', Gtk.ResponseType.CANCEL)
-        d.add_button('Kembalikan', Gtk.ResponseType.OK).get_style_context().add_class('destructive-action')
-        d.set_default_response(Gtk.ResponseType.CANCEL)
-
-        def jawab(_, jawaban):
-            d.destroy()
-            if jawaban == Gtk.ResponseType.OK:
-                for k, v in defaults.items():
-                    self.set_(k, v)
-
-        d.connect('response', jawab)
-        d.show()
+        tanya(self, 'Kembalikan ke bawaan?',
+              'Warna, huruf, posisi, dan ukuran notch kembali seperti semula. '
+              'Preset yang tersimpan tidak ikut terhapus.',
+              'Kembalikan', lambda: self.set_semua(defaults))
 
     def isi_kolom(self, box, bagian):
         for judul, baris in bagian:
@@ -229,7 +370,7 @@ class Pengaturan(Gtk.Window):
             w.connect('activate', selesai)
             w.connect('focus-out-event', lambda w, _: selesai(w) and False)
             tampil = w.set_text
-        self.isi[nama] = tampil
+        self.isi[nama], self.alat[nama] = tampil, w
         return w
 
     def sync(self):
@@ -237,4 +378,5 @@ class Pengaturan(Gtk.Window):
         self.busy = True
         for nama, nilai in self.get().items():
             self.isi[nama](nilai)
+        self.alat['romaji_only'].set_sensitive(self.get()['romaji'])
         self.busy = False

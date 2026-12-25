@@ -34,12 +34,14 @@ Pada notch yang pendek, judul lalu romaji otomatis tidak ditampilkan supaya bari
 
 Semua tersimpan di `~/.config/lirik-notch/config.toml` dan langsung dipakai begitu file disimpan. Nilai yang salah atau tidak ada diganti nilai bawaan. Daftar lengkapnya ada di `SETTINGS` dalam `lirik-notch.py`.
 
+Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, pin, pemutar, dan geseran waktu. Isinya ada di `~/.config/lirik-notch/presets.json`.
+
 ## Sumber lirik
 
 1. Database Limusic (hanya dibaca), termasuk romaji dan koreksi waktu per lagu.
 2. [lrclib.net](https://lrclib.net) kalau Limusic tidak punya. Judul, artis, album, dan durasi lagu dikirim ke sana. Hasilnya disimpan di `~/.cache/conky-lirik`.
 
-Kalau lagu Jepang tidak punya romaji di Limusic, `romaji.py` membuatnya dengan `pykakasi`. Hasilnya bisa keliru, terutama pada spasi dan cara baca kanji.
+Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hanya romaji" dinyalakan. Kalau lagu Jepang tidak punya romaji di Limusic, `romaji.py` membuatnya dengan `pykakasi`. Hasilnya bisa keliru, terutama pada spasi dan cara baca kanji.
 
 ## Hapus
 
