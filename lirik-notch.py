@@ -2,7 +2,8 @@
 """Notch lirik untuk Limusic (X11). Lirik dan romaji dari Limusic, cadangannya lrclib.net.
 
 Tahan Ctrl dengan kursor di atas notch untuk mengatur: tarik tepi kiri, kanan, atau bawah
-untuk mengubah ukuran, gulir untuk ukuran huruf, klik ikon pin untuk selalu di atas atau tidak.
+untuk mengubah ukuran, tarik bagian lain untuk menggeser, gulir untuk ukuran huruf, klik ikon pin untuk selalu di atas atau tidak,
+klik ikon gear untuk semua pengaturan.
 """
 import bisect, hashlib, json, math, os, re, signal, sqlite3, subprocess, sys, threading, time, tomllib
 import urllib.error, urllib.parse, urllib.request
@@ -13,6 +14,12 @@ gi.require_version('Gdk', '3.0')
 gi.require_version('PangoCairo', '1.0')
 from gi.repository import Gtk, Gdk, GLib, Gio, Pango, PangoCairo
 import cairo
+try:
+    gi.require_version('Wnck', '3.0')
+    from gi.repository import Wnck
+except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
+    Wnck = None
+from pengaturan import Pengaturan
 
 CONFIG = os.path.expanduser('~/.config/lirik-notch/config.toml')
 
@@ -54,7 +61,9 @@ SETTINGS = {
     'padding': (18, angka(0, 5000)),        # jarak teks dari tepi kiri dan kanan
     'title': (True, saklar),                # judul lagu di bagian atas notch
     'romaji': (True, saklar),               # romaji dari Limusic di bawah baris aktif
-    'pinned': (True, saklar),               # selalu paling atas, juga di atas panel
+    'scroll': (True, saklar),               # baris panjang bergeser; False: mengecil agar muat
+    'movable': (True, saklar),              # bisa digeser dengan Ctrl + tarik
+    'pinned': (True, saklar),               # False: menghilang saat tertutup jendela lain
 }
 
 
@@ -84,7 +93,7 @@ def load_config():
 
 
 def save_config(changes):
-    """Tulis nilai angka atau saklar ke config.toml tanpa membuang komentar dan isi lain."""
+    """Tulis nilai ke config.toml tanpa membuang komentar dan isi lain."""
     path = os.path.realpath(CONFIG)
     try:
         raw = ''
@@ -95,8 +104,9 @@ def save_config(changes):
         m = re.search(r'(?m)^\s*\[', raw)
         raw, tail = (raw[:m.start()], raw[m.start():]) if m else (raw, '')
         for k, v in changes.items():
-            v = str(v).lower() if type(v) is bool else repr(v)
-            raw, n = re.subn(rf'(?m)^(\s*{k}\s*=\s*)[^#\n]*?(\s*(?:#.*)?)$',
+            v = json.dumps(v, ensure_ascii=False)       # untuk nilai kita, JSON juga sah sebagai TOML
+            isi = r'''(?:"(?:\\.|[^"\\\n])*"|'[^'\n]*'|[^#\n"']*?)'''
+            raw, n = re.subn(rf'(?m)^(\s*{k}\s*=\s*){isi}(\s*(?:#.*)?)$',
                              lambda m: m[1] + v + m[2], raw, count=1)
             if not n:
                 raw += ('\n' if raw and not raw.endswith('\n') else '') + f'{k} = {v}\n'
@@ -308,6 +318,12 @@ class Clock:
 clock = Clock()
 
 
+def ease(t):
+    """0 ke 1 dengan awal dan akhir yang halus."""
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
 def watch():
     """Utas terpisah: menanyai pemutar tanpa menahan animasi."""
     name, info, last = None, None, 0.0
@@ -354,22 +370,16 @@ def update(info, pos, when):
 class Notch(Gtk.Window):
     EDGE = 12       # lebar daerah tarik di tepi, saat mode atur
     CURSORS = {'l': 'ew-resize', 'r': 'ew-resize', 'b': 'ns-resize',
-               'lb': 'nesw-resize', 'rb': 'nwse-resize', 'pin': 'pointer', '': 'default'}
+               'lb': 'nesw-resize', 'rb': 'nwse-resize', 'pin': 'pointer', 'gear': 'pointer', '': 'default'}
+    SMALLEST = 0.6  # pengecilan terjauh untuk baris panjang
+    FADE = 0.22     # lama memudar (detik)
 
     def __init__(self):
-        # POPUP: tampil di atas panel. TOPLEVEL: ditumpuk biasa, bisa tertutup jendela lain
-        self.pinned = cfg.pinned
-        super().__init__(type=Gtk.WindowType.POPUP if self.pinned else Gtk.WindowType.TOPLEVEL)
+        super().__init__(type=Gtk.WindowType.POPUP)   # POPUP: tampil di atas panel
         self.set_title('lirik-notch')
         self.set_default_size(cfg.width, cfg.height)
         self.set_app_paintable(True)
         self.set_accept_focus(False)
-        if not self.pinned:
-            self.set_decorated(False)
-            self.set_type_hint(Gdk.WindowTypeHint.UTILITY)
-            self.set_skip_taskbar_hint(True)
-            self.set_skip_pager_hint(True)
-            self.stick()
         vis = self.get_screen().get_rgba_visual()
         if vis:
             self.set_visual(vis)
@@ -382,6 +392,9 @@ class Notch(Gtk.Window):
         self.connect('motion-notify-event', self.on_motion)
         self.connect('scroll-event', self.on_scroll)
         self.cur, self.alpha = 0.0, 1.0
+        self.goal, self.fade_from, self.fade_at = 1.0, 1.0, 0.0
+        self.hidden = False         # pin dilepas dan ada jendela di atas notch
+        self.windows = Wnck.Screen.get_default() if Wnck else None
         self.edit, self.drag, self.cursor = False, None, None
         self.inside, self.frame = False, 0
         self.unsaved, self.save_timer = {}, 0
@@ -395,16 +408,13 @@ class Notch(Gtk.Window):
         PangoCairo.context_set_font_options(self.pango, opts)
         self.pango.set_round_glyph_positions(False)
         self.now = self.prev = 0.0
+        self.moving, self.canvas = False, None
         self.layouts, self.drawn, self.fill = {}, None, 0
         self.place()
         self.add_tick_callback(self.tick)     # mengikuti refresh layar
 
     def place(self):
-        self.x, self.y = cfg.x, cfg.y
-        if not self.pinned:     # jendela biasa tidak bisa berada di atas panel
-            area = Gdk.Display.get_default().get_monitor_at_point(cfg.x, cfg.y).get_workarea()
-            self.y = max(self.y, area.y)
-        self.move(self.x, self.y)
+        self.move(cfg.x, cfg.y)
 
     def reconfigure(self):
         self.layouts.clear()
@@ -432,9 +442,28 @@ class Notch(Gtk.Window):
         # di luar mode atur semua klik tembus ke jendela di bawahnya
         self.input_shape_combine_region(None if on else cairo.Region())
 
+    def covered(self):
+        """Pin dilepas: apakah ada jendela yang menempati daerah notch?"""
+        if cfg.pinned or not self.windows:
+            return False
+        space = self.windows.get_active_workspace()
+        for w in self.windows.get_windows():
+            if (w.get_window_type() in (Wnck.WindowType.DESKTOP, Wnck.WindowType.DOCK)
+                    or w.is_minimized() or w.is_below()
+                    or space and not w.is_visible_on_workspace(space)):
+                continue
+            x, y, ww, wh = w.get_geometry()
+            # bersinggungan sedikit di tepi belum dianggap menutupi
+            if (min(x + ww, cfg.x + cfg.width) - max(x, cfg.x) > 8
+                    and min(y + wh, cfg.y + cfg.height) - max(y, cfg.y) > 8):
+                return True
+        return False
+
     def zone(self, x, y):
         if cfg.width - 40 <= x < cfg.width - self.EDGE and y < 28:
             return 'pin'
+        if cfg.width - 68 <= x < cfg.width - 40 and y < 28:
+            return 'gear'
         side = 'l' if x < self.EDGE else 'r' if x >= cfg.width - self.EDGE else ''
         return side + ('b' if y >= cfg.height - self.EDGE else '')
 
@@ -443,9 +472,12 @@ class Notch(Gtk.Window):
             return True
         z = self.zone(e.x, e.y)
         if z == 'pin':
-            GLib.idle_add(toggle_pin)
-        elif z:
-            self.drag = z, e.x_root, e.y_root, cfg.x, cfg.width, cfg.height
+            change(pinned=not cfg.pinned)
+            self.save_later({'pinned': cfg.pinned})
+        elif z == 'gear':
+            open_settings(e.time)
+        elif z or cfg.movable:
+            self.drag = z, e.x_root, e.y_root, cfg.x, cfg.y, cfg.width, cfg.height
         return True
 
     def on_motion(self, _, e):
@@ -454,12 +486,16 @@ class Notch(Gtk.Window):
             if z != self.cursor:
                 self.cursor = z
                 self.get_window().set_cursor(
-                    Gdk.Cursor.new_from_name(self.get_display(), self.CURSORS[z]))
+                    Gdk.Cursor.new_from_name(self.get_display(), 'move' if not z and cfg.movable
+                                             else self.CURSORS[z]))
             return True
-        z, x0, y0, x, w, h = self.drag
+        z, x0, y0, x, y, w, h = self.drag
         dx, dy = round(e.x_root - x0), round(e.y_root - y0)
         least = max(120, math.ceil(cfg.padding * 2) + 40)
         new = {}
+        if not z:       # digeser; sebagian notch selalu tersisa di layar
+            new['x'] = min(self.root.get_width() - 40, max(40 - w, x + dx))
+            new['y'] = min(self.root.get_height() - 40, max(0, y + dy))
         if 'r' in z:
             new['width'] = min(10000, max(least, w + dx))
         if 'l' in z:
@@ -480,9 +516,7 @@ class Notch(Gtk.Window):
         step = {Gdk.ScrollDirection.UP: 1, Gdk.ScrollDirection.DOWN: -1}.get(e.direction, 0)
         size = min(60, max(8, cfg.size + step))
         if step and size != cfg.size:
-            new = {'size': size, 'line_height': max(1, round(cfg.line_height * size / cfg.size))}
-            change(**new)
-            self.save_later(new)
+            self.save_later(set_size(size))
         return True
 
     def save_later(self, new):
@@ -505,16 +539,19 @@ class Notch(Gtk.Window):
         self.frame += 1
         if self.inside or self.frame % 3 == 0:      # bertanya ke server X itu lambat
             _, px, py, mods = self.root.get_device_position(self.pointer)
-            self.inside = self.x <= px < self.x + cfg.width and self.y <= py < self.y + cfg.height
+            self.inside = cfg.x <= px < cfg.x + cfg.width and cfg.y <= py < cfg.y + cfg.height
             ctrl = bool(mods & Gdk.ModifierType.CONTROL_MASK)
-            self.set_edit(bool(self.drag) or (self.inside and ctrl))
-        inside = self.inside
-        goal = cfg.hover_alpha if inside and not self.edit else 1.0
-        self.alpha += (goal - self.alpha) * 0.25
-        if abs(goal - self.alpha) < 0.004:
-            self.alpha = goal
+            # yang sedang hilang tertutup tidak ikut mencegat klik
+            self.set_edit(bool(self.drag) or
+                          (self.inside and ctrl and (self.edit or not self.hidden)))
+        if self.frame % 12 == 0 or cfg.pinned:
+            self.hidden = self.covered()
         # waktu bingkai layar lebih rata daripada waktu saat fungsi ini kebetulan dipanggil
         now = self.now = frames.get_frame_time() / 1e6
+        goal = 1.0 if self.edit else 0.0 if self.hidden else cfg.hover_alpha if self.inside else 1.0
+        if goal != self.goal:
+            self.goal, self.fade_from, self.fade_at = goal, self.alpha, now
+        self.alpha = self.fade_from + (goal - self.fade_from) * ease((now - self.fade_at) / self.FADE)
         # selisih kecil dikejar pelan-pelan, bukan dilompati
         dt, self.prev = now - self.prev, now
         target = clock.now(now) + cfg.offset
@@ -537,6 +574,8 @@ class Notch(Gtk.Window):
             y = int(mid - cfg.size)
             self.queue_draw_area(0, y, cfg.width, math.ceil(mid + cfg.size + gap * 1.3) - y)
         self.drawn, self.fill = state, fill
+        if not moving:
+            self.warm(i)
         return True
 
     def rows(self):
@@ -555,13 +594,13 @@ class Notch(Gtk.Window):
         # jeda panjang: isian tidak perlu merayap sampai baris berikutnya
         return max(0.0, min(1.0, (self.cur - a) / max(0.1, min((b - a) * 0.88, 6))))
 
-    def text(self, cr, s, y, scale, dim, prog=None, size=1.0, fit=0.8):
-        """size: ukuran huruf terhadap cfg.size. fit: skala saat menghitung pemotongan."""
-        room = cfg.width - 2 * cfg.padding
-        full = prog is not None
-        if (s, full, size) not in self.layouts:
-            if len(self.layouts) > 40:
-                self.layouts.clear()
+    def layout(self, s, full, size, fit):
+        """[tata letak, lebar, tinggi, gambar siap tempel atau None]"""
+        key = s, full, size
+        if key not in self.layouts:
+            if len(self.layouts) > 120:
+                del self.layouts[next(iter(self.layouts))]      # yang paling lama
+            room = cfg.width - 2 * cfg.padding
             lay = Pango.Layout.new(self.pango)
             lay.set_text(s, -1)
             fd = Pango.FontDescription(cfg.font + ' Bold')
@@ -570,10 +609,67 @@ class Notch(Gtk.Window):
             if not full and lay.get_pixel_size()[0] * fit > room:
                 lay.set_width(int(room / fit * Pango.SCALE))
                 lay.set_ellipsize(Pango.EllipsizeMode.END)
-            self.layouts[s, full, size] = lay, *lay.get_pixel_size()
-        lay, lw, lh = self.layouts[s, full, size]
+            self.layouts[key] = [lay, *lay.get_pixel_size(), None]
+        return self.layouts[key]
+
+    def picture(self, item):
+        """Teks sebagai gambar. Saat animasi skalanya berubah terus; menempel gambar jauh lebih
+        ringan daripada membentuk ulang setiap huruf."""
+        if not item[3]:
+            lay, lw, lh, _ = item
+            k = self.get_scale_factor()
+            surf = cairo.ImageSurface(cairo.FORMAT_A8, (lw + 8) * k, (lh + 8) * k)
+            surf.set_device_scale(k, k)
+            cr = cairo.Context(surf)
+            cr.translate(4, 4)
+            PangoCairo.show_layout(cr, lay)
+            pat = cairo.SurfacePattern(surf)
+            pat.set_filter(cairo.FILTER_BILINEAR)
+            pat.set_matrix(cairo.Matrix(x0=4, y0=4))
+            item[3] = pat
+        return item[3]
+
+    def line(self, k):
+        return st['texts'][k] if k >= 0 else '♪' if cfg.title else '♪ ' + st['title']
+
+    def warm(self, i):
+        """Siapkan satu gambar untuk pergantian baris berikutnya, selagi tidak ada animasi."""
+        n = len(st['texts'])
+        if i + 1 >= n:
+            return
+        want = [(self.line(i + 1), True, 1.0), (self.line(i), True, 1.0)]
+        want += [(st['romaji'][k], True, 0.75) for k in (i, i + 1)
+                 if cfg.romaji and k >= 0 and st['romaji'][k]]
+        reach = self.reach()
+        want += [(self.line(k), False, 1.0) for k in range(max(-1, i - reach), min(n, i + reach + 2))]
+        for s, full, size in want:
+            item = self.layout(s, full, size, 0.8)
+            if not item[3]:
+                self.picture(item)
+                return
+
+    def reach(self):
+        """Berapa baris yang mungkin terlihat di atas dan di bawah baris aktif."""
+        return math.ceil((cfg.height - self.rows()[0]) / 2 / cfg.line_height) + 1
+
+    def text(self, cr, s, y, scale, dim, prog=None, size=1.0, fit=0.8):
+        """size: ukuran huruf terhadap cfg.size. fit: skala saat menghitung pemotongan."""
+        room = cfg.width - 2 * cfg.padding
+        full = prog is not None
+        item = self.layout(s, full, size, fit)
+        if not cfg.scroll and fit < 1:      # kecilkan agar muat; yang terlalu panjang tetap dipotong
+            whole = self.layout(s, True, size, fit)
+            shrink = room / max(1, whole[1])
+            if full or shrink >= self.SMALLEST:
+                item, scale = whole, min(scale, max(self.SMALLEST, shrink))
+        lay, lw, lh, _ = item
+        if self.moving:
+            pat = self.picture(item)
+            show = lambda: cr.mask(pat)
+        else:
+            show = lambda: PangoCairo.show_layout(cr, lay)
         x = (cfg.width - lw * scale) / 2
-        if full and lw * scale > room:      # baris panjang bergeser mengikuti isiannya
+        if full and lw * scale > room + 0.5:      # baris panjang bergeser mengikuti isiannya
             over = lw * scale - room
             x = cfg.padding - min(over, max(0, lw * scale * prog - room / 2))
         _, y1, _, y2 = cr.clip_extents()
@@ -585,16 +681,35 @@ class Notch(Gtk.Window):
         cr.translate(x, y - lh * scale / 2)
         cr.scale(scale, scale)
         cr.set_source_rgba(*dim)
-        PangoCairo.show_layout(cr, lay)
+        show()
         if prog:
             cr.rectangle(0, 0, lw * prog, lh)
             cr.clip()
             cr.set_source_rgba(1, 1, 1, dim[3])
             cr.move_to(0, 0)
-            PangoCairo.show_layout(cr, lay)
+            show()
         cr.restore()
 
     def on_draw(self, w, cr):
+        """Gambar di memori lalu tempel sekali. Menggambar huruf langsung lewat server X
+        bisa puluhan milidetik per bingkai, tergantung driver."""
+        k = self.get_scale_factor()
+        size = cfg.width * k, cfg.height * k
+        if not self.canvas or (self.canvas.get_width(), self.canvas.get_height()) != size:
+            self.canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, *size)
+            self.canvas.set_device_scale(k, k)
+        x1, y1, x2, y2 = cr.clip_extents()
+        mem = cairo.Context(self.canvas)
+        mem.rectangle(x1, y1, x2 - x1, y2 - y1)
+        mem.clip()
+        self.paint(mem)
+        self.canvas.flush()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_surface(self.canvas)
+        cr.paint()
+        return True
+
+    def paint(self, cr):
         W, H = cfg.width, cfg.height
         cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0, 0, 0, 0)
@@ -622,19 +737,19 @@ class Notch(Gtk.Window):
         cr.restore()
         if self.edit:
             self.pin_icon(cr)
+            self.gear_icon(cr)
         cr.restore()
         if faded:
             cr.pop_group_to_source()
             cr.paint_with_alpha(self.alpha)
-        return True
 
     def pin_icon(self, cr):
         cr.save()
         cr.translate(cfg.width - 26, 15)
         cr.arc(0, 0, 11, 0, 2 * math.pi)
-        cr.set_source_rgba(*((0.36, 0.42, 0.85, 1) if self.pinned else (0.25, 0.25, 0.3, 1)))
+        cr.set_source_rgba(*((0.36, 0.42, 0.85, 1) if cfg.pinned else (0.25, 0.25, 0.3, 1)))
         cr.fill()
-        if not self.pinned:
+        if not cfg.pinned:
             cr.rotate(math.pi / 4)
         cr.set_source_rgba(1, 1, 1, 1)
         cr.rectangle(-2.5, -6, 5, 6)
@@ -643,9 +758,28 @@ class Notch(Gtk.Window):
         cr.fill()
         cr.restore()
 
+    def gear_icon(self, cr):
+        cr.save()
+        cr.translate(cfg.width - 54, 15)
+        cr.arc(0, 0, 11, 0, 2 * math.pi)
+        cr.set_source_rgba(0.25, 0.25, 0.3, 1)
+        cr.fill()
+        cr.set_source_rgba(1, 1, 1, 1)
+        cr.set_line_width(2.6)
+        for n in range(8):
+            a = n * math.pi / 4
+            cr.move_to(4 * math.cos(a), 4 * math.sin(a))
+            cr.line_to(7 * math.cos(a), 7 * math.sin(a))
+        cr.stroke()
+        cr.arc(0, 0, 3.7, 0, 2 * math.pi)
+        cr.stroke()
+        cr.restore()
+
     def content(self, cr):
         W, H = cfg.width, cfg.height
         texts, romaji, idx = st['texts'], st['romaji'], st['idx']
+        t = (self.now - st['anim']) / cfg.anim
+        self.moving = bool(texts) and 0 <= t < 1
         if not texts:
             self.text(cr, '♪ ' + st['title'], H / 2 - 12, 1.0, (1, 1, 1, 1))
             self.text(cr, st['artist'], H / 2 + 14, 0.8, (0.62, 0.68, 0.95, 0.9))
@@ -657,17 +791,16 @@ class Notch(Gtk.Window):
             cr.rectangle(0, top, W, H - top)
             cr.clip()
         lh = cfg.line_height
-        t = min(1.0, max(0.0, (self.now - st['anim']) / cfg.anim))
-        shift = (1 - t) ** 3
+        shift = 1 - ease(t)
         # makin tinggi notch, makin banyak baris yang terlihat
         half = (H - top) / 2 / lh
         fade = min(0.45, 1 / (half + 0.9))
-        reach = math.ceil(half) + 1
+        reach = self.reach()
         for off in range(-reach, reach + 1):
             k = idx + off
             if not (0 <= k < len(texts) or k == -1):
                 continue
-            s = texts[k] if k >= 0 else '♪' if cfg.title else '♪ ' + st['title']
+            s = self.line(k)
             po = off + shift
             d = abs(po)
             alpha = max(0.0, 1.0 - fade * d)
@@ -695,24 +828,41 @@ def change(**new):
 
 
 def reconfigure():
-    global win
-    if cfg.pinned == win.pinned:
-        win.reconfigure()
-        return
-    old, win = win, Notch()     # jenis jendela tidak bisa diganti setelah dibuat
-    win.cur, win.prev = old.cur, old.prev
-    old.save_now()
-    if old.save_timer:
-        GLib.source_remove(old.save_timer)
-    old.destroy()
-    win.refresh()
+    win.reconfigure()
+    if settings:
+        settings.sync()
 
 
-def toggle_pin():
-    new = {'pinned': not cfg.pinned}
+def set_size(size):
+    """Ganti ukuran huruf; jarak baris ikut menyesuaikan."""
+    new = {'size': size, 'line_height': max(1, round(cfg.line_height * size / cfg.size))}
     change(**new)
-    save_config(new)
-    return False
+    return new
+
+
+def open_settings(when):
+    global settings
+
+    def closed(_):
+        global settings
+        settings = None
+
+    def put(k, v):
+        if k == 'size':
+            new = set_size(v)
+        else:
+            if k == 'width':
+                v = max(v, math.ceil(cfg.padding * 2) + 40)
+            elif k == 'padding':
+                v = min(v, (cfg.width - 40) // 2)
+            new = {k: v}
+            change(**new)
+        win.save_later(new)
+
+    if not settings:
+        settings = Pengaturan(lambda: vars(cfg), put, {k: v for k, (v, _) in SETTINGS.items()})
+        settings.connect('destroy', closed)
+    settings.present_with_time(when)
 
 
 def reload_config():
@@ -733,12 +883,14 @@ def config_changed(*_):
     pending = GLib.timeout_add(200, reload_config)
 
 
+sys.setswitchinterval(0.001)     # utas lain cepat memberi giliran ke animasi
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 # 4 = jangan antre; jawaban 1 = nama didapat, berarti belum ada notch lain
 if call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
         GLib.Variant('(su)', ('io.github.lirik_notch', 4)), '(u)')[0] != 1:
     sys.exit('lirik-notch sudah berjalan')
 Gtk.init(None)
+settings = None
 win = Notch()
 pending = 0
 # realpath: kalau config.toml berupa symlink, yang berubah adalah file tujuannya
