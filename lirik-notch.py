@@ -50,7 +50,7 @@ SETTINGS = {
     'x': (1095, bulat(-30000, 30000)),      # jarak dari kiri layar
     'y': (0, bulat(-30000, 30000)),         # jarak dari atas layar
     'width': (365, bulat(40, 10000)),
-    'height': (128, bulat(40, 10000)),
+    'height': (128, bulat(16, 10000)),
     'font': ('M PLUS 1 Code', teks),
     'size': (15, angka(1, 500)),            # ukuran huruf baris aktif (piksel)
     'offset': (0.0, angka(-600, 600)),      # naikkan jika lirik telat, turunkan jika mendahului
@@ -482,7 +482,7 @@ class Notch(Gtk.Window):
         if cfg.width - 68 <= x < cfg.width - 40 and y < 28:
             return 'gear'
         side = 'l' if x < self.EDGE else 'r' if x >= cfg.width - self.EDGE else ''
-        return side + ('b' if y >= cfg.height - self.EDGE else '')
+        return side + ('b' if y >= cfg.height - min(self.EDGE, cfg.height // 4) else '')
 
     def on_press(self, _, e):
         if e.type != Gdk.EventType.BUTTON_PRESS or e.button != 1:
@@ -520,7 +520,7 @@ class Notch(Gtk.Window):
             new['width'] = min(10000, max(least, w - dx))
             new['x'] = x + w - new['width']
         if 'b' in z:
-            new['height'] = min(10000, max(60, h + dy))
+            new['height'] = min(10000, max(20, h + dy))
         change(**new)
         self.save_later(new)
         return True
@@ -598,8 +598,10 @@ class Notch(Gtk.Window):
 
     def rows(self):
         """Batas atas daerah lirik, tempat romaji di bawah baris aktif, dan tengah baris aktif."""
-        top = round(cfg.size * 1.6) if cfg.title else 0
-        gap = cfg.size if cfg.romaji and any(st['romaji']) else 0
+        # notch pendek: judul lalu romaji mengalah supaya baris aktif tetap muat
+        top = round(cfg.size * 1.6) if cfg.title and cfg.height >= cfg.size * 3.1 else 0
+        roomy = cfg.height - top >= cfg.size * 2.2
+        gap = cfg.size if cfg.romaji and roomy and any(st['romaji']) else 0
         return top, gap, (top + cfg.height - gap) / 2
 
     def progress(self, k):
@@ -648,7 +650,7 @@ class Notch(Gtk.Window):
         return item[3]
 
     def line(self, k):
-        return st['texts'][k] if k >= 0 else '♪' if cfg.title else '♪ ' + st['title']
+        return st['texts'][k] if k >= 0 else '♪' if self.rows()[0] else '♪ ' + st['title']
 
     def warm(self, i):
         """Siapkan satu gambar untuk pergantian baris berikutnya, selagi tidak ada animasi."""
@@ -737,7 +739,7 @@ class Notch(Gtk.Window):
         if faded:
             cr.push_group()
         cr.save()
-        r = 20
+        r = min(20, W / 2, H / 2)
         cr.move_to(0, 0)
         cr.line_to(W, 0)
         cr.arc(W - r, H - r, r, 0, math.pi / 2)
@@ -761,9 +763,15 @@ class Notch(Gtk.Window):
             cr.pop_group_to_source()
             cr.paint_with_alpha(self.alpha)
 
+    def icon_place(self, cr, right):
+        """Pusat ikon, sekian piksel dari kanan; mengecil kalau notch pendek."""
+        cr.translate(cfg.width - right, min(15, cfg.height / 2))
+        k = min(1, (cfg.height / 2 - 1) / 11)
+        cr.scale(k, k)
+
     def pin_icon(self, cr):
         cr.save()
-        cr.translate(cfg.width - 26, 15)
+        self.icon_place(cr, 26)
         cr.arc(0, 0, 11, 0, 2 * math.pi)
         cr.set_source_rgba(*((0.36, 0.42, 0.85, 1) if cfg.pinned else (0.25, 0.25, 0.3, 1)))
         cr.fill()
@@ -778,7 +786,7 @@ class Notch(Gtk.Window):
 
     def gear_icon(self, cr):
         cr.save()
-        cr.translate(cfg.width - 54, 15)
+        self.icon_place(cr, 54)
         cr.arc(0, 0, 11, 0, 2 * math.pi)
         cr.set_source_rgba(0.25, 0.25, 0.3, 1)
         cr.fill()
@@ -798,13 +806,16 @@ class Notch(Gtk.Window):
         texts, romaji, idx = st['texts'], st['romaji'], st['idx']
         t = (self.now - st['anim']) / cfg.anim
         self.moving = bool(texts) and 0 <= t < 1
+        head = ' — '.join(x for x in (st['title'], st['artist']) if x)
+        if not texts and H < cfg.size * 3:
+            self.text(cr, '♪ ' + head, H / 2, 0.8, cfg.sung_color)
+            return
         if not texts:
             self.text(cr, '♪ ' + st['title'], H / 2 - 12, 1.0, cfg.sung_color)
             self.text(cr, st['artist'], H / 2 + 14, 0.8, cfg.title_color)
             return
         top, gap, mid = self.rows()
-        if cfg.title:
-            head = ' — '.join(x for x in (st['title'], st['artist']) if x)
+        if top:
             if cfg.title_background[3]:
                 cr.rectangle(0, 0, W, top)
                 cr.set_source_rgba(*cfg.title_background)
@@ -812,7 +823,7 @@ class Notch(Gtk.Window):
             self.text(cr, head, top / 2 + 2, 1.0, cfg.title_color, size=0.75, fit=1.0)
             cr.rectangle(0, top, W, H - top)
             cr.clip()
-        lh = cfg.line_height
+        lh = min(cfg.line_height, H - top)      # notch pendek: baris berikutnya langsung menyusul
         shift = 1 - ease(t)
         # makin tinggi notch, makin banyak baris yang terlihat
         half = (H - top) / 2 / lh

@@ -34,7 +34,7 @@ KOLOM = [[
         ('x', 'Dari kiri layar', 'angka', -30000, 30000, 1, 0),
         ('y', 'Dari atas layar', 'angka', -30000, 30000, 1, 0),
         ('width', 'Lebar', 'angka', 120, 10000, 5, 0),
-        ('height', 'Tinggi', 'angka', 60, 10000, 5, 0),
+        ('height', 'Tinggi', 'angka', 20, 10000, 1, 0),
     ]),
 ]]
 
@@ -141,6 +141,8 @@ class Pengaturan(Gtk.Window):
         """get(): nilai sekarang (dict). set_(nama, nilai): pakai dan simpan."""
         super().__init__(title='Pengaturan Lirik Notch')
         self.get, self.set_, self.busy = get, set_, False
+        # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
+        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
         self.set_resizable(False)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_icon_name('preferences-system')
@@ -155,10 +157,27 @@ class Pengaturan(Gtk.Window):
             kolom.pack_start(box, True, True, 0)
             self.isi_kolom(box, bagian)
         tombol = Gtk.Button(label='Kembalikan ke bawaan', margin_top=12)
-        tombol.connect('clicked', lambda _: [set_(k, v) for k, v in defaults.items()])
+        tombol.connect('clicked', self.tanya_bawaan, defaults)
         luar.pack_start(tombol, False, False, 0)
         self.sync()
         luar.show_all()
+
+    def tanya_bawaan(self, _, defaults):
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
+                              text='Kembalikan semua pengaturan ke bawaan?')
+        d.format_secondary_text('Warna, huruf, posisi, dan ukuran notch yang sudah Anda atur akan hilang.')
+        d.add_button('Batal', Gtk.ResponseType.CANCEL)
+        d.add_button('Kembalikan', Gtk.ResponseType.OK).get_style_context().add_class('destructive-action')
+        d.set_default_response(Gtk.ResponseType.CANCEL)
+
+        def jawab(_, jawaban):
+            d.destroy()
+            if jawaban == Gtk.ResponseType.OK:
+                for k, v in defaults.items():
+                    self.set_(k, v)
+
+        d.connect('response', jawab)
+        d.show()
 
     def isi_kolom(self, box, bagian):
         for judul, baris in bagian:
