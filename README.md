@@ -12,13 +12,15 @@ Python 3.11 or later is required, for example Linux Mint 22 or newer.
 
 ### With the .deb package
 
-Download `susur_…_all.deb` from the [releases page](https://github.com/madlest/susur-lyrics/releases). Also download `susur-romaji_…_all.deb` if you want romaji for Japanese lyrics that come without it. Then, in the download folder:
+Download `susur_…_all.deb` from the [releases page](https://github.com/madlest/susur-lyrics/releases). Also download `susur-romaji_…_all.deb` if you want romaji for Japanese lyrics that come without it. Double-click each file and choose "Install Package". The order doesn't matter.
+
+Or install them from a terminal in the download folder:
 
 ```
 sudo apt install ./susur*_all.deb
 ```
 
-Susur starts by itself from your next login. To use it right away, open "Susur" from the application menu. The package applies to every user on the computer. To update, delete the old `.deb` files from the download folder, download the new ones, and run the same command.
+Susur starts by itself from your next login. To use it right away, open "Susur" from the application menu. The package applies to every user on the computer. To update, delete the old `.deb` files from the download folder, download the new ones, and install them the same way.
 
 Did you install with `pasang.sh` before? The entries it created in your home folder take priority over the ones from the package, so the old copy would still open. Close Susur, then delete those entries:
 
@@ -121,7 +123,7 @@ If you installed the `.deb`:
 sudo apt purge susur
 ```
 
-This also removes `susur-romaji`. With `apt remove`, the autostart file stays in `/etc/xdg/autostart`, but it doesn't start anything.
+If you installed `susur-romaji`, remove it with `sudo apt purge susur-romaji`. With `apt remove susur`, the autostart file stays in `/etc/xdg/autostart`, but it doesn't start anything.
 
 If you installed with `pasang.sh`:
 

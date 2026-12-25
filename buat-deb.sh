@@ -3,10 +3,10 @@
 # dan tidak memasang apa pun. Naikkan versi di bawah sebelum membuat rilis baru.
 set -eu
 umask 022
-versi=0.2.0
-versi_romaji=2.3.0-1        # versi pykakasi, lalu nomor paketnya
+versi=0.2.1
+versi_romaji=2.3.0-2        # versi pykakasi, lalu nomor paketnya
 # tetap selama versi_romaji tetap, supaya nomor yang sama selalu berarti file yang sama
-tanggal_romaji=1798190283
+tanggal_romaji=1798190908
 pembuat='Madlest <46026019+madlest@users.noreply.github.com>'
 situs=https://github.com/madlest/susur-lyrics
 
@@ -143,13 +143,16 @@ jaconv 0.5.0, in /usr/share/susur/lib/jaconv
   License: MIT, see LICENSE.jaconv in this folder.
   Source:  https://pypi.org/project/jaconv/0.5.0/#files
 EOF
+# susur sengaja tidak masuk Depends: pemasang yang dibuka dengan klik dua kali menolak paket ini kalau
+# susur belum terpasang, padahal urutan memasangnya tidak penting
 kontrol susur-romaji "$versi_romaji" <<'EOF'
 Section: sound
 Priority: optional
-Depends: susur, python3-deprecated
+Depends: python3-deprecated
+Enhances: susur
 Description: romaji for Japanese lyrics in Susur
  Lets Susur write romaji for Japanese lyrics when the lyrics source does not
  provide it. Contains the pykakasi library (GPL-3.0-or-later) and the jaconv
- library (MIT).
+ library (MIT). Does nothing without the susur package.
 EOF
 bungkus susur-romaji "$versi_romaji"

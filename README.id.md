@@ -10,13 +10,15 @@ Butuh Python 3.11 ke atas, misalnya Linux Mint 22 atau yang lebih baru.
 
 ### Lewat paket .deb
 
-Unduh `susur_…_all.deb` dari [halaman rilis](https://github.com/madlest/susur-lyrics/releases). Unduh juga `susur-romaji_…_all.deb` kalau ingin romaji untuk lirik Jepang yang tidak menyertakannya. Lalu, di folder unduhannya:
+Unduh `susur_…_all.deb` dari [halaman rilis](https://github.com/madlest/susur-lyrics/releases). Unduh juga `susur-romaji_…_all.deb` kalau ingin romaji untuk lirik Jepang yang tidak menyertakannya. Klik dua kali tiap file, lalu pilih "Install Package" (atau "Pasang Paket"). Urutannya bebas.
+
+Atau lewat terminal, di folder unduhannya:
 
 ```
 sudo apt install ./susur*_all.deb
 ```
 
-Susur jalan sendiri mulai login berikutnya. Untuk langsung memakainya, buka "Susur" dari menu aplikasi. Paket ini berlaku untuk semua pengguna di komputer itu. Untuk memperbarui, hapus file `.deb` lama dari folder unduhan, unduh yang baru, dan jalankan perintah yang sama.
+Susur jalan sendiri mulai login berikutnya. Untuk langsung memakainya, buka "Susur" dari menu aplikasi. Paket ini berlaku untuk semua pengguna di komputer itu. Untuk memperbarui, hapus file `.deb` lama dari folder unduhan, unduh yang baru, dan pasang dengan cara yang sama.
 
 Pernah memasang dengan `pasang.sh`? Entri yang dibuatnya di folder home didahulukan daripada entri dari paket, jadi yang terbuka tetap salinan lama. Tutup Susur, lalu hapus entri itu:
 
@@ -121,7 +123,7 @@ Kalau dipasang lewat `.deb`:
 sudo apt purge susur
 ```
 
-`susur-romaji` ikut terhapus. Dengan `apt remove`, file autostart-nya tertinggal di `/etc/xdg/autostart`, tetapi tidak menjalankan apa pun.
+Kalau `susur-romaji` terpasang, hapus dengan `sudo apt purge susur-romaji`. Dengan `apt remove susur`, file autostart-nya tertinggal di `/etc/xdg/autostart`, tetapi tidak menjalankan apa pun.
 
 Kalau dipasang dengan `pasang.sh`:
 
