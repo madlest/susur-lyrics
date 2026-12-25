@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Notch lirik untuk Limusic (X11). Lirik dari lrclib.net."""
-import bisect, hashlib, json, math, os, re, signal, sys, threading, time, tomllib
+"""Notch lirik untuk Limusic (X11). Lirik dan romaji dari Limusic, cadangannya lrclib.net.
+
+Tahan Ctrl dengan kursor di atas notch untuk mengatur: tarik tepi kiri, kanan, atau bawah
+untuk mengubah ukuran, gulir untuk ukuran huruf, klik ikon pin untuk selalu di atas atau tidak.
+"""
+import bisect, hashlib, json, math, os, re, signal, sqlite3, subprocess, sys, threading, time, tomllib
 import urllib.error, urllib.parse, urllib.request
 from types import SimpleNamespace
 import gi
@@ -25,6 +29,10 @@ def angka(lo, hi):      # nan dan inf ikut tertolak oleh batasnya
     return lambda v: type(v) in (int, float) and lo <= v <= hi
 
 
+def saklar(v):
+    return type(v) is bool
+
+
 def warna(v):
     return isinstance(v, list) and len(v) == 4 and all(map(angka(0, 1), v))
 
@@ -35,7 +43,7 @@ SETTINGS = {
     'x': (1095, bulat(-30000, 30000)),      # jarak dari kiri layar
     'y': (0, bulat(-30000, 30000)),         # jarak dari atas layar
     'width': (365, bulat(40, 10000)),
-    'height': (100, bulat(40, 10000)),
+    'height': (128, bulat(40, 10000)),
     'font': ('M PLUS 1 Code', teks),
     'size': (15, angka(1, 500)),            # ukuran huruf baris aktif (piksel)
     'offset': (0.0, angka(-600, 600)),      # naikkan jika lirik telat, turunkan jika mendahului
@@ -44,6 +52,9 @@ SETTINGS = {
     'line_height': (29, angka(1, 1000)),    # jarak antar baris
     'anim': (0.30, angka(0.01, 10)),        # lama pergantian baris (detik)
     'padding': (18, angka(0, 5000)),        # jarak teks dari tepi kiri dan kanan
+    'title': (True, saklar),                # judul lagu di bagian atas notch
+    'romaji': (True, saklar),               # romaji dari Limusic di bawah baris aktif
+    'pinned': (True, saklar),               # selalu paling atas, juga di atas panel
 }
 
 
@@ -72,14 +83,46 @@ def load_config():
     return SimpleNamespace(**vals)
 
 
+def save_config(changes):
+    """Tulis nilai angka atau saklar ke config.toml tanpa membuang komentar dan isi lain."""
+    path = os.path.realpath(CONFIG)
+    try:
+        raw = ''
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as h:
+                raw = h.read()
+        # hanya bagian sebelum tabel pertama; kunci di dalam tabel bukan milik kita
+        m = re.search(r'(?m)^\s*\[', raw)
+        raw, tail = (raw[:m.start()], raw[m.start():]) if m else (raw, '')
+        for k, v in changes.items():
+            v = str(v).lower() if type(v) is bool else repr(v)
+            raw, n = re.subn(rf'(?m)^(\s*{k}\s*=\s*)[^#\n]*?(\s*(?:#.*)?)$',
+                             lambda m: m[1] + v + m[2], raw, count=1)
+            if not n:
+                raw += ('\n' if raw and not raw.endswith('\n') else '') + f'{k} = {v}\n'
+        raw += tail
+        data = tomllib.loads(raw)
+        if any(data.get(k) != v for k, v in changes.items()):
+            raise ValueError('susunan file tidak dikenali')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + '.tmp', 'w', encoding='utf-8') as h:
+            h.write(raw)
+        os.replace(path + '.tmp', path)
+    except (OSError, ValueError) as e:
+        print('config.toml tidak bisa disimpan:', e, file=sys.stderr)
+
+
 cfg = load_config()     # selalu diganti utuh, jadi aman dibaca dari utas watch()
 CACHE = os.path.expanduser('~/.cache/conky-lirik')
 os.makedirs(CACHE, exist_ok=True)
+LIMUSIC_DB = os.path.expanduser('~/.local/share/com.limusic.desktop/limusic.sqlite')
+ROMAJI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'romaji.py')
+KANA = re.compile('[\u3041-\u3096\u30a1-\u30fa]')     # pembeda lagu Jepang dari Mandarin
 LRC = re.compile(r'((?:\[\d+:\d+(?:\.\d+)?\])+)(.*)')
 TAG = re.compile(r'\[(\d+):(\d+(?:\.\d+)?)\]')
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 st = dict(status='', name=None, key=None, artist='', title='',
-          times=[], texts=[], idx=-1, anim=0.0)
+          times=[], texts=[], romaji=[], idx=-1, anim=0.0)
 
 
 def call(dest, path, iface, method, args, rtype):
@@ -107,7 +150,47 @@ def parse(raw):
             for a, b in TAG.findall(m.group(1)):
                 rows.append((int(a) * 60 + float(b), m.group(2).strip() or '♪'))
     rows.sort(key=lambda r: r[0])
-    return [r[0] for r in rows], [r[1] for r in rows]
+    return [r[0] for r in rows], [r[1] for r in rows], [''] * len(rows)
+
+
+def limusic_lyrics(artist, title, dur):
+    """Lirik yang disimpan Limusic: (waktu, teks, romaji), atau None kalau belum ada."""
+    if not os.path.exists(LIMUSIC_DB):
+        return None
+    db = sqlite3.connect('file:' + urllib.parse.quote(LIMUSIC_DB) + '?mode=ro', uri=True, timeout=1)
+    try:
+        # MPRIS tidak memberi id lagu, jadi dicari lewat antrean putar
+        rows = db.execute('''
+            SELECT e.value ->> 'video_id', e.value ->> 'artists',
+                   e.value ->> 'duration',
+                   e.key = (SELECT value ->> 'current' FROM settings WHERE key = 'queue_index')
+            FROM settings s, json_each(s.value, '$.items') e
+            WHERE s.key = 'queue_json' AND e.value ->> 'title' = ?''', (title,)).fetchall()
+        best = None
+        for vid, a, d, cur in rows:
+            secs = 0
+            for part in (d or '0').split(':'):
+                secs = secs * 60 + int(part)
+            rank = ((a or '') == artist, abs(secs - dur) <= 2, bool(cur))
+            if best is None or rank > best[0]:
+                best = rank, vid
+        row = best and db.execute('SELECT lyrics FROM lyrics_cache WHERE video_id = ?',
+                                  (best[1],)).fetchone()
+    finally:
+        db.close()
+    if not row or not row[0]:
+        return None
+    data = json.loads(row[0])
+    if not data.get('synced'):
+        return None
+    lines = sorted((x for x in data['lines'] if x.get('time_ms') is not None),
+                   key=lambda x: x['time_ms'])
+    if not lines:
+        return None
+    texts = [x['text'].strip() or '♪' for x in lines]
+    roman = [(x.get('romanized') or '').strip() for x in lines]
+    return ([x['time_ms'] / 1000 for x in lines], texts,
+            ['' if r.lower() == t.lower() else r for r, t in zip(roman, texts)])
 
 
 def get_json(path, **q):
@@ -131,7 +214,44 @@ def download(artist, title, album, dur):
     return hits[0]['syncedLyrics'] if hits else ''
 
 
-def fetch(key, *track):
+def fetch(key, artist, title, album, dur):
+    """Limusic dulu. Ia bisa baru menyimpan lirik setelah lagu mulai, jadi dicek beberapa kali."""
+    shown = None
+    for n, wait in enumerate((0, 1.5, 3, 5, 10)):
+        time.sleep(wait)
+        if st['key'] != key:
+            return
+        try:
+            got = limusic_lyrics(artist, title, dur)
+        except (sqlite3.Error, ValueError, KeyError, TypeError, AttributeError) as e:
+            print('Gagal membaca lirik Limusic:', e, file=sys.stderr)
+            got = None
+        if not got and n == 0:
+            got = parse(lrclib(key, artist, title, album, dur))
+        if got and got[0] and got != shown:
+            shown = got
+            GLib.idle_add(apply, key, got)
+            if cfg.romaji and not any(got[2]) and any(map(KANA.search, got[1])):
+                roman = make_romaji(got[1])
+                if roman:
+                    GLib.idle_add(apply, key, (got[0], got[1], roman))
+
+
+def make_romaji(texts):
+    """Romaji buatan sendiri, di proses terpisah supaya animasi tidak tertahan."""
+    try:
+        r = subprocess.run(['nice', sys.executable, ROMAJI], input=json.dumps(texts),
+                           capture_output=True, text=True, timeout=30, check=True)
+        roman = json.loads(r.stdout)
+        return roman if len(roman) == len(texts) else None
+    except subprocess.CalledProcessError as e:
+        print('Gagal membuat romaji:', e.stderr.strip()[-200:], file=sys.stderr)
+    except (OSError, subprocess.TimeoutExpired, ValueError) as e:
+        print('Gagal membuat romaji:', e, file=sys.stderr)
+    return None
+
+
+def lrclib(key, *track):
     f = os.path.join(CACHE, key + '.lrc')
     raw = ''
     try:
@@ -145,13 +265,12 @@ def fetch(key, *track):
                     h.write(raw)
     except Exception as e:
         print('Gagal mengambil lirik:', e, file=sys.stderr)
-    GLib.idle_add(apply, key, raw)
+    return raw
 
 
-def apply(key, raw):
+def apply(key, got):
     if st['key'] == key:
-        st['times'], st['texts'] = parse(raw)
-        st['idx'] = -1
+        st['times'], st['texts'], st['romaji'] = got
     return False
 
 
@@ -207,7 +326,7 @@ def watch():
         except GLib.Error as e:
             print('MPRIS:', e.message, file=sys.stderr)
             last = 0.0
-        time.sleep(0.1 if info and info[0] == 'Playing' else 0.4)
+        time.sleep(0.1 if info and info[0] == 'Playing' else 0.4 if name else 1.0)
 
 
 def update(info, pos, when):
@@ -223,7 +342,8 @@ def update(info, pos, when):
             clock.reset()
         st['status'] = status
         if key != st['key']:
-            st.update(key=key, artist=artist, title=title, times=[], texts=[], idx=-1)
+            st.update(key=key, artist=artist, title=title,
+                      times=[], texts=[], romaji=[], idx=-1)
             threading.Thread(target=fetch, args=(key, artist, title, album, dur), daemon=True).start()
         if status == 'Playing':
             clock.feed(pos, when)
@@ -232,41 +352,169 @@ def update(info, pos, when):
 
 
 class Notch(Gtk.Window):
+    EDGE = 12       # lebar daerah tarik di tepi, saat mode atur
+    CURSORS = {'l': 'ew-resize', 'r': 'ew-resize', 'b': 'ns-resize',
+               'lb': 'nesw-resize', 'rb': 'nwse-resize', 'pin': 'pointer', '': 'default'}
+
     def __init__(self):
-        super().__init__(type=Gtk.WindowType.POPUP)   # POPUP: tampil di atas panel
+        # POPUP: tampil di atas panel. TOPLEVEL: ditumpuk biasa, bisa tertutup jendela lain
+        self.pinned = cfg.pinned
+        super().__init__(type=Gtk.WindowType.POPUP if self.pinned else Gtk.WindowType.TOPLEVEL)
+        self.set_title('lirik-notch')
         self.set_default_size(cfg.width, cfg.height)
         self.set_app_paintable(True)
         self.set_accept_focus(False)
+        if not self.pinned:
+            self.set_decorated(False)
+            self.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+            self.set_skip_taskbar_hint(True)
+            self.set_skip_pager_hint(True)
+            self.stick()
         vis = self.get_screen().get_rgba_visual()
         if vis:
             self.set_visual(vis)
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
+                        Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.SCROLL_MASK)
         self.connect('draw', self.on_draw)
         self.connect('realize', lambda w: w.input_shape_combine_region(cairo.Region()))
+        self.connect('button-press-event', self.on_press)
+        self.connect('button-release-event', self.on_release)
+        self.connect('motion-notify-event', self.on_motion)
+        self.connect('scroll-event', self.on_scroll)
         self.cur, self.alpha = 0.0, 1.0
+        self.edit, self.drag, self.cursor = False, None, None
+        self.inside, self.frame = False, 0
+        self.unsaved, self.save_timer = {}, 0
         self.pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
-        self.move(cfg.x, cfg.y)
-        self.prev, self.layouts = 0.0, {}
+        self.root = self.get_screen().get_root_window()
+        # tanpa hinting, huruf bisa bergerak di sela piksel dan tidak bergetar saat bergeser
+        opts = cairo.FontOptions()
+        opts.set_hint_style(cairo.HINT_STYLE_NONE)
+        opts.set_hint_metrics(cairo.HINT_METRICS_OFF)
+        self.pango = self.create_pango_context()
+        PangoCairo.context_set_font_options(self.pango, opts)
+        self.pango.set_round_glyph_positions(False)
+        self.now = self.prev = 0.0
+        self.layouts, self.drawn, self.fill = {}, None, 0
+        self.place()
         self.add_tick_callback(self.tick)     # mengikuti refresh layar
+
+    def place(self):
+        self.x, self.y = cfg.x, cfg.y
+        if not self.pinned:     # jendela biasa tidak bisa berada di atas panel
+            area = Gdk.Display.get_default().get_monitor_at_point(cfg.x, cfg.y).get_workarea()
+            self.y = max(self.y, area.y)
+        self.move(self.x, self.y)
 
     def reconfigure(self):
         self.layouts.clear()
+        self.drawn = None
         self.resize(cfg.width, cfg.height)
-        self.move(cfg.x, cfg.y)
+        self.place()
         self.queue_draw()
 
     def refresh(self):
         playing = st['status'] == 'Playing'
         if playing and not self.get_visible():
             self.show()
-            self.move(cfg.x, cfg.y)
-        elif not playing:
+            self.place()
+        elif not playing and self.get_visible():
+            self.set_edit(False)
             self.hide()
 
-    def tick(self, *_):
-        _, px, py = self.pointer.get_position()
-        inside = cfg.x <= px < cfg.x + cfg.width and cfg.y <= py < cfg.y + cfg.height
-        self.alpha += ((cfg.hover_alpha if inside else 1.0) - self.alpha) * 0.25
-        now = time.monotonic()
+    # ---------- mode atur (Ctrl) ----------
+    def set_edit(self, on):
+        if on == self.edit:
+            return
+        self.edit = on
+        if not on:
+            self.drag = None
+        # di luar mode atur semua klik tembus ke jendela di bawahnya
+        self.input_shape_combine_region(None if on else cairo.Region())
+
+    def zone(self, x, y):
+        if cfg.width - 40 <= x < cfg.width - self.EDGE and y < 28:
+            return 'pin'
+        side = 'l' if x < self.EDGE else 'r' if x >= cfg.width - self.EDGE else ''
+        return side + ('b' if y >= cfg.height - self.EDGE else '')
+
+    def on_press(self, _, e):
+        if e.type != Gdk.EventType.BUTTON_PRESS or e.button != 1:
+            return True
+        z = self.zone(e.x, e.y)
+        if z == 'pin':
+            GLib.idle_add(toggle_pin)
+        elif z:
+            self.drag = z, e.x_root, e.y_root, cfg.x, cfg.width, cfg.height
+        return True
+
+    def on_motion(self, _, e):
+        if not self.drag:
+            z = self.zone(e.x, e.y)
+            if z != self.cursor:
+                self.cursor = z
+                self.get_window().set_cursor(
+                    Gdk.Cursor.new_from_name(self.get_display(), self.CURSORS[z]))
+            return True
+        z, x0, y0, x, w, h = self.drag
+        dx, dy = round(e.x_root - x0), round(e.y_root - y0)
+        least = max(120, math.ceil(cfg.padding * 2) + 40)
+        new = {}
+        if 'r' in z:
+            new['width'] = min(10000, max(least, w + dx))
+        if 'l' in z:
+            new['width'] = min(10000, max(least, w - dx))
+            new['x'] = x + w - new['width']
+        if 'b' in z:
+            new['height'] = min(10000, max(60, h + dy))
+        change(**new)
+        self.save_later(new)
+        return True
+
+    def on_release(self, _, e):
+        if e.button == 1:
+            self.drag = None
+        return True
+
+    def on_scroll(self, _, e):
+        step = {Gdk.ScrollDirection.UP: 1, Gdk.ScrollDirection.DOWN: -1}.get(e.direction, 0)
+        size = min(60, max(8, cfg.size + step))
+        if step and size != cfg.size:
+            new = {'size': size, 'line_height': max(1, round(cfg.line_height * size / cfg.size))}
+            change(**new)
+            self.save_later(new)
+        return True
+
+    def save_later(self, new):
+        self.unsaved.update(new)
+        if self.save_timer:
+            GLib.source_remove(self.save_timer)
+        self.save_timer = GLib.timeout_add(500, self.save_now)
+
+    def save_now(self):
+        self.save_timer = 0
+        if self.drag:       # masih ditarik
+            self.save_later({})
+        elif self.unsaved:
+            save_config(self.unsaved)
+            self.unsaved = {}
+        return False
+
+    # ---------- gambar ----------
+    def tick(self, _, frames):
+        self.frame += 1
+        if self.inside or self.frame % 3 == 0:      # bertanya ke server X itu lambat
+            _, px, py, mods = self.root.get_device_position(self.pointer)
+            self.inside = self.x <= px < self.x + cfg.width and self.y <= py < self.y + cfg.height
+            ctrl = bool(mods & Gdk.ModifierType.CONTROL_MASK)
+            self.set_edit(bool(self.drag) or (self.inside and ctrl))
+        inside = self.inside
+        goal = cfg.hover_alpha if inside and not self.edit else 1.0
+        self.alpha += (goal - self.alpha) * 0.25
+        if abs(goal - self.alpha) < 0.004:
+            self.alpha = goal
+        # waktu bingkai layar lebih rata daripada waktu saat fungsi ini kebetulan dipanggil
+        now = self.now = frames.get_frame_time() / 1e6
         # selisih kecil dikejar pelan-pelan, bukan dilompati
         dt, self.prev = now - self.prev, now
         target = clock.now(now) + cfg.offset
@@ -278,28 +526,59 @@ class Notch(Gtk.Window):
         i = bisect.bisect_right(st['times'], self.cur) - 1
         if i != st['idx']:
             st['idx'], st['anim'] = i, now
-        self.queue_draw()
+        # gambar ulang hanya kalau ada yang berubah
+        moving = now if now - st['anim'] < cfg.anim + 0.05 else 0
+        fill = round(self.progress(i) * cfg.width * 8)
+        state = (i, moving, self.alpha, self.edit, st['title'], st['artist'], id(st['texts']))
+        if state != self.drawn:
+            self.queue_draw()
+        elif fill != self.fill:     # hanya isian yang maju: cukup jalur baris aktif
+            _, gap, mid = self.rows()
+            y = int(mid - cfg.size)
+            self.queue_draw_area(0, y, cfg.width, math.ceil(mid + cfg.size + gap * 1.3) - y)
+        self.drawn, self.fill = state, fill
         return True
 
-    def text(self, cr, s, y, scale, dim, prog=None):
+    def rows(self):
+        """Batas atas daerah lirik, tempat romaji di bawah baris aktif, dan tengah baris aktif."""
+        top = round(cfg.size * 1.6) if cfg.title else 0
+        gap = cfg.size if cfg.romaji and any(st['romaji']) else 0
+        return top, gap, (top + cfg.height - gap) / 2
+
+    def progress(self, k):
+        """Seberapa jauh baris k sudah dinyanyikan, 0 sampai 1."""
+        times = st['times']
+        if not times:
+            return 0.0
+        a = times[k] if k >= 0 else 0
+        b = times[k + 1] if k + 1 < len(times) else a + 4
+        # jeda panjang: isian tidak perlu merayap sampai baris berikutnya
+        return max(0.0, min(1.0, (self.cur - a) / max(0.1, min((b - a) * 0.88, 6))))
+
+    def text(self, cr, s, y, scale, dim, prog=None, size=1.0, fit=0.8):
+        """size: ukuran huruf terhadap cfg.size. fit: skala saat menghitung pemotongan."""
         room = cfg.width - 2 * cfg.padding
         full = prog is not None
-        if (s, full) not in self.layouts:
+        if (s, full, size) not in self.layouts:
             if len(self.layouts) > 40:
                 self.layouts.clear()
-            lay = self.create_pango_layout(s)
+            lay = Pango.Layout.new(self.pango)
+            lay.set_text(s, -1)
             fd = Pango.FontDescription(cfg.font + ' Bold')
-            fd.set_absolute_size(cfg.size * Pango.SCALE)
+            fd.set_absolute_size(cfg.size * size * Pango.SCALE)
             lay.set_font_description(fd)
-            if not full and lay.get_pixel_size()[0] * 0.8 > room:
-                lay.set_width(int(room / 0.8 * Pango.SCALE))
+            if not full and lay.get_pixel_size()[0] * fit > room:
+                lay.set_width(int(room / fit * Pango.SCALE))
                 lay.set_ellipsize(Pango.EllipsizeMode.END)
-            self.layouts[s, full] = lay, *lay.get_pixel_size()
-        lay, lw, lh = self.layouts[s, full]
+            self.layouts[s, full, size] = lay, *lay.get_pixel_size()
+        lay, lw, lh = self.layouts[s, full, size]
         x = (cfg.width - lw * scale) / 2
         if full and lw * scale > room:      # baris panjang bergeser mengikuti isiannya
             over = lw * scale - room
             x = cfg.padding - min(over, max(0, lw * scale * prog - room / 2))
+        _, y1, _, y2 = cr.clip_extents()
+        if y + lh * scale / 2 < y1 or y - lh * scale / 2 > y2:
+            return      # di luar bagian yang digambar ulang
         cr.save()
         cr.rectangle(cfg.padding - 4, 0, room + 8, cfg.height)
         cr.clip()
@@ -310,55 +589,130 @@ class Notch(Gtk.Window):
         if prog:
             cr.rectangle(0, 0, lw * prog, lh)
             cr.clip()
-            cr.set_source_rgba(1, 1, 1, 1)
+            cr.set_source_rgba(1, 1, 1, dim[3])
             cr.move_to(0, 0)
             PangoCairo.show_layout(cr, lay)
         cr.restore()
 
     def on_draw(self, w, cr):
+        W, H = cfg.width, cfg.height
         cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0, 0, 0, 0)
         cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
-        cr.push_group()
+        faded = self.alpha < 1      # lapisan tambahan hanya perlu saat memudar
+        if faded:
+            cr.push_group()
+        cr.save()
         r = 20
         cr.move_to(0, 0)
-        cr.line_to(cfg.width, 0)
-        cr.arc(cfg.width - r, cfg.height - r, r, 0, math.pi / 2)
-        cr.arc(r, cfg.height - r, r, math.pi / 2, math.pi)
+        cr.line_to(W, 0)
+        cr.arc(W - r, H - r, r, 0, math.pi / 2)
+        cr.arc(r, H - r, r, math.pi / 2, math.pi)
         cr.close_path()
         cr.set_source_rgba(*cfg.background)
         cr.fill_preserve()
+        if self.edit:
+            cr.set_source_rgba(0.62, 0.68, 0.95, 0.9)
+            cr.set_line_width(3)
+            cr.stroke_preserve()
         cr.clip()
+        cr.save()
         self.content(cr)
-        cr.pop_group_to_source()
-        cr.paint_with_alpha(self.alpha)
+        cr.restore()
+        if self.edit:
+            self.pin_icon(cr)
+        cr.restore()
+        if faded:
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(self.alpha)
         return True
 
+    def pin_icon(self, cr):
+        cr.save()
+        cr.translate(cfg.width - 26, 15)
+        cr.arc(0, 0, 11, 0, 2 * math.pi)
+        cr.set_source_rgba(*((0.36, 0.42, 0.85, 1) if self.pinned else (0.25, 0.25, 0.3, 1)))
+        cr.fill()
+        if not self.pinned:
+            cr.rotate(math.pi / 4)
+        cr.set_source_rgba(1, 1, 1, 1)
+        cr.rectangle(-2.5, -6, 5, 6)
+        cr.rectangle(-4.5, 0, 9, 1.8)
+        cr.rectangle(-0.6, 1.8, 1.2, 5)
+        cr.fill()
+        cr.restore()
+
     def content(self, cr):
-        times, texts, idx = st['times'], st['texts'], st['idx']
-        if not times:
-            self.text(cr, '♪ ' + st['title'], cfg.height / 2 - 12, 1.0, (1, 1, 1, 1))
-            self.text(cr, st['artist'], cfg.height / 2 + 14, 0.8, (0.62, 0.68, 0.95, 0.9))
+        W, H = cfg.width, cfg.height
+        texts, romaji, idx = st['texts'], st['romaji'], st['idx']
+        if not texts:
+            self.text(cr, '♪ ' + st['title'], H / 2 - 12, 1.0, (1, 1, 1, 1))
+            self.text(cr, st['artist'], H / 2 + 14, 0.8, (0.62, 0.68, 0.95, 0.9))
             return
-        t = min(1.0, (time.monotonic() - st['anim']) / cfg.anim)
+        top, gap, mid = self.rows()
+        if cfg.title:
+            head = ' — '.join(x for x in (st['title'], st['artist']) if x)
+            self.text(cr, head, top / 2 + 2, 1.0, (0.62, 0.68, 0.95, 0.9), size=0.75, fit=1.0)
+            cr.rectangle(0, top, W, H - top)
+            cr.clip()
+        lh = cfg.line_height
+        t = min(1.0, max(0.0, (self.now - st['anim']) / cfg.anim))
         shift = (1 - t) ** 3
-        for off in (-2, -1, 0, 1, 2):
+        # makin tinggi notch, makin banyak baris yang terlihat
+        half = (H - top) / 2 / lh
+        fade = min(0.45, 1 / (half + 0.9))
+        reach = math.ceil(half) + 1
+        for off in range(-reach, reach + 1):
             k = idx + off
             if not (0 <= k < len(texts) or k == -1):
                 continue
-            s = '♪ ' + st['title'] if k == -1 else texts[k]
+            s = texts[k] if k >= 0 else '♪' if cfg.title else '♪ ' + st['title']
             po = off + shift
             d = abs(po)
-            alpha = max(0.0, 1.0 - 0.45 * d)
-            prog = None
-            if off == 0:
-                a = times[k] if k >= 0 else 0
-                b = times[k + 1] if k + 1 < len(times) else a + 4
-                # jeda panjang: isian tidak perlu merayap sampai baris berikutnya
-                prog = max(0.0, min(1.0, (self.cur - a) / max(0.1, min((b - a) * 0.88, 6))))
-            self.text(cr, s, cfg.height / 2 + po * cfg.line_height, 1.0 - 0.2 * min(d, 1.0),
-                      (0.55, 0.61, 0.9, alpha), prog)
+            alpha = max(0.0, 1.0 - fade * d)
+            y = mid + po * lh + gap * max(0.0, min(1.0, po))
+            if off:     # memudar di tepi, tidak terpotong separuh huruf
+                alpha *= max(0.0, min(1.0, min(y - top, H - y) / (cfg.size * 0.6)))
+            if not alpha:
+                continue
+            scale = 1.0 - 0.2 * min(d, 1.0)
+            prog = self.progress(k) if off == 0 else None
+            leaving = off == -1 and shift > 0.01     # baris lama memudar, tidak langsung padam
+            self.text(cr, s, y, scale, (0.55, 0.61, 0.9, alpha * (1 - shift if leaving else 1)), prog)
+            if leaving:
+                self.text(cr, s, y, scale, (0.55, 0.61, 0.9, alpha * shift), 1.0)
+            if gap and k >= 0 and romaji[k] and d < 1:
+                self.text(cr, romaji[k], y + (lh + gap) * 0.41 * scale, scale,
+                          (0.55, 0.61, 0.9, 1 - d), 1.0 if off < 0 else prog or 0.0, size=0.75)
+
+
+def change(**new):
+    """Ganti sebagian pengaturan sekarang juga."""
+    global cfg
+    cfg = SimpleNamespace(**{**vars(cfg), **new})
+    reconfigure()
+
+
+def reconfigure():
+    global win
+    if cfg.pinned == win.pinned:
+        win.reconfigure()
+        return
+    old, win = win, Notch()     # jenis jendela tidak bisa diganti setelah dibuat
+    win.cur, win.prev = old.cur, old.prev
+    old.save_now()
+    if old.save_timer:
+        GLib.source_remove(old.save_timer)
+    old.destroy()
+    win.refresh()
+
+
+def toggle_pin():
+    new = {'pinned': not cfg.pinned}
+    change(**new)
+    save_config(new)
+    return False
 
 
 def reload_config():
@@ -367,7 +721,7 @@ def reload_config():
     new = load_config()
     if new != cfg:
         cfg = new
-        win.reconfigure()
+        reconfigure()
     return False
 
 
@@ -380,6 +734,10 @@ def config_changed(*_):
 
 
 signal.signal(signal.SIGINT, signal.SIG_DFL)
+# 4 = jangan antre; jawaban 1 = nama didapat, berarti belum ada notch lain
+if call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
+        GLib.Variant('(su)', ('io.github.lirik_notch', 4)), '(u)')[0] != 1:
+    sys.exit('lirik-notch sudah berjalan')
 Gtk.init(None)
 win = Notch()
 pending = 0
