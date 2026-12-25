@@ -136,6 +136,8 @@ Dicari berurutan:
 3. Folder lirik Anda, kalau dipilih di halaman "Layanan lirik". Nama filenya `Artis - Judul.lrc`.
 4. Layanan di internet. [LRCLIB](https://lrclib.net), LyricsPlus, Unison, Netease, QQ Music, dan Kugou, semuanya menyala secara bawaan. Masing-masing bisa dimatikan dan diurutkan. Kalau Anda sudah memakai Susur sebelum versi 0.5.1, pilihan lama Anda tidak diubah.
 
+Kalau lagunya punya waktu per kata, warna liriknya mengikuti tiap kata yang dinyanyikan. Waktu itu hanya ada di Limusic dan LyricsPlus, jadi LyricsPlus, kalau menyala, ditanya lebih dulu daripada layanan lain. Ini bisa dimatikan lewat "Utamakan lirik per kata" di halaman "Layanan lirik".
+
 Server lain yang kompatibel dengan LRCLIB bisa ditambahkan di halaman yang sama. Alamatnya harus `https`, kecuali server di komputer sendiri.
 
 Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul.mp3`. Siaran radio, rekaman di atas satu jam, dan video tanpa tag artis tidak dicari, supaya nama video pribadi tidak terkirim. Liriknya tetap bisa dicari dengan tombol di halaman "Lagu ini".

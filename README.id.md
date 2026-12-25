@@ -16,14 +16,16 @@
 
 </div>
 
-Lirik berjalan di tepi layar, mengikuti lagu yang sedang diputar. Notch-nya muncul saat musik mulai dan hilang saat dijeda. Klik menembus notch ke jendela di bawahnya.
+Lirik berjalan di tepi layar, mengikuti lagu yang sedang diputar. Notch-nya muncul saat musik mulai dan hilang saat dijeda. Notch memudar saat kursor berada di atasnya, dan klik menembus ke jendela di bawahnya.
 
 Namanya dari kata *susur*, bergerak di sepanjang tepi, karena notch-nya bisa digeser menyusuri sisi layar mana pun.
 
-- Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS
+- Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS (Linux) atau kontrol media sistem (Windows)
+- Warna lirik mengikuti tiap kata yang dinyanyikan, untuk lagu yang punya waktu per kata
 - Romaji, pinyin, dan romanisasi Korea di bawah lirik aslinya
 - Gaya siap pakai, atau atur sendiri warna, huruf, dan ukurannya
 - Jumlah baris lirik bisa diatur, sampai satu baris saja
+- Visualizer kecil di belakang lirik, kalau dinyalakan (hanya di Linux)
 - Lirik yang salah bisa diganti atau digeser waktunya untuk tiap lagu
 
 **Berjalan di** Linux (dibuat dan diuji di Linux Mint; distro lain seharusnya bisa) dan Windows 10/11 (percobaan). Dukungan [Wayland](docs/guide.id.md#di-wayland-percobaan) masih percobaan.
@@ -83,6 +85,6 @@ Pemasang Windows belum bertanda tangan digital. File resmi hanya ada di [halaman
 
 ## Tentang proyek ini
 
-Penampil lirik sudah banyak, dan Susur memang tidak unik. Ini proyek pribadi yang dibuat dengan cara *vibe coding*: kodenya ditulis oleh AI (Claude) dari arahan dan percobaan saya, dan baru dicoba di satu komputer.
+Penampil lirik sudah banyak, dan Susur memang tidak unik. Ini proyek pribadi yang dibuat dengan cara *vibe coding*: kodenya ditulis oleh AI (Claude) dari arahan dan percobaan saya, dan baru dicoba di beberapa komputer.
 
 Silakan disalin, diubah, atau ditulis ulang. Lisensinya [MIT](LICENSE); paket `susur-romaji` memuat `pykakasi`, yang lisensinya GPL-3.0-or-later dan kode sumbernya dilampirkan di halaman rilis; `susur-sudachi` memuat Sudachi, yang lisensinya Apache-2.0.

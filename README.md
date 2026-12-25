@@ -16,14 +16,16 @@ English · [Bahasa Indonesia](README.id.md)
 
 </div>
 
-Synced lyrics on the edge of your screen, following the song that is playing. The notch appears when the music starts and disappears when you pause. Clicks pass through it to the window underneath.
+Synced lyrics on the edge of your screen, following the song that is playing. The notch appears when the music starts and disappears when you pause. It fades when your pointer is over it, and clicks pass through to the window underneath.
 
 *Susur* is Indonesian for moving along an edge, which is what the notch does: you can slide it along any side of the screen.
 
-- Works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS
+- Works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS (Linux) or the system media controls (Windows)
+- The color follows each word as it is sung, for songs that have word timing
 - Romaji, pinyin, and Korean romanization below the original lyrics
 - Ready-made styles, or set your own colors, fonts, and size
 - As many or as few lines as you like, down to a single one
+- An optional small visualizer behind the lyrics (Linux only)
 - Wrong lyrics can be replaced or shifted in time, song by song
 
 **Runs on** Linux (made and tested on Linux Mint; other distributions should work) and Windows 10/11 (experimental). [Wayland](docs/guide.md#on-wayland-experimental) support is experimental.
@@ -83,6 +85,6 @@ The Windows installers are not signed yet. Official files are only on the [relea
 
 ## About this project
 
-There are plenty of lyrics viewers already, and Susur doesn't do anything unique. It is a personal, vibe-coded project: the code was written by an AI (Claude), based on my directions and testing, and it has only been tried on one computer.
+There are plenty of lyrics viewers already, and Susur doesn't do anything unique. It is a personal, vibe-coded project: the code was written by an AI (Claude), based on my directions and testing, and it has only been tried on a couple of computers.
 
 Feel free to copy it, change it, or rewrite it. It is under the [MIT license](LICENSE); the `susur-romaji` package contains `pykakasi`, which is under GPL-3.0-or-later; its source code is attached to the release. `susur-sudachi` contains Sudachi, which is under Apache-2.0.

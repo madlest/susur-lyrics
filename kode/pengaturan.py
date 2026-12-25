@@ -72,6 +72,9 @@ ISIAN = dict([
         ('width', 'Lebar', 'angka', 120, 10000, 5, 0),
         ('height', 'Tinggi', 'angka', 20, 10000, 1, 0),
     ]),
+    ('Lirik per kata', [
+        ('word_timing', 'Utamakan lirik per kata', 'saklar'),
+    ]),
     ('Folder lirik', [
         ('lyrics_folder', 'Folder berisi file .lrc', 'folder'),
     ]),
@@ -93,6 +96,8 @@ CATATAN = {     # menurut judul bagian atau nama isian
                'Saklar ini menyalakannya tanpa Ctrl, sampai ikon centang di notch diklik.' if CTRL else
                'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran '
                'huruf. Kalau sudah selesai, klik ikon centang di notch.',
+    'Lirik per kata': 'Warnanya mengikuti tiap kata yang dinyanyikan, bukan rata sepanjang baris. LyricsPlus ditanya lebih '
+                      'dulu, di mana pun urutannya, dan hanya kalau ia menyala. Tidak semua lagu punya waktu per kata.',
     'Folder lirik': 'Beri nama filenya "Artis - Judul.lrc". Folder ini dicari sebelum layanan di internet, dan '
                     'tidak ada yang dikirim ke mana pun.',
 }
@@ -107,7 +112,7 @@ HALAMAN = [
     ('Warna', 'applications-graphics-symbolic', ['Warna']),
     ('Posisi dan ukuran', 'view-fullscreen-symbolic', ['Posisi dan ukuran']),
     ('Pemutar yang diikuti', 'media-playback-start-symbolic', ['Pemutar yang diikuti']),
-    ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik', 'Tambah server lirik', 'Folder lirik']),
+    ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik', 'Lirik per kata', 'Tambah server lirik', 'Folder lirik']),
 ]
 HALAMAN_PANDUAN = ('Panduan', 'help-browser-symbolic', ['Panduan'])
 HALAMAN_PEMBARUAN = ('Pembaruan', 'view-refresh-symbolic', ['Pembaruan'])     # hanya di Windows
@@ -640,7 +645,7 @@ class LaguIni(Gtk.Box):
         kartu = berkelas(Gtk.Box(spacing=12), 'kartu')
         tulisan = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
         pertama = next((t for t in c.lirik[1] if t != '♪'), '♪')
-        for isi, kelas in ((c.judul, 'bagian'), (self.rincian(c.artis, c.durasi, c.dari), 'redup'), (f'“{pertama}”', '')):
+        for isi, kelas in ((c.judul, 'bagian'), (self.rincian(c.artis, c.durasi, c.dari, sumber.ada_kata(c.lirik) and tr('per kata')), 'redup'), (f'“{pertama}”', '')):
             w = Gtk.Label(label=isi, xalign=0, max_width_chars=50, ellipsize=Pango.EllipsizeMode.END, tooltip_text=isi)
             tulisan.pack_start(berkelas(w, *kelas.split()), False, False, 0)
         tombol = Gtk.Button(valign=Gtk.Align.CENTER)
@@ -1015,6 +1020,7 @@ class Pengaturan(Gtk.Window):
                 tema_linux(self.tema)
         self.alat['romaji_only'].set_sensitive(kini['romaji'])
         self.alat['sudachi'].set_sensitive(kini['romaji'])
+        self.alat['word_timing'].set_sensitive('lyricsplus' in kini['sources'])
         for nama in ('title_size', 'title_height', 'title_font', 'title_align'):
             self.alat[nama].set_sensitive(kini['title'])
         self.alat['no_lyrics'].set_sensitive(not kini['always_show'])     # tetap tampil juga tanpa lirik

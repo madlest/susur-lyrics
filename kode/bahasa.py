@@ -146,6 +146,13 @@ INGGRIS = {
     'Server ini sudah ada di daftar.': 'This server is already in the list.',
     'Alamat ini tidak bisa dipakai. Contoh yang benar: https://lirik.example.com':
         "This address can't be used. A correct example: https://lyrics.example.com",
+    'Lirik per kata': 'Word-by-word lyrics',
+    'Utamakan lirik per kata': 'Prefer word-by-word lyrics',
+    'Warnanya mengikuti tiap kata yang dinyanyikan, bukan rata sepanjang baris. LyricsPlus ditanya lebih '
+    'dulu, di mana pun urutannya, dan hanya kalau ia menyala. Tidak semua lagu punya waktu per kata.':
+        'The color follows each word as it is sung, instead of moving evenly across the line. LyricsPlus is asked '
+        'first, wherever it is in the list, and only if it is on. Not every song has word timing.',
+    'per kata': 'word by word',
     'Folder lirik': 'Lyrics folder',
     'Folder berisi file .lrc': 'Folder with .lrc files',
     'Pilih folder…': 'Choose a folder…',

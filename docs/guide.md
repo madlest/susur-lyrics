@@ -136,6 +136,8 @@ Searched in this order:
 3. Your lyrics folder, if you choose one on the "Lyrics services" page. Name the files `Artist - Title.lrc`.
 4. Online services. [LRCLIB](https://lrclib.net), LyricsPlus, Unison, Netease, QQ Music, and Kugou, all on by default. You can turn each one off and reorder them. If you used Susur before version 0.5.1, your earlier choice is kept.
 
+If a song has word timing, the color follows each word as it is sung. Only Limusic and LyricsPlus have it, so LyricsPlus, when it is on, is asked before the other services. You can turn this off with "Prefer word-by-word lyrics" on the "Lyrics services" page.
+
 You can add other servers that are compatible with LRCLIB on the same page. The address must use `https`, unless the server is on your own computer.
 
 Songs without tags are identified from their file name, such as `03 - Artist - Title.mp3`. Radio streams, recordings longer than one hour, and videos without an artist tag are not looked up, so that the names of personal videos are not sent. You can still search for their lyrics with the button on the "This song" page.

@@ -107,6 +107,7 @@ def layanan(v):         # tiap layanan paling banyak sekali
 SETTINGS = {
     'players': ([], daftar),                # "vlc": diikuti, "-vlc": tidak; lainnya lihat enabled()
     'sources': (sumber.BAWAAN, layanan),    # layanan lirik menurut urutan, "-" di depan: mati; alamat https: server sendiri
+    'word_timing': (True, saklar),          # LyricsPlus ditanya lebih dulu, karena bisa punya waktu per kata
     'lyrics_folder': ('', lambda v: isinstance(v, str)),    # folder berisi "Artis - Judul.lrc"
     'language': ('auto', lambda v: v in [k for k, _ in bahasa.NAMA]),     # auto: ikut sistem, en, id
     'theme': ('auto', lambda v: v in ('auto', 'light', 'dark')),    # warna jendela pengaturan; auto: ikut sistem
@@ -387,21 +388,10 @@ def prop(name, p, iface='org.mpris.MediaPlayer2.Player'):
 
 
 def word_times(words, text, shift):
-    """Waktu per kata dari Limusic untuk satu baris: [(mulai, selesai, jumlah huruf sampai akhir kata itu)] dalam
-    detik, atau None kalau tidak ada atau tidak cocok dengan teks barisnya."""
+    """Waktu per kata dari Limusic untuk satu baris, dalam bentuk sumber.per_kata()."""
     try:
-        if not words or not text.strip() or ''.join(w['text'] for w in words) != text:
-            return None
-        lead, end = len(text) - len(text.lstrip()), len(text.strip())
-        out, count = [], 0
-        for w in words:
-            a, b = (w['start_ms'] + shift) / 1000, (w['end_ms'] + shift) / 1000
-            if out:     # kata yang tumpang tindih disambung, supaya isiannya tidak melompat
-                a = max(a, out[-1][0])
-                out[-1] = out[-1][0], min(out[-1][1], a), out[-1][2]
-            count += len(w['text'])
-            out.append((a, max(a, b), max(0, min(end, count - lead))))
-        return out
+        return sumber.per_kata([(w['text'], (w['start_ms'] + shift) / 1000, (w['end_ms'] + shift) / 1000)
+                                for w in words or ()], text)
     except (KeyError, TypeError):
         return None
 
@@ -501,7 +491,7 @@ def fetch(turn, key, track, settle, choice):
         if not got and not shown and failed and n < 8:      # yang gagal dihubungi dicoba lagi
             if settle and not n:
                 time.sleep(0.8)
-            got, failed = sumber.cari(cfg.sources, key, sumber.Lagu(*track[1:5]), current)
+            got, failed = sumber.cari(cfg.sources, key, sumber.Lagu(*track[1:5]), current, cfg.word_timing)
         if got and got[0] and got != shown:
             shown, made = got, False
             GLib.idle_add(apply, turn, got)
@@ -2001,8 +1991,8 @@ def change(**new):
 def reconfigure():
     global asked, sudachi_lama
     win.reconfigure()
-    if (cfg.sources, cfg.lyrics_folder) != asked:       # cari ulang lagu yang sekarang dengan sumber yang baru
-        asked = cfg.sources, cfg.lyrics_folder
+    if (cfg.sources, cfg.word_timing, cfg.lyrics_folder) != asked:       # cari ulang lagu yang sekarang dengan sumber yang baru
+        asked = cfg.sources, cfg.word_timing, cfg.lyrics_folder
         if st['track']:
             start_fetch(True)
     elif cfg.sudachi != sudachi_lama and st['track'] and sumber.berbahasa_jepang(''.join(st['texts'])):
@@ -2208,7 +2198,7 @@ def config_changed(*_):
 sys.setswitchinterval(0.001)     # utas lain cepat memberi giliran ke animasi
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 Gtk.init(None)
-settings, sambutan, asked, updater, addons = None, None, (cfg.sources, cfg.lyrics_folder), None, None
+settings, sambutan, asked, updater, addons = None, None, (cfg.sources, cfg.word_timing, cfg.lyrics_folder), None, None
 sudachi_lama = cfg.sudachi
 win = Notch()
 pending = 0

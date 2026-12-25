@@ -1,7 +1,8 @@
 """Sumber lirik: file .lrc di sebelah lagu atau di folder lirik, dan layanan lirik di internet.
 
 Semua fungsi di sini dipanggil dari utas terpisah, jadi boleh menunggu jaringan.
-Lirik selalu berbentuk (waktu dalam detik, teks, romaji), tiga daftar yang sama panjang.
+Lirik selalu berbentuk (waktu dalam detik, teks, romaji), tiga daftar yang sama panjang. Sebagian sumber menambahkan
+daftar keempat, waktu per kata: untuk tiap baris (untuk teksnya, untuk romajinya), masing-masing dari per_kata().
 """
 import base64, collections, concurrent.futures, functools, hashlib, json, os, re, sys, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
@@ -17,6 +18,7 @@ OFFSET = re.compile(r'(?im)^\s*\[offset:\s*([+-]?\d+)\s*\]')
 KATA = re.compile(r'<\d+:\d+(?:[.:]\d+)?>\s?')         # waktu per kata di dalam baris
 KANA = re.compile('[\u3041-\u3096\u30a1-\u30fa]')     # pembeda lagu Jepang dari Mandarin
 BUKAN_LATIN = re.compile('[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3]')     # Jepang, Mandarin, Korea
+HAN = re.compile('[\u3400-\u4dbf\u4e00-\u9fff]')
 TERPANJANG = 3600       # detik; yang lebih panjang pasti bukan lagu, dan ditolak lrclib
 VIDEO = re.compile(r'\.(?:mp4|m4v|mkv|webm|avi|mov|wmv|flv|mpe?g|m2ts|mts|ts|vob|ogv|3gp)(?:[?#]|$)', re.I)
 SELISIH = 3             # beda durasi yang masih dianggap rekaman yang sama
@@ -41,6 +43,27 @@ def parse(raw):
 def berwaktu(lirik):
     """Lirik itu sendiri kalau baris-barisnya benar-benar punya waktu, selain itu None."""
     return lirik if lirik and len(set(lirik[0])) > 1 else None
+
+
+def per_kata(bagian, teks):
+    """Waktu per kata untuk satu baris: [(mulai, selesai, jumlah huruf sampai akhir kata itu)] dalam detik, atau None
+    kalau tidak ada atau tidak cocok dengan teks barisnya. bagian: [(kata, mulai, selesai)]."""
+    if not teks.strip() or ''.join(b[0] for b in bagian) != teks:
+        return None
+    awal, akhir = len(teks) - len(teks.lstrip()), len(teks.strip())
+    out, jumlah = [], 0
+    for kata, a, b in bagian:
+        if out:     # kata yang tumpang tindih disambung, supaya isiannya tidak melompat
+            a = max(a, out[-1][0])
+            out[-1] = out[-1][0], min(out[-1][1], a), out[-1][2]
+        jumlah += len(kata)
+        out.append((a, max(a, b), max(0, min(akhir, jumlah - awal))))
+    return out
+
+
+def ada_kata(lirik):
+    """True kalau lirik itu punya waktu per kata."""
+    return bool(lirik and len(lirik) > 3 and any(k[0] for k in lirik[3]))
 
 
 def baca_teks(path):
@@ -323,16 +346,38 @@ def satu_jawaban(tanya):
     return otomatis, lambda lagu, masih: ([c] for _, _, c in jawaban(lagu, masih))
 
 
+def tanpa_kredit_awal(baris, suara, artis, judul):
+    """Lirik LyricsPlus dari QQ Music diawali judul dan nama pembuat lagunya. Jabatannya, misalnya "混音" di depan titik dua,
+    dianggap nama penyanyi dan dipindahkan ke suara: {kode: nama}, jadi yang tersisa di barisnya hanya nama orang."""
+    sudah = set()
+    for n, b in enumerate(baris):
+        teks, kode = b.get('text') or '', (b.get('element') or {}).get('singer')
+        nama = suara.get(kode) or ''
+        jabatan = (nama and kode not in sudah and not re.fullmatch('[男女合唱齐齊]+', nama)
+                   and not artis_sama(artis, nama))
+        sudah.add(kode)
+        if not (jabatan or KREDIT.match(teks) or not n and ' - ' in teks and inti(teks).startswith(inti(judul))):
+            return baris[n:]
+    return []
+
+
 def lyricsplus(a, j, lagu):
     d = ambil(query('https://lyricsplus.binimum.org/v2/lyrics/get', title=j, artist=a,
                     album=lagu.album, duration=lagu.durasi))
     m = d.get('metadata') or {}
     panjang = detik(m['totalDuration']) if m.get('totalDuration') else lagu.durasi
     baris = sorted((b for b in d.get('lyrics') or [] if b.get('time') is not None), key=lambda b: b['time'])
+    if not m.get('totalDuration'):
+        baris = tanpa_kredit_awal(baris, {v.get('alias'): v.get('name') for v in (m.get('agents') or {}).values()}, a, j)
     teks = [(b.get('text') or '').strip() or '♪' for b in baris]
     baca = [((b.get('transliteration') or {}).get('text') or '').strip() for b in baris]
+    kata = [(per_kata([(s.get('text') or '', s['time'] / 1000, (s['time'] + (s.get('duration') or 0)) / 1000)
+                       for s in b.get('syllabus') or [] if s.get('time') is not None], b.get('text') or ''), None)
+            for b in baris]
+    # yang terakhir: True kalau durasinya diketahui, jadi pasti untuk rekaman ini; dipakai dan dibuang oleh cari()
     return m.get('title') or j, m.get('artist') or a, panjang, baris and (
-        [b['time'] / 1000 for b in baris], teks, ['' if r.lower() == t.lower() else r for r, t in zip(baca, teks)])
+        [b['time'] / 1000 for b in baris], teks, ['' if r.lower() == t.lower() else r for r, t in zip(baca, teks)],
+        kata, bool(m.get('totalDuration') and lagu.durasi))
 
 
 def ttml(raw):
@@ -352,10 +397,13 @@ def unison(a, j, lagu):
             (ttml if d.get('format') == 'ttml' else parse)(d['lyrics']))
 
 
+KREDIT = re.compile(r'\s*(?:[\u4e00-\u9fff/ ]{1,8}|\w+ by)\s*[:：]')
+
+
 def tanpa_kredit(raw):
     """Buang baris seperti '作词 : ...' yang ditaruh layanan Tiongkok di awal lagu."""
     return '\n'.join(b for b in raw.splitlines()
-                     if not re.match(r'\s*(?:\[[\d:.]+\])+\s*(?:[\u4e00-\u9fff/ ]{1,8}|\w+ by)\s*[:：]', b))
+                     if not (m := re.match(r'\s*(?:\[[\d:.]+\])+', b)) or not KREDIT.match(b, m.end()))
 
 
 def katalog(cari, lirik, kata=lambda artis, judul: f'{judul} {artis}'.strip(), potongan=False):
@@ -504,6 +552,8 @@ def urutan(nilai):
 
 # ---------- pencarian ----------
 nihil = set()       # (kode, kunci) yang sudah pasti tidak ada, selama notch berjalan
+mogok = {}          # kode: kapan terakhir gagal dihubungi
+ISTIRAHAT = 300     # detik; selama itu layanan yang gagal tidak didahulukan, supaya tiap lagu tidak ikut menunggunya
 
 
 def simpanan(kode, kunci):
@@ -512,36 +562,72 @@ def simpanan(kode, kunci):
     return os.path.join(CACHE, kunci + ('.lrc' if kode == 'lrclib' else f'.{nama}.json'))
 
 
-def cari(nilai, kunci, lagu, masih):
+def seirama(a, b):
+    """Baris-baris yang teksnya sama juga dinyanyikan pada waktu yang sama, jadi keduanya untuk rekaman yang sama.
+    Aksara Mandarin sederhana dan tradisional dianggap sama kalau setidaknya separuh hurufnya sama."""
+    def isi(lirik):
+        return [(w, inti(t), set(HAN.findall(t))) for w, t in zip(lirik[0], lirik[1]) if t != '♪']
+
+    def sama(s, h, t, i):
+        return s == t or min(len(h), len(i)) > 2 and len(h & i) * 2 >= max(len(h), len(i))
+
+    lain, beda = isi(b), []
+    for w, s, h in isi(a):
+        jarak = [abs(w - x) for x, t, i in lain if sama(s, h, t, i)]
+        beda += [min(jarak)] if jarak else []
+    return len(beda) >= max(4, len(a[0]) * 0.3) and sum(d < 1 for d in beda) >= len(beda) * 0.8
+
+
+def cari(nilai, kunci, lagu, masih, utamakan_kata=False):
     """Tanyai layanan yang menyala satu per satu. masih(): False kalau lagunya sudah berganti.
+    utamakan_kata: LyricsPlus, kalau menyala, ditanya lebih dulu karena bisa punya waktu per kata.
     Hasil: (lirik atau None, True kalau ada layanan yang gagal dihubungi)."""
     lagu = lagu._replace(artis='' if tanpa_artis(lagu.artis) else lagu.artis)
-    gagal = False
-    for kode, nyala in urutan(nilai):
-        if not nyala or (kode, kunci) in nihil:
-            continue
-        f = simpanan(kode, kunci)
+    gagal, sudah = False, {}
+
+    def tanya(kode):
+        nonlocal gagal
+        if kode in sudah:
+            return sudah[kode]
+        if (kode, kunci) in nihil:
+            return None
+        f, lama = simpanan(kode, kunci), None
         try:
             if os.path.exists(f) and os.path.getsize(f):
                 with open(f, encoding='utf-8') as h:
-                    lirik = parse(h.read()) if kode == 'lrclib' else json.load(h)
-                if berwaktu(lirik):
-                    return tuple(lirik), gagal
-            if not lagu.judul or lagu.durasi > TERPANJANG:
-                continue
-            if not masih():
-                return None, gagal
+                    lama = berwaktu(parse(h.read()) if kode == 'lrclib' else json.load(h))
+                if lama and (kode != 'lyricsplus' or len(lama) > 3):    # sampai 0.5.1 disimpan tanpa waktu per kata
+                    return tuple(lama)
+            if not lagu.judul or lagu.durasi > TERPANJANG or not masih():
+                return lama and tuple(lama)
             dapat = layanan(kode)[1](lagu, masih)
             lirik = berwaktu(parse(dapat) if isinstance(dapat, str) else dapat)
             if lirik:
                 with open(f, 'w', encoding='utf-8') as h:
                     h.write(dapat) if kode == 'lrclib' else json.dump(lirik, h, ensure_ascii=False)
-                return lirik, gagal
-            if masih():
+                return lirik
+            if masih() and not lama:
                 nihil.add((kode, kunci))
         except Exception as e:      # layanan bisa mati atau berubah bentuk kapan saja
-            gagal = True
+            gagal, mogok[kode] = True, time.monotonic()
             print(tr('Gagal mengambil lirik dari {}:').format(layanan(kode)[0]), e, file=sys.stderr)
+        return lama and tuple(lama)
+
+    menyala = [kode for kode, nyala in urutan(nilai) if nyala]
+    ragu = None
+    if (utamakan_kata and 'lyricsplus' in menyala
+            and time.monotonic() - mogok.get('lyricsplus', -ISTIRAHAT) >= ISTIRAHAT):
+        lirik = sudah['lyricsplus'] = tanya('lyricsplus')
+        if ada_kata(lirik):
+            if lirik[4]:
+                return lirik[:4], gagal
+            ragu = lirik        # durasinya tidak diketahui, jadi dicocokkan dulu dengan lirik dari layanan lain
+    for kode in menyala:
+        if not masih():
+            return None, gagal
+        lirik = tanya(kode)
+        if lirik:
+            return (ragu if ragu and seirama(ragu, lirik) else lirik)[:4], gagal
     return None, gagal
 
 
@@ -620,9 +706,10 @@ def calon(nilai, lagu, masih):
             for isi in tanya(lagu, boleh):
                 for judul, artis, durasi, lirik in sorted(isi, key=kemiripan(lagu)):
                     lirik = berwaktu(parse(lirik) if isinstance(lirik, str) else lirik)
-                    if lirik and not any(kembar(lirik, s) for s in sudah):
+                    # yang sama tetap ditawarkan kalau hanya ia yang punya waktu per kata
+                    if lirik and not any(kembar(lirik, s) and ada_kata(s) >= ada_kata(lirik) for s in sudah):
                         sudah.append(lirik)
-                        dapat.append(Calon(nama, judul or '', artis or '', round(durasi or 0), lirik))
+                        dapat.append(Calon(nama, judul or '', artis or '', round(durasi or 0), lirik[:4]))
                 if len(dapat) >= BANYAK:
                     break
         except Exception as e:      # layanan bisa mati atau berubah bentuk kapan saja

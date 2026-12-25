@@ -7,19 +7,27 @@ import json, os, sys
 from bahasa import tr
 
 FILE = os.path.expanduser('~/.config/susur/lagu.json')
-# lirik: [waktu, teks, romaji] atau None. dari: nama layanannya. geser: detik, positif berarti lirik lebih cepat
+# lirik: [waktu, teks, romaji] atau None, kadang ditambah waktu per kata (lihat sumber.py). dari: nama layanannya. geser: detik, positif berarti lirik lebih cepat
 KOSONG = {'lirik': None, 'dari': '', 'geser': 0.0, 'sembunyi': False}
 TERJAUH = 60            # geseran terbesar (detik)
 SELISIH = 2             # durasi dari VLC bisa sedikit berbeda setiap kali lagunya diputar
+
+
+def benar_kata(baris):
+    """Waktu per kata untuk satu baris: untuk teksnya dan untuk romajinya."""
+    return len(baris) == 2 and all(k is None or k and all(
+        len(x) == 3 and all(type(v) in (int, float) for v in x) and type(x[2]) is int for x in k) for k in baris)
 
 
 def benar(b):
     """Periksa satu lagu dari file; isinya bisa saja diubah dengan tangan."""
     lirik = b.get('lirik')
     if lirik is not None:
-        waktu, teks, romaji = lirik
+        waktu, teks, romaji, *kata = lirik
         if not (len(waktu) == len(teks) == len(romaji) > 0 and all(type(w) in (int, float) for w in waktu)
                 and waktu == sorted(waktu) and all(isinstance(t, str) for t in [*teks, *romaji])):
+            raise ValueError(b['judul'])
+        if kata and not (len(kata) == 1 and len(kata[0]) == len(waktu) and all(map(benar_kata, kata[0]))):
             raise ValueError(b['judul'])
     return {'artis': str(b['artis']), 'judul': str(b['judul']), 'durasi': int(b['durasi']), 'lirik': lirik,
             'dari': str(b.get('dari', '')), 'geser': max(-TERJAUH, min(TERJAUH, float(b.get('geser', 0)))),
