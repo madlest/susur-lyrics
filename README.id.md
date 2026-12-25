@@ -8,11 +8,17 @@
 
 [English](README.md) · Bahasa Indonesia
 
+<a href="https://github.com/madlest/susur-lyrics/releases"><img src="https://img.shields.io/github/v/release/madlest/susur-lyrics?label=versi&color=5b6bc0" alt="versi"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/lisensi-MIT-5b6bc0" alt="lisensi: MIT"></a>
 <a href="https://trakteer.id/madlest"><img src="https://img.shields.io/badge/Trakteer-traktir%20saya-e50027?labelColor=b8001f&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABEAAAAcCAQAAAAt%2BpyvAAABNUlEQVQoz3VTK3bDMBCc9fMR5ENERwgK6wGCy4z6XoAvUVpWFhRRg8CyoLIa1jzYXExToL%2Ba7IBdr%2BZp9iOD4uEGGlpajjETgRR6gqV1uqZ0AABQ4egjzAAVSksy%2Fg7jNA0tjRueCDnNJZDHRgjghBkrgF1IHOJJHwPZ8EoFYIYGANzSCQWgwpAS%2B3Tvt6y53DE2XMO33wf%2BXLXppX6LWmRfajcxhEIl9%2FC1Bh%2B7mjnJ1lPJF4ATr2hMPnAUcALN%2F60kjLQc8Wi3BQyXrtqXqr23vIAdLnLHJflMS0KmGdzYCFGFcWU7NEKy4bNm8D3OKNdyRbmEk8Qxrl1%2BDJwS6YTzg44K0lxPuq9GvnGSG6%2ByPaUAsuEs7bK4cMmvvYbTtDTitPxgbVsO9gbwBZTix2hhnKb8AQuJNSK%2BLBWUAAAAAElFTkSuQmCC" alt="Traktir saya di Trakteer"></a>
+
+<img src="gambar/notch.gif" width="640" alt="Notch menampilkan lirik Jepang dengan romaji, bergerak mengikuti lagu">
 
 </div>
 
-Lirik berjalan yang menempel di tepi layar, untuk Linux Mint (Cinnamon, X11). Bentuknya notch kecil yang bisa digeser menyusuri tepi ke sisi mana pun. Notch muncul saat lagu diputar, menampilkan lirik dan cara bacanya dalam huruf Latin (romaji, romanisasi Korea, dan pinyin) mengikuti lagu, dan hilang saat lagu dijeda. Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS, misalnya Spotify.
+**Berjalan di Linux** dengan desktop bersesi X11, **dan di Windows 10 dan 11** ([masih percobaan](#di-windows-percobaan)). Susur dibuat dan diuji di Linux Mint (Cinnamon); distro lain seharusnya bisa juga, tetapi belum diuji. Wayland belum didukung.
+
+Lirik berjalan yang menempel di tepi layar. Bentuknya notch kecil yang bisa digeser menyusuri tepi ke sisi mana pun. Notch muncul saat lagu diputar, menampilkan lirik dan cara bacanya dalam huruf Latin (romaji, romanisasi Korea, dan pinyin) mengikuti lagu, dan hilang saat lagu dijeda. Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS, misalnya Spotify. Di Windows, Susur mengikuti pemutar yang muncul di kontrol media Windows.
 
 Penampil lirik sudah banyak, dan Susur memang tidak unik. Banyak pemutar menampilkan lirik berjalan sendiri, dan proyek seperti [Pear Desktop](https://github.com/pear-devs/pear-desktop) dan [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) sudah melakukannya dengan baik. Yang ini kebetulan saja menempel di tepi layar.
 
@@ -22,7 +28,7 @@ Ada yang janggal, kurang, atau bisa dibuat lebih baik? Ceritakan di [Issues](htt
 
 ## Pasang
 
-Butuh Python 3.11 ke atas, misalnya Linux Mint 22 atau yang lebih baru.
+Di Linux butuh sesi X11, GTK 3, dan Python 3.11 ke atas. Repositori apt dan paket `.deb` untuk Linux Mint 22 ke atas dan distro lain turunan Debian atau Ubuntu, misalnya Debian 12 dan Ubuntu 24.04. Di Fedora, Arch, dan lainnya, pasang [dari kode sumber](#dari-kode-sumber). Untuk Windows, lihat [Di Windows](#di-windows-percobaan).
 
 ### Lewat apt (disarankan)
 
@@ -83,6 +89,8 @@ cd susur-lyrics
 ./pasang.sh
 ```
 
+Perintah pertama untuk distro yang memakai apt. Di distro lain, pasang paket yang setara: `python-gobject python-cairo gtk3 libwnck3` di Arch, atau `python3-gobject python3-cairo gtk3 libwnck3` di Fedora. Ini belum diuji; kalau ada yang kurang, kabari lewat [Issues](https://github.com/madlest/susur-lyrics/issues).
+
 `pasang.sh` memasang autostart, entri "Susur" di menu aplikasi, `pykakasi` untuk romaji, dan `pypinyin` untuk pinyin. Memasang keduanya butuh `pip` atau `uv`; tanpa itu Susur tetap jalan, tetapi romaji dan pinyin hanya ada kalau sumber liriknya punya. Jalankan lagi kalau folder ini dipindah.
 
 Dulu namanya Lirik Notch. Pengaturan, preset, dan simpanan lirik dari versi itu dipindahkan sendiri saat Susur pertama dijalankan; jalankan `./pasang.sh` sekali lagi supaya entri menu dan autostart ikut berganti.
@@ -139,6 +147,8 @@ Bahasa tampilan mengikuti bahasa sistem: Indonesia kalau sistemnya berbahasa Ind
 Lirik dan judul bisa rata kiri, tengah, atau kanan, dan judul bisa memakai huruf yang berbeda dari liriknya.
 
 Halaman "Preset gaya" berisi gaya siap pakai yang bisa dijadikan titik awal. Gaya itu mengganti warna, huruf, jarak, dan perataan, tetapi tidak mengubah ukuran dan posisi notch. Daftarnya ada di `gaya.py`.
+
+<p align="center"><img src="gambar/gaya.png" alt="Sembilan dari gaya siap pakai"></p>
 
 Di bawahnya ada tiga slot untuk preset Anda sendiri. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, layanan lirik, bahasa, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/susur/presets.json`.
 

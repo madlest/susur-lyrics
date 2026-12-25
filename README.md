@@ -8,11 +8,17 @@
 
 English · [Bahasa Indonesia](README.id.md)
 
+<a href="https://github.com/madlest/susur-lyrics/releases"><img src="https://img.shields.io/github/v/release/madlest/susur-lyrics?label=version&color=5b6bc0" alt="version"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5b6bc0" alt="license: MIT"></a>
 <a href="https://trakteer.id/madlest"><img src="https://img.shields.io/badge/Trakteer-buy%20me%20a%20treat-e50027?labelColor=b8001f&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABEAAAAcCAQAAAAt%2BpyvAAABNUlEQVQoz3VTK3bDMBCc9fMR5ENERwgK6wGCy4z6XoAvUVpWFhRRg8CyoLIa1jzYXExToL%2Ba7IBdr%2BZp9iOD4uEGGlpajjETgRR6gqV1uqZ0AABQ4egjzAAVSksy%2Fg7jNA0tjRueCDnNJZDHRgjghBkrgF1IHOJJHwPZ8EoFYIYGANzSCQWgwpAS%2B3Tvt6y53DE2XMO33wf%2BXLXppX6LWmRfajcxhEIl9%2FC1Bh%2B7mjnJ1lPJF4ATr2hMPnAUcALN%2F60kjLQc8Wi3BQyXrtqXqr23vIAdLnLHJflMS0KmGdzYCFGFcWU7NEKy4bNm8D3OKNdyRbmEk8Qxrl1%2BDJwS6YTzg44K0lxPuq9GvnGSG6%2ByPaUAsuEs7bK4cMmvvYbTtDTitPxgbVsO9gbwBZTix2hhnKb8AQuJNSK%2BLBWUAAAAAElFTkSuQmCC" alt="Buy me a treat on Trakteer"></a>
+
+<img src="gambar/notch.gif" width="640" alt="The notch showing Japanese lyrics with romaji, moving in time with the song">
 
 </div>
 
-Synced lyrics that sit on the edge of your screen, for Linux Mint (Cinnamon, X11). Susur is a small notch that you can slide along the screen edge to any side. It appears when a song plays, shows the lyrics and their reading in Latin letters (romaji, Korean romanization, and pinyin) in time with the music, and disappears when you pause. It works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS, such as Spotify.
+**Runs on Linux** desktops with an X11 session, **and on Windows 10 and 11** ([experimental](#on-windows-experimental)). It is made and tested on Linux Mint (Cinnamon); other distributions should work too, but have not been tested. Wayland is not supported.
+
+Synced lyrics that sit on the edge of your screen. Susur is a small notch that you can slide along the screen edge to any side. It appears when a song plays, shows the lyrics and their reading in Latin letters (romaji, Korean romanization, and pinyin) in time with the music, and disappears when you pause. It works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS, such as Spotify. On Windows it follows the players that appear in the Windows media controls.
 
 There are plenty of lyrics viewers already, and Susur doesn't do anything unique. Many players show synced lyrics themselves, and projects such as [Pear Desktop](https://github.com/pear-devs/pear-desktop) and [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) do it well. This one just happens to sit on the edge of your screen.
 
@@ -24,7 +30,7 @@ Found something odd, missing, or that could work better? Tell me in the [issues]
 
 ## Install
 
-Python 3.11 or later is required, for example Linux Mint 22 or newer.
+On Linux you need an X11 session, GTK 3, and Python 3.11 or later. The apt repository and the `.deb` are for Linux Mint 22 or newer and other distributions based on Debian or Ubuntu, such as Debian 12 and Ubuntu 24.04. On Fedora, Arch, and others, install [from source](#from-source). For Windows, see [On Windows](#on-windows-experimental).
 
 ### With apt (recommended)
 
@@ -85,6 +91,8 @@ cd susur-lyrics
 ./pasang.sh
 ```
 
+The first command is for distributions with apt. On others, install the equivalent packages: `python-gobject python-cairo gtk3 libwnck3` on Arch, or `python3-gobject python3-cairo gtk3 libwnck3` on Fedora. These have not been tested yet; if something is missing, please open an [issue](https://github.com/madlest/susur-lyrics/issues).
+
 `pasang.sh` ("install") sets up autostart, a "Susur" entry in the application menu, `pykakasi` for romaji, and `pypinyin` for pinyin. Installing them needs `pip` or `uv`; without them, Susur still runs, but romaji and pinyin only appear when the lyrics source provides them. Run the script again if you move the folder.
 
 The menu entry starts Susur if it is not running and opens the settings window. To run it without opening the settings, use `/usr/bin/python3 susur.py`, or `susur` if you installed the package.
@@ -139,6 +147,8 @@ The interface follows your system language: Indonesian if the system is in Indon
 Lyrics and title can each be aligned left, center, or right, and the title can use a different font from the lyrics.
 
 The "Style presets" page has ready-made styles to start from. They change the colors, fonts, spacing, and alignment, but not the size or position of the notch. The list is in `gaya.py`.
+
+<p align="center"><img src="gambar/gaya.png" alt="Nine of the ready-made styles"></p>
 
 Below them are three slots for your own presets. A preset stores the colors, font, notch size, and display options. It does not store the position, side, pin, players, lyrics services, language, or time offset. The notch size is only applied when the orientation matches: a preset saved at the top won't resize a notch on the right. Presets are stored in `~/.config/susur/presets.json`.
 
