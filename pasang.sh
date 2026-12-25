@@ -1,0 +1,40 @@
+#!/bin/bash
+# Pasang lirik-notch: autostart, entri menu, dan pykakasi. Aman dijalankan berulang kali,
+# dan perlu dijalankan lagi kalau folder ini dipindah. Pengaturan yang ada tidak diubah.
+set -eu
+folder=$(dirname "$(readlink -f "$0")")
+python=/usr/bin/python3
+lib=$HOME/.local/share/lirik-notch/lib
+
+if ! "$python" -c 'import tomllib, gi, cairo; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null; then
+    echo 'Butuh Python 3.11 ke atas dan GTK 3. Pasang dulu dengan:'
+    echo '  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0'
+    exit 1
+fi
+
+if [ -d "$lib/pykakasi" ]; then
+    echo 'pykakasi sudah ada'
+else
+    mkdir -p "$lib"
+    if command -v uv >/dev/null; then
+        uv pip install --quiet --python "$python" --target "$lib" pykakasi || gagal=1
+    else
+        "$python" -m pip install --quiet --target "$lib" pykakasi || gagal=1
+    fi
+    if [ -n "${gagal:-}" ]; then
+        echo 'pykakasi gagal dipasang. Notch tetap jalan, tetapi hanya memakai romaji dari Limusic.'
+    fi
+fi
+
+tulis() {   # tulis FILE NAMA KETERANGAN PERINTAH BARIS_TAMBAHAN
+    mkdir -p "$(dirname "$1")"
+    printf '[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nIcon=audio-x-generic\nExec=%s\n%s\n' \
+        "$2" "$3" "$4" "$5" > "$1"
+    echo "ditulis: $1"
+}
+tulis "$HOME/.config/autostart/lirik-notch.desktop" 'Lirik Notch' \
+    'Muncul saat Limusic memutar lagu' "$python \"$folder/lirik-notch.py\"" \
+    'X-GNOME-Autostart-enabled=true'
+tulis "$HOME/.local/share/applications/lirik-notch.desktop" 'Lirik Notch' \
+    'Buka pengaturan notch lirik' "$python \"$folder/lirik-notch.py\" --pengaturan" \
+    'Categories=AudioVideo;Audio;'

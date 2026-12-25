@@ -3,16 +3,19 @@
 
 Tahan Ctrl dengan kursor di atas notch untuk mengatur: tarik tepi kiri, kanan, atau bawah
 untuk mengubah ukuran, tarik bagian lain untuk menggeser, gulir untuk ukuran huruf, klik ikon pin untuk selalu di atas atau tidak,
-klik ikon gear untuk semua pengaturan.
+klik ikon gear untuk semua pengaturan. Di kiri ada tombol sebelumnya, jeda, dan berikutnya.
+
+lirik-notch.py --pengaturan membuka jendela pengaturan, juga kalau notch sudah berjalan.
 """
-import bisect, hashlib, json, math, os, re, signal, sqlite3, subprocess, sys, threading, time, tomllib
+import bisect, hashlib, itertools, json, math, os, re, signal, sqlite3, subprocess, sys, threading, time, tomllib
 import urllib.error, urllib.parse, urllib.request
 from types import SimpleNamespace
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
+gi.require_version('GdkX11', '3.0')
 gi.require_version('PangoCairo', '1.0')
-from gi.repository import Gtk, Gdk, GLib, Gio, Pango, PangoCairo
+from gi.repository import Gtk, Gdk, GdkX11, GLib, Gio, Pango, PangoCairo
 import cairo
 try:
     gi.require_version('Wnck', '3.0')
@@ -129,6 +132,7 @@ def save_config(changes):
 cfg = load_config()     # selalu diganti utuh, jadi aman dibaca dari utas watch()
 CACHE = os.path.expanduser('~/.cache/conky-lirik')
 os.makedirs(CACHE, exist_ok=True)
+NAMA = 'io.github.lirik_notch'       # nama di D-Bus, supaya hanya ada satu notch
 LIMUSIC_DB = os.path.expanduser('~/.local/share/com.limusic.desktop/limusic.sqlite')
 ROMAJI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'romaji.py')
 KANA = re.compile('[\u3041-\u3096\u30a1-\u30fa]')     # pembeda lagu Jepang dari Mandarin
@@ -136,7 +140,7 @@ LRC = re.compile(r'((?:\[\d+:\d+(?:\.\d+)?\])+)(.*)')
 TAG = re.compile(r'\[(\d+):(\d+(?:\.\d+)?)\]')
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 st = dict(status='', name=None, key=None, artist='', title='',
-          times=[], texts=[], romaji=[], idx=-1, anim=0.0)
+          times=[], texts=[], romaji=[], idx=-1, anim=0.0, turn=0)
 
 
 def call(dest, path, iface, method, args, rtype):
@@ -203,7 +207,8 @@ def limusic_lyrics(artist, title, dur):
         return None
     texts = [x['text'].strip() or '♪' for x in lines]
     roman = [(x.get('romanized') or '').strip() for x in lines]
-    return ([x['time_ms'] / 1000 for x in lines], texts,
+    shift = data.get('offset_ms') or 0      # koreksi per lagu di Limusic; positif = lebih lambat
+    return ([(x['time_ms'] + shift) / 1000 for x in lines], texts,
             ['' if r.lower() == t.lower() else r for r, t in zip(roman, texts)])
 
 
@@ -228,12 +233,13 @@ def download(artist, title, album, dur):
     return hits[0]['syncedLyrics'] if hits else ''
 
 
-def fetch(key, artist, title, album, dur):
-    """Limusic dulu. Ia bisa baru menyimpan lirik setelah lagu mulai, jadi dicek beberapa kali."""
+def fetch(turn, key, artist, title, album, dur):
+    """Limusic dulu. Ia bisa baru menyimpan lirik setelah lagu mulai, dan lirik atau koreksi
+    waktunya bisa diganti di tengah lagu, jadi terus dicek sesekali."""
     shown = None
-    for n, wait in enumerate((0, 1.5, 3, 5, 10)):
+    for n, wait in enumerate(itertools.chain((0, 1.5, 3, 5), itertools.repeat(10))):
         time.sleep(wait)
-        if st['key'] != key:
+        if st['turn'] != turn:
             return
         try:
             got = limusic_lyrics(artist, title, dur)
@@ -334,7 +340,7 @@ def watch():
     while True:
         try:
             if time.monotonic() - last > 0.4 or not name:
-                name = find_player()
+                name = st['name'] = find_player()
                 info = (prop(name, 'PlaybackStatus'), prop(name, 'Metadata')) if name else None
                 last = time.monotonic()
             if info:
@@ -347,6 +353,13 @@ def watch():
             print('MPRIS:', e.message, file=sys.stderr)
             last = 0.0
         time.sleep(0.1 if info and info[0] == 'Playing' else 0.4 if name else 1.0)
+
+
+def control(method):
+    """Kirim perintah ke pemutar tanpa menunggu jawabannya."""
+    if st['name']:
+        bus.call(st['name'], '/org/mpris/MediaPlayer2', 'org.mpris.MediaPlayer2.Player', method,
+                 None, None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, None)
 
 
 def update(info, pos, when):
@@ -362,9 +375,9 @@ def update(info, pos, when):
             clock.reset()
         st['status'] = status
         if key != st['key']:
-            st.update(key=key, artist=artist, title=title,
+            st.update(key=key, turn=st['turn'] + 1, artist=artist, title=title,
                       times=[], texts=[], romaji=[], idx=-1)
-            threading.Thread(target=fetch, args=(key, artist, title, album, dur), daemon=True).start()
+            threading.Thread(target=fetch, args=(st['turn'], key, artist, title, album, dur), daemon=True).start()
         if status == 'Playing':
             clock.feed(pos, when)
     win.refresh()
@@ -374,7 +387,8 @@ def update(info, pos, when):
 class Notch(Gtk.Window):
     EDGE = 12       # lebar daerah tarik di tepi, saat mode atur
     CURSORS = {'l': 'ew-resize', 'r': 'ew-resize', 'b': 'ns-resize',
-               'lb': 'nesw-resize', 'rb': 'nwse-resize', 'pin': 'pointer', 'gear': 'pointer', '': 'default'}
+               'lb': 'nesw-resize', 'rb': 'nwse-resize', 'pin': 'pointer', 'gear': 'pointer', '': 'default',
+               'Previous': 'pointer', 'PlayPause': 'pointer', 'Next': 'pointer'}
     SMALLEST = 0.6  # pengecilan terjauh untuk baris panjang
     FADE = 0.22     # lama memudar (detik)
 
@@ -434,7 +448,7 @@ class Notch(Gtk.Window):
         if playing and not self.get_visible():
             self.show()
             self.place()
-        elif not playing and self.get_visible():
+        elif not playing and self.get_visible() and not self.edit:   # Ctrl ditahan: bisa dilanjutkan
             self.set_edit(False)
             self.hide()
 
@@ -458,6 +472,8 @@ class Notch(Gtk.Window):
             self.drag = None
         # di luar mode atur semua klik tembus ke jendela di bawahnya
         self.input_shape_combine_region(None if on else cairo.Region())
+        if not on:
+            GLib.idle_add(self.refresh)     # mungkin lagunya tadi dijeda dari sini
 
     def covered(self):
         """Pin dilepas: apakah ada jendela yang menempati daerah notch?"""
@@ -481,6 +497,8 @@ class Notch(Gtk.Window):
             return 'pin'
         if cfg.width - 68 <= x < cfg.width - 40 and y < 28:
             return 'gear'
+        if cfg.width >= 190 and 12 <= x < 96 and y < 28:
+            return ('Previous', 'PlayPause', 'Next')[int(x - 12) // 28]
         side = 'l' if x < self.EDGE else 'r' if x >= cfg.width - self.EDGE else ''
         return side + ('b' if y >= cfg.height - min(self.EDGE, cfg.height // 4) else '')
 
@@ -494,6 +512,8 @@ class Notch(Gtk.Window):
         elif z == 'gear':
             self.set_edit(False)        # lepaskan mouse untuk jendela pengaturan
             open_settings(e.time)
+        elif z in ('Previous', 'PlayPause', 'Next'):
+            control(z)
         elif z or cfg.movable:
             self.drag = z, e.x_root, e.y_root, cfg.x, cfg.y, cfg.width, cfg.height
         return True
@@ -572,26 +592,30 @@ class Notch(Gtk.Window):
         self.alpha = self.fade_from + (goal - self.fade_from) * ease((now - self.fade_at) / self.FADE)
         # selisih kecil dikejar pelan-pelan, bukan dilompati
         dt, self.prev = now - self.prev, now
-        target = clock.now(now) + cfg.offset
-        err = target - (self.cur + dt)
-        if abs(err) > 1 or dt > 1:
-            self.cur = target
-        else:
-            self.cur += dt * (1 + max(-0.5, min(0.5, err * 3)))
+        if st['status'] == 'Playing':
+            target = clock.now(now) + cfg.offset
+            err = target - (self.cur + dt)
+            if abs(err) > 1 or dt > 1:
+                self.cur = target
+            else:
+                self.cur += dt * (1 + max(-0.5, min(0.5, err * 3)))
         i = bisect.bisect_right(st['times'], self.cur) - 1
         if i != st['idx']:
             st['idx'], st['anim'] = i, now
         # gambar ulang hanya kalau ada yang berubah
         moving = now if now - st['anim'] < cfg.anim + 0.05 else 0
         fill = round(self.progress(i) * cfg.width * 8)
-        state = (i, moving, self.alpha, self.edit, st['title'], st['artist'], id(st['texts']))
+        state = (i, moving, self.alpha, self.edit, st['title'], st['artist'], id(st['texts']),
+                 st['status'])
         if state != self.drawn:
             self.queue_draw()
-        elif fill != self.fill:     # hanya isian yang maju: cukup jalur baris aktif
+            self.drawn, self.fill = state, fill
+        elif fill != self.fill and self.frame % 2:
+            # hanya isian yang maju: cukup jalur baris aktif, dan cukup 30 kali per detik
             _, gap, mid = self.rows()
             y = int(mid - cfg.size)
             self.queue_draw_area(0, y, cfg.width, math.ceil(mid + cfg.size + gap * 1.3) - y)
-        self.drawn, self.fill = state, fill
+            self.fill = fill
         if not moving:
             self.warm(i)
         return True
@@ -758,20 +782,22 @@ class Notch(Gtk.Window):
         if self.edit:
             self.pin_icon(cr)
             self.gear_icon(cr)
+            if cfg.width >= 190:
+                self.player_icons(cr)
         cr.restore()
         if faded:
             cr.pop_group_to_source()
             cr.paint_with_alpha(self.alpha)
 
-    def icon_place(self, cr, right):
-        """Pusat ikon, sekian piksel dari kanan; mengecil kalau notch pendek."""
-        cr.translate(cfg.width - right, min(15, cfg.height / 2))
+    def icon_place(self, cr, x):
+        """Pusat ikon; mengecil kalau notch pendek."""
+        cr.translate(x, min(15, cfg.height / 2))
         k = min(1, (cfg.height / 2 - 1) / 11)
         cr.scale(k, k)
 
     def pin_icon(self, cr):
         cr.save()
-        self.icon_place(cr, 26)
+        self.icon_place(cr, cfg.width - 26)
         cr.arc(0, 0, 11, 0, 2 * math.pi)
         cr.set_source_rgba(*((0.36, 0.42, 0.85, 1) if cfg.pinned else (0.25, 0.25, 0.3, 1)))
         cr.fill()
@@ -786,7 +812,7 @@ class Notch(Gtk.Window):
 
     def gear_icon(self, cr):
         cr.save()
-        self.icon_place(cr, 54)
+        self.icon_place(cr, cfg.width - 54)
         cr.arc(0, 0, 11, 0, 2 * math.pi)
         cr.set_source_rgba(0.25, 0.25, 0.3, 1)
         cr.fill()
@@ -800,6 +826,33 @@ class Notch(Gtk.Window):
         cr.arc(0, 0, 3.7, 0, 2 * math.pi)
         cr.stroke()
         cr.restore()
+
+    def player_icons(self, cr):
+        def triangle(x, w):
+            cr.move_to(x, -4.5)
+            cr.line_to(x + w, 0)
+            cr.line_to(x, 4.5)
+            cr.close_path()
+
+        for x, kind in ((26, 'prev'), (54, 'play'), (82, 'next')):
+            cr.save()
+            self.icon_place(cr, x)
+            cr.arc(0, 0, 11, 0, 2 * math.pi)
+            cr.set_source_rgba(0.25, 0.25, 0.3, 1)
+            cr.fill()
+            cr.set_source_rgba(1, 1, 1, 1)
+            if kind == 'prev':
+                cr.scale(-1, 1)
+            if kind != 'play':
+                triangle(-4, 6)
+                cr.rectangle(2.5, -4.5, 2, 9)
+            elif st['status'] == 'Playing':
+                cr.rectangle(-4, -4.5, 3, 9)
+                cr.rectangle(1, -4.5, 3, 9)
+            else:
+                triangle(-3, 7.5)
+            cr.fill()
+            cr.restore()
 
     def content(self, cr):
         W, H = cfg.width, cfg.height
@@ -873,7 +926,8 @@ def set_size(size):
     return new
 
 
-def open_settings(when):
+def open_settings(when=0):
+    """when: waktu klik; tanpa itu jendela bisa muncul di belakang jendela lain."""
     global settings
 
     def closed(_):
@@ -895,7 +949,8 @@ def open_settings(when):
     if not settings:
         settings = Pengaturan(lambda: vars(cfg), put, {k: v for k, (v, _) in SETTINGS.items()})
         settings.connect('destroy', closed)
-    settings.present_with_time(when)
+    settings.realize()
+    settings.present_with_time(when or GdkX11.x11_get_server_time(settings.get_window()))
 
 
 def reload_config():
@@ -920,8 +975,12 @@ sys.setswitchinterval(0.001)     # utas lain cepat memberi giliran ke animasi
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 # 4 = jangan antre; jawaban 1 = nama didapat, berarti belum ada notch lain
 if call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
-        GLib.Variant('(su)', ('io.github.lirik_notch', 4)), '(u)')[0] != 1:
-    sys.exit('lirik-notch sudah berjalan')
+        GLib.Variant('(su)', (NAMA, 4)), '(u)')[0] != 1:
+    if '--pengaturan' not in sys.argv:
+        sys.exit('lirik-notch sudah berjalan')
+    bus.emit_signal(None, '/', NAMA, 'OpenSettings', None)
+    bus.flush_sync(None)
+    sys.exit()
 Gtk.init(None)
 settings = None
 win = Notch()
@@ -929,5 +988,9 @@ pending = 0
 # realpath: kalau config.toml berupa symlink, yang berubah adalah file tujuannya
 monitor = Gio.File.new_for_path(os.path.realpath(CONFIG)).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
 monitor.connect('changed', config_changed)
+bus.signal_subscribe(None, NAMA, 'OpenSettings', '/', None, Gio.DBusSignalFlags.NONE,
+                     lambda *_: open_settings())
+if '--pengaturan' in sys.argv:
+    GLib.idle_add(open_settings)
 threading.Thread(target=watch, daemon=True).start()
 Gtk.main()
