@@ -32,16 +32,16 @@ else
     fi
 fi
 
-tulis() {   # tulis FILE NAMA KETERANGAN PERINTAH BARIS_TAMBAHAN
+tulis() {   # tulis FILE KETERANGAN_INGGRIS KETERANGAN PERINTAH BARIS_TAMBAHAN
     mkdir -p "$(dirname "$1")"
-    printf '[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nIcon=audio-x-generic\nExec=%s\n%s\n' \
+    printf '[Desktop Entry]\nType=Application\nName=Susur\nComment=%s\nComment[id]=%s\nIcon=audio-x-generic\nExec=%s\n%s\n' \
         "$2" "$3" "$4" "$5" > "$1"
     echo "ditulis: $1"
 }
-tulis "$HOME/.config/autostart/susur.desktop" 'Susur' \
+tulis "$HOME/.config/autostart/susur.desktop" 'Appears when a song plays' \
     'Muncul saat lagu diputar' "$python \"$folder/susur.py\"" \
     'X-GNOME-Autostart-enabled=true'
-tulis "$HOME/.local/share/applications/susur.desktop" 'Susur' \
+tulis "$HOME/.local/share/applications/susur.desktop" 'Synced lyrics on the edge of your screen' \
     'Buka pengaturan notch lirik' "$python \"$folder/susur.py\" --pengaturan" \
     'Categories=AudioVideo;Audio;'
 # entri dari nama lama menunjuk ke file yang sudah tidak ada

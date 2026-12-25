@@ -22,7 +22,8 @@ try:
     from gi.repository import Wnck
 except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
     Wnck = None
-import sumber
+import bahasa, sumber
+from bahasa import tr
 from pengaturan import Pengaturan
 
 CONFIG = os.path.expanduser('~/.config/susur/config.toml')
@@ -70,6 +71,7 @@ def layanan(v):         # tiap layanan paling banyak sekali
 SETTINGS = {
     'players': ([], daftar),                # "vlc": diikuti, "-vlc": tidak; lainnya lihat enabled()
     'sources': (sumber.BAWAAN, layanan),    # layanan lirik menurut urutan, "-" di depan: mati
+    'language': ('auto', lambda v: v in [k for k, _ in bahasa.NAMA]),     # auto: ikut sistem, en, id
     'edge': ('top', sisi),                  # sisi layar tempat notch menempel, free: bebas
     'x': (1095, bulat(-30000, 30000)),      # jarak dari kiri layar
     'y': (0, bulat(-30000, 30000)),         # jarak dari atas layar
@@ -117,7 +119,7 @@ def load_presets():
     except FileNotFoundError:
         pass
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-        print('presets.json tidak terbaca:', e, file=sys.stderr)
+        print(tr('{} tidak terbaca:').format('presets.json'), e, file=sys.stderr)
         if os.path.exists(PRESETS):     # jangan sampai tertimpa saat menyimpan preset baru
             os.replace(PRESETS, PRESETS + '.rusak')
     return slots
@@ -130,7 +132,7 @@ def save_presets(slots):
             json.dump(slots, h, ensure_ascii=False, indent=1)
         os.replace(PRESETS + '.tmp', PRESETS)
     except OSError as e:
-        print('presets.json tidak bisa disimpan:', e, file=sys.stderr)
+        print(tr('{} tidak bisa disimpan:').format('presets.json'), e, file=sys.stderr)
 
 
 TEGAK = ('left', 'right')
@@ -146,7 +148,7 @@ def load_sides():
     except FileNotFoundError:
         return {}
     except (OSError, ValueError, TypeError, AttributeError) as e:
-        print('sisi.json tidak terbaca:', e, file=sys.stderr)
+        print(tr('{} tidak terbaca:').format('sisi.json'), e, file=sys.stderr)
         return {}
 
 
@@ -157,7 +159,7 @@ def save_sides():
             json.dump(sides, h)
         os.replace(SIDES + '.tmp', SIDES)
     except OSError as e:
-        print('sisi.json tidak bisa disimpan:', e, file=sys.stderr)
+        print(tr('{} tidak bisa disimpan:').format('sisi.json'), e, file=sys.stderr)
 
 
 def load_config():
@@ -169,22 +171,23 @@ def load_config():
     except FileNotFoundError:
         data = {}
     except (OSError, ValueError) as e:      # ValueError: TOML atau UTF-8 rusak
-        print('config.toml tidak terbaca, memakai nilai bawaan:', e, file=sys.stderr)
+        print(tr('config.toml tidak terbaca, memakai nilai bawaan:'), e, file=sys.stderr)
         data = {}
+    bahasa.pilih(data.get('language'))
     lama = data.pop('player', None)     # sebelum ada players, hanya satu pemutar yang diikuti
     if teks(lama) and 'players' not in data and not enabled(lama.lower(), []):
         vals['players'] = [lama.lower()]
     for k, v in data.items():
         if k not in SETTINGS:
-            print(f'config.toml: {k} tidak dikenal, diabaikan', file=sys.stderr)
+            print(tr('config.toml: {} tidak dikenal, diabaikan').format(k), file=sys.stderr)
         elif not SETTINGS[k][1](v):
-            print(f'config.toml: {k} = {v!r} salah, memakai {vals[k]!r}', file=sys.stderr)
+            print(tr('config.toml: {} = {!r} salah, memakai {!r}').format(k, v, vals[k]), file=sys.stderr)
         else:
             vals[k] = v
     if 'edge' not in data and vals['y'] != 0:   # config lama yang notch-nya tidak di tepi atas
         vals['edge'] = 'free'
     if vals['padding'] * 2 >= vals['width']:
-        print('config.toml: padding tidak muat di width, keduanya memakai nilai bawaan',
+        print(tr('config.toml: padding tidak muat di width, keduanya memakai nilai bawaan'),
               file=sys.stderr)
         vals['padding'], vals['width'] = SETTINGS['padding'][0], SETTINGS['width'][0]
     return SimpleNamespace(**vals)
@@ -211,13 +214,13 @@ def save_config(changes):
         raw += tail
         data = tomllib.loads(raw)
         if any(data.get(k) != v for k, v in changes.items()):
-            raise ValueError('susunan file tidak dikenali')
+            raise ValueError(tr('susunan file tidak dikenali'))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path + '.tmp', 'w', encoding='utf-8') as h:
             h.write(raw)
         os.replace(path + '.tmp', path)
     except (OSError, ValueError) as e:
-        print('config.toml tidak bisa disimpan:', e, file=sys.stderr)
+        print(tr('{} tidak bisa disimpan:').format('config.toml'), e, file=sys.stderr)
 
 
 MPRIS = 'org.mpris.MediaPlayer2.'
@@ -248,8 +251,9 @@ def only_one():
         if call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
                 GLib.Variant('(su)', (name, 4)), '(u)')[0] != 1:
             if '--pengaturan' not in sys.argv:
-                sys.exit('Susur sudah berjalan' if name == NAMA else
-                         'Lirik Notch versi lama masih berjalan, tutup dulu')
+                load_config()       # untuk bahasanya
+                sys.exit(tr('Susur sudah berjalan') if name == NAMA else
+                         tr('Lirik Notch versi lama masih berjalan, tutup dulu'))
             bus.emit_signal(None, '/', name, 'OpenSettings', None)
             bus.flush_sync(None)
             sys.exit()
@@ -264,7 +268,7 @@ def move_old_data():
             try:
                 os.rename(old, new)
             except OSError as e:
-                print(f'{old} tidak bisa dipindah:', e, file=sys.stderr)
+                print(tr('{} tidak bisa dipindah:').format(old), e, file=sys.stderr)
 
 
 NAMA, NAMA_LAMA = 'io.github.susur', 'io.github.lirik_notch'     # nama di D-Bus
@@ -347,7 +351,7 @@ def fetch(turn, key, track, settle):
             try:
                 got = limusic_lyrics(track.artist, track.title, track.dur)
             except (sqlite3.Error, ValueError, KeyError, TypeError, AttributeError) as e:
-                print('Gagal membaca lirik Limusic:', e, file=sys.stderr)
+                print(tr('Gagal membaca lirik Limusic:'), e, file=sys.stderr)
         elif track.url:
             got = sumber.di_sebelah(track.url)
         if not got and not shown and failed and n < 8:      # yang gagal dihubungi dicoba lagi
@@ -375,9 +379,9 @@ def make_romaji(texts):
         roman = json.loads(r.stdout)
         return roman if len(roman) == len(texts) else None
     except subprocess.CalledProcessError as e:
-        print('Gagal membuat romaji:', e.stderr.strip()[-200:], file=sys.stderr)
+        print(tr('Gagal membuat romaji:'), e.stderr.strip()[-200:], file=sys.stderr)
     except (OSError, subprocess.TimeoutExpired, ValueError) as e:
-        print('Gagal membuat romaji:', e, file=sys.stderr)
+        print(tr('Gagal membuat romaji:'), e, file=sys.stderr)
     return None
 
 
@@ -511,7 +515,7 @@ def watch():
                 except (GLib.Error, TypeError) as e:    # ada pemutar yang tidak melaporkannya
                     if complaint != name:
                         complaint = name
-                        print(f'MPRIS: posisi {name} tidak terbaca:', e, file=sys.stderr)
+                        print(tr('MPRIS: posisi {} tidak terbaca:').format(name), e, file=sys.stderr)
             GLib.idle_add(update, info, pos, when)
         except GLib.Error as e:
             if complaint != e.message:
@@ -1293,6 +1297,7 @@ def change(**new):
     """Ganti sebagian pengaturan sekarang juga."""
     global cfg
     cfg = SimpleNamespace(**{**vars(cfg), **new})
+    bahasa.pilih(cfg.language)
     reconfigure()
 
 
@@ -1305,6 +1310,18 @@ def reconfigure():
             start_fetch(True)
     if settings:
         settings.sync()
+        if settings.bahasa != bahasa.kode:
+            GLib.idle_add(retranslate)      # nanti, karena isian bahasanya sendiri ikut dibuang
+
+
+def retranslate():
+    """Buka ulang jendela pengaturan dalam bahasa yang baru, di tempat yang sama."""
+    if settings and settings.bahasa != bahasa.kode:
+        place = settings.get_position()
+        settings.destroy()
+        open_settings()
+        settings.move(*place)
+    return False
 
 
 def players_changed(new):
@@ -1348,8 +1365,8 @@ def close_notch():
     try:
         call('org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications',
              'Notify', GLib.Variant('(susssasa{sv}i)', (
-                 'Susur', 0, 'audio-x-generic', 'Susur ditutup',
-                 'Untuk membukanya lagi, cari "Susur" di menu aplikasi.', [], {}, 8000)), '(u)')
+                 'Susur', 0, 'audio-x-generic', tr('Susur ditutup'),
+                 tr('Untuk membukanya lagi, cari "Susur" di menu aplikasi.'), [], {}, 8000)), '(u)')
     except GLib.Error:      # tidak ada yang menampilkan pemberitahuan
         pass
     Gtk.main_quit()

@@ -3,8 +3,10 @@
 # dan tidak memasang apa pun. Naikkan versi di bawah sebelum membuat rilis baru.
 set -eu
 umask 022
-versi=0.1.0
+versi=0.2.0
 versi_romaji=2.3.0-1        # versi pykakasi, lalu nomor paketnya
+# tetap selama versi_romaji tetap, supaya nomor yang sama selalu berarti file yang sama
+tanggal_romaji=1798190283
 pembuat='Madlest <46026019+madlest@users.noreply.github.com>'
 situs=https://github.com/madlest/susur-lyrics
 
@@ -49,7 +51,7 @@ bungkus() {   # bungkus PAKET VERSI
 
 # --- susur ---
 a=$kerja/susur
-install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,pengaturan,romaji}.py
+install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,pengaturan,bahasa,romaji}.py
 install -Dm644 -t "$a/usr/share/doc/susur" "$folder"/README.md "$folder"/README.id.md
 {
     printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n'
@@ -98,13 +100,14 @@ Description: synced lyrics that sit on the edge of the screen
  the music. It can be attached to any side of the screen, and disappears when
  the music is paused. It follows any player that supports MPRIS.
  .
- It needs an X11 session. The interface is in Indonesian. Install susur-romaji
- to get romaji for Japanese lyrics that come without it.
+ It needs an X11 session. The interface is in English or Indonesian. Install
+ susur-romaji to get romaji for Japanese lyrics that come without it.
 EOF
 echo /etc/xdg/autostart/susur.desktop > "$a/DEBIAN/conffiles"
 bungkus susur "$versi"
 
 # --- susur-romaji ---
+export SOURCE_DATE_EPOCH=$tanggal_romaji
 roda_pykakasi=$pypi/0f/e8/11644fe823e05c583b330e9fb81e3e8fc5d079036512a8300fc157be349d/pykakasi-2.3.0-py3-none-any.whl
 roda_jaconv=$pypi/3b/da/9657d637bcacdbaf6a914ce504000da5639f9d945f8d3552a940f021d6c0/jaconv-0.5.0-py3-none-any.whl
 unduh "$roda_pykakasi" 26d21b090048ff45c6a4d8e962426b7951767216008ec30358e8a9d74af77f29

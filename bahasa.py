@@ -1,0 +1,127 @@
+"""Bahasa tampilan. Teks di kode ditulis dalam bahasa Indonesia dan sekaligus menjadi kunci terjemahannya.
+
+Untuk menambah bahasa: buat kamus seperti INGGRIS, lalu daftarkan di KAMUS dan NAMA.
+"""
+from gi.repository import GLib
+
+INGGRIS = {
+    # jendela pengaturan
+    'Pengaturan Susur': 'Susur Settings',
+    'Lirik': 'Lyrics',
+    'Tampilkan panel judul': 'Show title panel',
+    'Romaji': 'Romaji',
+    'Hanya romaji, tanpa tulisan Jepang': 'Romaji only, no Japanese text',
+    'Baris panjang bergeser mengikuti lagu': 'Scroll long lines with the song',
+    'Geser waktu lirik (detik)': 'Lyrics time offset (seconds)',
+    'Huruf': 'Font',
+    'Jenis huruf': 'Font family',
+    'Ukuran': 'Size',
+    'Jarak antar baris': 'Line spacing',
+    'Tampilan': 'Appearance',
+    'Bahasa': 'Language',
+    'Otomatis': 'Automatic',
+    'Kepekatan saat disentuh kursor': 'Opacity under the pointer',
+    'Lama pergantian baris (detik)': 'Line change duration (seconds)',
+    'Jarak teks dari tepi': 'Text padding',
+    'Warna': 'Colors',
+    'Lirik belum dinyanyikan': 'Lyrics not yet sung',
+    'Lirik sudah dinyanyikan': 'Lyrics already sung',
+    'Tulisan judul': 'Title text',
+    'Panel judul': 'Title panel',
+    'Latar notch': 'Notch background',
+    'Posisi dan ukuran': 'Position and size',
+    'Menempel di': 'Attach to',
+    'Atas': 'Top',
+    'Bawah': 'Bottom',
+    'Kiri': 'Left',
+    'Kanan': 'Right',
+    'Bebas': 'None (floating)',
+    'Sembunyikan notch': 'Hide notch',
+    'Selalu paling atas': 'Always on top',
+    'Bisa digeser (Ctrl + tarik)': 'Movable (Ctrl + drag)',
+    'Dari kiri layar': 'From left of screen',
+    'Dari atas layar': 'From top of screen',
+    'Lebar': 'Width',
+    'Tinggi': 'Height',
+    'Pilih warna': 'Choose a color',
+    'Ambil warna dari layar (Esc untuk batal)': 'Pick a color from the screen (Esc to cancel)',
+    'Pemutar yang diikuti': 'Players to follow',
+    'Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik yang menyala.':
+        'Browsers are off by default, because the titles you play are sent to the lyrics services that are on.',
+    'Layanan lirik': 'Lyrics services',
+    'Ditanya dari atas kalau lirik tidak ada di Limusic atau di file .lrc. Judul, artis, '
+    'album, dan durasi lagu dikirim ke layanan yang menyala.':
+        'Asked from the top when Limusic or an .lrc file has no lyrics. The title, artist, '
+        'album, and duration of the song are sent to the services that are on.',
+    'Tanyai lebih dulu': 'Ask earlier',
+    'Tanyai belakangan': 'Ask later',
+    # preset
+    'Preset gaya': 'Style presets',
+    'kosong': 'empty',
+    'Pakai': 'Apply',
+    'Simpan': 'Save',
+    'Simpan gaya sekarang di slot ini': 'Save the current style in this slot',
+    'Kosongkan slot ini': 'Clear this slot',
+    'Timpa "{}"?': 'Overwrite "{}"?',
+    'Gaya yang tersimpan di slot ini diganti dengan gaya notch sekarang.':
+        'The style saved in this slot will be replaced with the current notch style.',
+    'Timpa': 'Overwrite',
+    'Hapus "{}"?': 'Delete "{}"?',
+    'Slot ini dikosongkan. Tampilan notch sekarang tidak berubah.':
+        'This slot will be cleared. The notch keeps its current look.',
+    'Hapus': 'Delete',
+    # tombol dan konfirmasi
+    'Batal': 'Cancel',
+    'Kembalikan ke bawaan': 'Restore defaults',
+    'Kembalikan ke bawaan?': 'Restore defaults?',
+    'Warna, huruf, posisi, ukuran notch, pemutar, layanan lirik, dan bahasa kembali seperti semula. '
+    'Preset yang tersimpan tidak ikut terhapus.':
+        'Colors, font, position, notch size, players, lyrics services, and language go back to how they '
+        'were. Saved presets are not deleted.',
+    'Kembalikan': 'Restore',
+    'Tutup notch': 'Close notch',
+    'Tutup notch?': 'Close notch?',
+    'Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.':
+        'The notch will stop running. Open it again from "Susur" in the application menu.',
+    'Tutup': 'Close',
+    # pemberitahuan
+    'Susur ditutup': 'Susur is closed',
+    'Untuk membukanya lagi, cari "Susur" di menu aplikasi.':
+        'To open it again, look for "Susur" in the application menu.',
+    # pesan di terminal
+    'Susur sudah berjalan': 'Susur is already running',
+    'Lirik Notch versi lama masih berjalan, tutup dulu':
+        'The old version, Lirik Notch, is still running; close it first',
+    '{} tidak bisa dipindah:': '{} could not be moved:',
+    '{} tidak terbaca:': '{} could not be read:',
+    '{} tidak bisa disimpan:': '{} could not be saved:',
+    'config.toml tidak terbaca, memakai nilai bawaan:': 'config.toml could not be read, using the defaults:',
+    'config.toml: {} tidak dikenal, diabaikan': 'config.toml: {} is unknown, ignored',
+    'config.toml: {} = {!r} salah, memakai {!r}': 'config.toml: {} = {!r} is invalid, using {!r}',
+    'config.toml: padding tidak muat di width, keduanya memakai nilai bawaan':
+        "config.toml: padding doesn't fit in width, using the defaults for both",
+    'susunan file tidak dikenali': 'file structure not recognized',
+    'Gagal membaca lirik Limusic:': 'Could not read the Limusic lyrics:',
+    'Gagal membuat romaji:': 'Could not generate romaji:',
+    'MPRIS: posisi {} tidak terbaca:': 'MPRIS: could not read the position of {}:',
+    'Gagal membaca {}:': 'Could not read {}:',
+    'Gagal mengambil lirik dari {}:': 'Could not get lyrics from {}:',
+}
+KAMUS = {'en': INGGRIS, 'id': {}}
+NAMA = [('auto', 'Otomatis'), ('en', 'English'), ('id', 'Bahasa Indonesia')]
+kode = 'en'
+
+
+def pilih(nilai):
+    """nilai: 'en', 'id', atau 'auto' untuk mengikuti bahasa sistem. Selain Indonesia, pakai Inggris."""
+    global kode
+    if not isinstance(nilai, str) or nilai not in KAMUS:
+        nilai = 'id' if GLib.get_language_names()[0].split('_')[0].split('.')[0] == 'id' else 'en'
+    kode = nilai
+
+
+def tr(teks):
+    return KAMUS[kode].get(teks, teks)
+
+
+pilih('auto')

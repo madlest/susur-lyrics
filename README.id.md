@@ -16,7 +16,7 @@ Unduh `susur_…_all.deb` dari [halaman rilis](https://github.com/madlest/susur-
 sudo apt install ./susur*_all.deb
 ```
 
-Susur jalan sendiri mulai login berikutnya. Untuk langsung memakainya, buka "Susur" dari menu aplikasi. Paket ini berlaku untuk semua pengguna di komputer itu. Untuk memperbarui, unduh versi barunya dan jalankan perintah yang sama.
+Susur jalan sendiri mulai login berikutnya. Untuk langsung memakainya, buka "Susur" dari menu aplikasi. Paket ini berlaku untuk semua pengguna di komputer itu. Untuk memperbarui, hapus file `.deb` lama dari folder unduhan, unduh yang baru, dan jalankan perintah yang sama.
 
 Pernah memasang dengan `pasang.sh`? Entri yang dibuatnya di folder home didahulukan daripada entri dari paket, jadi yang terbuka tetap salinan lama. Tutup Susur, lalu hapus entri itu:
 
@@ -71,7 +71,9 @@ Pada notch yang pendek, judul lalu romaji otomatis tidak ditampilkan supaya bari
 
 Semua tersimpan di `~/.config/susur/config.toml` dan langsung dipakai begitu file disimpan. Nilai yang salah atau tidak ada diganti nilai bawaan. Daftar lengkapnya ada di `SETTINGS` dalam `susur.py`.
 
-Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, layanan lirik, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/susur/presets.json`.
+Bahasa tampilan mengikuti bahasa sistem: Indonesia kalau sistemnya berbahasa Indonesia, selain itu Inggris. Untuk memilih sendiri, pakai "Bahasa" ("Language") di jendela pengaturan, atau isi `language` dengan `"id"`, `"en"`, atau `"auto"` di `config.toml`. Terjemahannya ada di `bahasa.py`.
+
+Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, layanan lirik, bahasa, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/susur/presets.json`.
 
 ## Pemutar
 

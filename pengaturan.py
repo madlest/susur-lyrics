@@ -3,6 +3,9 @@ import math
 
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
+import bahasa
+from bahasa import tr
+
 # dua kolom, tiap kolom: (judul bagian, [(nama di config.toml, tulisan, jenis, *batas dan langkah)])
 KOLOM = [[
     ('Lirik', [
@@ -18,6 +21,7 @@ KOLOM = [[
         ('line_height', 'Jarak antar baris', 'angka', 8, 200, 1, 0),
     ]),
     ('Tampilan', [
+        ('language', 'Bahasa', 'pilihan', bahasa.NAMA),
         ('hover_alpha', 'Kepekatan saat disentuh kursor', 'geser'),
         ('anim', 'Lama pergantian baris (detik)', 'angka', 0.05, 3, 0.05, 2),
         ('padding', 'Jarak teks dari tepi', 'angka', 0, 500, 1, 0),
@@ -57,7 +61,7 @@ def tanya(induk, judul, penjelasan, tombol, lanjut):
     kotak.pack_start(Gtk.Label(label=penjelasan, xalign=0, wrap=True, width_chars=44,
                                max_width_chars=44), False, False, 0)
     baris = Gtk.Box(spacing=10, homogeneous=True, margin_top=10)
-    batal, ya = Gtk.Button(label='Batal'), Gtk.Button(label=tombol)
+    batal, ya = Gtk.Button(label=tr('Batal')), Gtk.Button(label=tombol)
     ya.get_style_context().add_class('destructive-action')
     batal.connect('clicked', lambda _: d.response(Gtk.ResponseType.CANCEL))
     ya.connect('clicked', lambda _: d.response(Gtk.ResponseType.OK))
@@ -90,10 +94,10 @@ class Preset(Gtk.Box):
         self.nama.connect('activate', self.ganti_nama)
         self.nama.connect('focus-out-event', lambda *_: self.ganti_nama() or False)
         tombol = Gtk.Box(spacing=6)
-        self.t_pakai = Gtk.Button(label='Pakai')
-        self.t_simpan = Gtk.Button(label='Simpan', tooltip_text='Simpan gaya sekarang di slot ini')
+        self.t_pakai = Gtk.Button(label=tr('Pakai'))
+        self.t_simpan = Gtk.Button(label=tr('Simpan'), tooltip_text=tr('Simpan gaya sekarang di slot ini'))
         self.t_hapus = Gtk.Button.new_from_icon_name('edit-delete-symbolic', Gtk.IconSize.BUTTON)
-        self.t_hapus.set_tooltip_text('Kosongkan slot ini')
+        self.t_hapus.set_tooltip_text(tr('Kosongkan slot ini'))
         self.t_pakai.connect('clicked', lambda _: self.pakai(self.data))
         self.t_simpan.connect('clicked', self.simpan)
         self.t_hapus.connect('clicked', self.hapus)
@@ -124,7 +128,7 @@ class Preset(Gtk.Box):
             cr.set_source_rgba(0.5, 0.5, 0.5, 0.18)
             cr.fill()
             warna = w.get_style_context().get_color(Gtk.StateFlags.INSENSITIVE)
-            potongan = [('kosong', [*warna])]
+            potongan = [(tr('kosong'), [*warna])]
         else:
             cr.set_source_rgba(*gaya.get('background', [0, 0, 0, 1]))
             cr.fill_preserve()
@@ -167,8 +171,8 @@ class Preset(Gtk.Box):
             self.berubah()
 
         if self.data:
-            tanya(self.get_toplevel(), f'Timpa "{self.data["nama"]}"?',
-                  'Gaya yang tersimpan di slot ini diganti dengan gaya notch sekarang.', 'Timpa', lanjut)
+            tanya(self.get_toplevel(), tr('Timpa "{}"?').format(self.data['nama']),
+                  tr('Gaya yang tersimpan di slot ini diganti dengan gaya notch sekarang.'), tr('Timpa'), lanjut)
         else:
             lanjut()
 
@@ -178,8 +182,8 @@ class Preset(Gtk.Box):
             self.tampil()
             self.berubah()
 
-        tanya(self.get_toplevel(), f'Hapus "{self.data["nama"]}"?',
-              'Slot ini dikosongkan. Tampilan notch sekarang tidak berubah.', 'Hapus', lanjut)
+        tanya(self.get_toplevel(), tr('Hapus "{}"?').format(self.data['nama']),
+              tr('Slot ini dikosongkan. Tampilan notch sekarang tidak berubah.'), tr('Hapus'), lanjut)
 
 
 class Warna(Gtk.Box):
@@ -190,11 +194,11 @@ class Warna(Gtk.Box):
         self.judul, self.kirim, self.nilai, self.dialog = judul, kirim, [0, 0, 0, 1], None
         self.contoh = Gtk.DrawingArea(width_request=44, height_request=18)
         self.contoh.connect('draw', self.gambar)
-        pilih = Gtk.Button(tooltip_text='Pilih warna')
+        pilih = Gtk.Button(tooltip_text=tr('Pilih warna'))
         pilih.add(self.contoh)
         pilih.connect('clicked', self.pilih)
         ambil = Gtk.Button.new_from_icon_name('color-select-symbolic', Gtk.IconSize.BUTTON)
-        ambil.set_tooltip_text('Ambil warna dari layar (Esc untuk batal)')
+        ambil.set_tooltip_text(tr('Ambil warna dari layar (Esc untuk batal)'))
         ambil.connect('clicked', self.ambil)
         self.pack_start(pilih, False, False, 0)
         self.pack_start(ambil, False, False, 0)
@@ -311,7 +315,8 @@ class Daftar(Gtk.ScrolledWindow):
                                        ellipsize=Pango.EllipsizeMode.END, tooltip_text=nama), 0, i, 1, 1)
             if self.pindah:
                 for kolom, (langkah, gambar, tip) in enumerate((
-                        (-1, 'go-up-symbolic', 'Tanyai lebih dulu'), (1, 'go-down-symbolic', 'Tanyai belakangan')), 1):
+                        (-1, 'go-up-symbolic', tr('Tanyai lebih dulu')),
+                        (1, 'go-down-symbolic', tr('Tanyai belakangan'))), 1):
                     t = Gtk.Button.new_from_icon_name(gambar, Gtk.IconSize.BUTTON)
                     t.set_relief(Gtk.ReliefStyle.NONE)
                     t.get_style_context().add_provider(self.RINGKAS, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -333,7 +338,8 @@ class Pengaturan(Gtk.Window):
         bawaan(): kembalikan semuanya. ambil_gaya() dan pakai_gaya(preset): untuk slot preset.
         pemutar(): [(id, nama, diikuti)]. ikuti(id, menyala). layanan(): [(kode, menyala)].
         tutup(): hentikan notch."""
-        super().__init__(title='Pengaturan Susur')
+        super().__init__(title=tr('Pengaturan Susur'))
+        self.bahasa = bahasa.kode       # teksnya tetap; ganti bahasa berarti buat jendela baru
         self.get, self.set_, self.bawaan, self.busy = get, set_, bawaan, False
         # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
@@ -371,11 +377,11 @@ class Pengaturan(Gtk.Window):
         self.isi['players'] = lambda _: self.pemutar.sync()
         self.isi['sources'] = lambda _: self.layanan.sync()
         for judul, isi, catatan in (
-                ('Pemutar yang diikuti', self.pemutar,
-                 'Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik yang menyala.'),
-                ('Layanan lirik', self.layanan,
-                 'Ditanya dari atas kalau lirik tidak ada di Limusic atau di file .lrc. Judul, artis, '
-                 'album, dan durasi lagu dikirim ke layanan yang menyala.')):
+                (tr('Pemutar yang diikuti'), self.pemutar, tr(
+                    'Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik yang menyala.')),
+                (tr('Layanan lirik'), self.layanan, tr(
+                    'Ditanya dari atas kalau lirik tidak ada di Limusic atau di file .lrc. Judul, artis, '
+                    'album, dan durasi lagu dikirim ke layanan yang menyala.'))):
             label = Gtk.Label(xalign=0, margin_top=6)
             label.set_markup(f'<b>{judul}</b>')
             box.pack_start(label, False, False, 0)
@@ -385,7 +391,7 @@ class Pengaturan(Gtk.Window):
             label.get_style_context().add_class('dim-label')
             box.pack_start(label, False, False, 0)
         label = Gtk.Label(xalign=0, margin_top=6)
-        label.set_markup('<b>Preset gaya</b>')
+        label.set_markup(f'<b>{tr("Preset gaya")}</b>')
         luar.pack_start(label, False, False, 0)
         baris = Gtk.Box(spacing=18, homogeneous=True, margin_start=12)
         luar.pack_start(baris, False, False, 0)
@@ -396,31 +402,32 @@ class Pengaturan(Gtk.Window):
             baris.pack_start(p, True, True, 0)
         baris = Gtk.Box(spacing=10, homogeneous=True, margin_top=12)
         luar.pack_start(baris, False, False, 0)
-        tombol = Gtk.Button(label='Kembalikan ke bawaan')
+        tombol = Gtk.Button(label=tr('Kembalikan ke bawaan'))
         tombol.connect('clicked', self.tanya_bawaan)
         baris.pack_start(tombol, True, True, 0)
-        tombol = Gtk.Button(label='Tutup notch')
+        tombol = Gtk.Button(label=tr('Tutup notch'))
         tombol.connect('clicked', lambda _: tanya(
-            self, 'Tutup notch?', 'Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.',
-            'Tutup', tutup))
+            self, tr('Tutup notch?'), tr('Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.'),
+            tr('Tutup'), tutup))
         baris.pack_start(tombol, True, True, 0)
         self.sync()
         luar.show_all()
 
     def tanya_bawaan(self, _):
-        tanya(self, 'Kembalikan ke bawaan?',
-              'Warna, huruf, posisi, ukuran notch, pemutar, dan layanan lirik kembali seperti semula. '
-              'Preset yang tersimpan tidak ikut terhapus.',
-              'Kembalikan', self.bawaan)
+        tanya(self, tr('Kembalikan ke bawaan?'),
+              tr('Warna, huruf, posisi, ukuran notch, pemutar, layanan lirik, dan bahasa kembali seperti semula. '
+                 'Preset yang tersimpan tidak ikut terhapus.'),
+              tr('Kembalikan'), self.bawaan)
 
     def isi_kolom(self, box, bagian):
         for judul, baris in bagian:
             label = Gtk.Label(xalign=0, margin_top=6)
-            label.set_markup(f'<b>{judul}</b>')
+            label.set_markup(f'<b>{tr(judul)}</b>')
             box.pack_start(label, False, False, 0)
             grid = Gtk.Grid(column_spacing=24, row_spacing=6, margin_start=12)
             box.pack_start(grid, False, False, 0)
             for i, (nama, tulisan, jenis, *batas) in enumerate(baris):
+                tulisan = tr(tulisan)
                 grid.attach(Gtk.Label(label=tulisan, xalign=0, hexpand=True), 0, i, 1, 1)
                 w = self.buat(nama, tulisan, jenis, *batas)
                 w.set_halign(Gtk.Align.END)
@@ -446,7 +453,7 @@ class Pengaturan(Gtk.Window):
         elif jenis == 'pilihan':
             w = Gtk.ComboBoxText()
             for kode, sebutan in lo:
-                w.append(kode, sebutan)
+                w.append(kode, tr(sebutan))
             w.connect('changed', lambda w: kirim(w.get_active_id()))
             tampil = w.set_active_id
         elif jenis == 'geser':
@@ -459,7 +466,7 @@ class Pengaturan(Gtk.Window):
             w = Warna(tulisan, kirim)
             tampil = w.tampil
         else:       # huruf
-            w = Gtk.FontButton(level=Gtk.FontChooserLevel.FAMILY, show_size=False, title='Jenis huruf')
+            w = Gtk.FontButton(level=Gtk.FontChooserLevel.FAMILY, show_size=False, title=tr('Jenis huruf'))
             w.connect('font-set', lambda w: kirim(w.get_font_family().get_name()))
             tampil = lambda v: w.set_font(v + ' 12')
         self.isi[nama], self.alat[nama] = tampil, w

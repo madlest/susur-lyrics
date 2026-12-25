@@ -7,6 +7,8 @@ import base64, collections, json, os, re, sys, unicodedata
 import urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
+from bahasa import tr
+
 CACHE = os.path.expanduser('~/.cache/susur')
 LRC = re.compile(r'((?:\[\d+:\d+(?:[.:]\d+)?\]\s*)+)(.*)')
 TAG = re.compile(r'\[(\d+):(\d+)(?:[.:](\d+))?\]')
@@ -76,7 +78,7 @@ def di_sebelah(url):
                 if waktu:
                     return waktu, teks, romaji
         except OSError as e:
-            print('Gagal membaca', f + ':', e, file=sys.stderr)
+            print(tr('Gagal membaca {}:').format(f), e, file=sys.stderr)
     return None
 
 
@@ -379,5 +381,5 @@ def cari(nilai, kunci, lagu, masih):
                 nihil.add((kode, kunci))
         except Exception as e:      # layanan bisa mati atau berubah bentuk kapan saja
             gagal = True
-            print(f'Gagal mengambil lirik dari {LAYANAN[kode][0]}:', e, file=sys.stderr)
+            print(tr('Gagal mengambil lirik dari {}:').format(LAYANAN[kode][0]), e, file=sys.stderr)
     return None, gagal

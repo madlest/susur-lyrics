@@ -4,7 +4,7 @@
 
 Synced lyrics that sit on the edge of your screen, for Linux Mint (Cinnamon, X11). Susur is a small notch that you can slide along the screen edge to any side. It appears when a song plays, shows the lyrics and romaji in time with the music, and disappears when you pause. It works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS, such as Spotify.
 
-*Susur* is Indonesian for moving along an edge. The interface is in Indonesian only for now, so this page gives the original labels with their meaning.
+*Susur* is Indonesian for moving along an edge. The interface is in English or Indonesian, depending on your system language. You can also choose it in the settings.
 
 ## Install
 
@@ -18,7 +18,7 @@ Download `susur_…_all.deb` from the [releases page](https://github.com/madlest
 sudo apt install ./susur*_all.deb
 ```
 
-Susur starts by itself from your next login. To use it right away, open "Susur" from the application menu. The package applies to every user on the computer. To update, download the new version and run the same command.
+Susur starts by itself from your next login. To use it right away, open "Susur" from the application menu. The package applies to every user on the computer. To update, delete the old `.deb` files from the download folder, download the new ones, and run the same command.
 
 Did you install with `pasang.sh` before? The entries it created in your home folder take priority over the ones from the package, so the old copy would still open. Close Susur, then delete those entries:
 
@@ -61,7 +61,7 @@ Normal clicks pass through the notch to the window underneath. Hold **Ctrl** wit
 | Cross icon | close Susur; open it again from the application menu |
 | Pin icon | always stay on top, or disappear when another window covers it |
 
-You can also open the settings from the application menu, even when the notch isn't visible. The settings window has a hide switch ("Sembunyikan notch") and a close button ("Tutup notch"), for notches too small to fit the icons.
+You can also open the settings from the application menu, even when the notch isn't visible. The settings window has a "Hide notch" switch and a "Close notch" button, for notches too small to fit the icons.
 
 The notch can be attached to the top, bottom, left, or right of the screen, or float freely. At the top it covers the panel; on the other sides it avoids the panel. Its size and position are remembered for each side in `~/.config/susur/sisi.json`. On the left and right, sizes shorter than 60 pixels are not remembered.
 
@@ -71,11 +71,13 @@ On a short notch, the title and then the romaji are left out so that the lyric l
 
 Everything is stored in `~/.config/susur/config.toml`, and changes apply as soon as you save the file. Invalid or missing values fall back to the defaults. The full list is in `SETTINGS` in `susur.py`.
 
-The settings window has three slots for style presets. A preset stores the colors, font, notch size, and display options. It does not store the position, side, pin, players, lyrics services, or time offset. The notch size is only applied when the orientation matches: a preset saved at the top won't resize a notch on the right. Presets are stored in `~/.config/susur/presets.json`.
+The interface follows your system language: Indonesian if the system is in Indonesian, English otherwise. To choose one yourself, use "Language" in the settings window, or set `language` to `"en"`, `"id"`, or `"auto"` in `config.toml`. The translations are in `bahasa.py`.
+
+The settings window has three slots for style presets. A preset stores the colors, font, notch size, and display options. It does not store the position, side, pin, players, lyrics services, language, or time offset. The notch size is only applied when the orientation matches: a preset saved at the top won't resize a notch on the right. Presets are stored in `~/.config/susur/presets.json`.
 
 ## Players
 
-The notch follows whichever player is playing. If several are playing, it follows the one that started last. You can turn each player off in the settings window under "Pemutar yang diikuti" ("Players to follow"). A player that isn't in the list yet shows up there while it is running.
+The notch follows whichever player is playing. If several are playing, it follows the one that started last. You can turn each player off in the settings window under "Players to follow". A player that isn't in the list yet shows up there while it is running.
 
 Browsers are off by default, because the titles you play are sent to the lyrics services. While a browser is off, Susur doesn't read what it is playing.
 
@@ -87,17 +89,17 @@ In `config.toml`, `players = ["firefox", "-vlc"]` means follow Firefox and ignor
 
 1. The Limusic database (read only), when Limusic is the player. This includes its romaji and per-song time corrections.
 2. An `.lrc` file with the same name in the song's folder, when another player is playing a file on this computer.
-3. Online lyrics services, asked in order. Only [LRCLIB](https://lrclib.net) is on by default. You can turn on and reorder LyricsPlus, Unison, Netease Cloud Music, QQ Music, and Kugou in the settings window under "Layanan lirik" ("Lyrics services"), or with `sources` in `config.toml` (a leading `-` means off).
+3. Online lyrics services, asked in order. Only [LRCLIB](https://lrclib.net) is on by default. You can turn on and reorder LyricsPlus, Unison, Netease Cloud Music, QQ Music, and Kugou in the settings window under "Lyrics services", or with `sources` in `config.toml` (a leading `-` means off).
 
 The song's title, artist, album, and duration are sent to the services that are on, one after another, until one of them has lyrics. Results are cached in `~/.cache/susur`.
 
 Songs without tags are identified from their file name, for example `03 - Artist - Title (Official Video).mp3`. If the artist or duration is unknown, lyrics are only used when the title clearly belongs to a single artist. Radio streams and recordings longer than one hour are not looked up.
 
-Romaji appears below the current line, or replaces the Japanese text if you turn on "Hanya romaji" ("Romaji only"). When Japanese lyrics come without romaji, `romaji.py` generates it with `pykakasi`, from the `susur-romaji` package or from `pasang.sh`. The result can be wrong, especially in word spacing and kanji readings.
+Romaji appears below the current line, or replaces the Japanese text if you turn on "Romaji only". When Japanese lyrics come without romaji, `romaji.py` generates it with `pykakasi`, from the `susur-romaji` package or from `pasang.sh`. The result can be wrong, especially in word spacing and kanji readings.
 
 ## Uninstall
 
-Close Susur first with the cross icon or the "Tutup notch" button.
+Close Susur first with the cross icon or the "Close notch" button.
 
 If you installed the `.deb`:
 
