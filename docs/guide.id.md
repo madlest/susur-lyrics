@@ -147,7 +147,7 @@ Kalau sumber liriknya tidak menyertakan cara baca, Susur membuatnya di komputer 
 
 Untuk lagu Jepang, romaji dari Netease dipakai lebih dulu kalau layanan itu dinyalakan di halaman "Layanan lirik", karena biasanya lebih cocok dengan yang dinyanyikan. Salah satu paket di atas tetap dibutuhkan.
 
-`susur-sudachi` adalah tambahan opsional untuk lagu Jepang. Kalau keduanya terpasang, Sudachi yang dipakai:
+`susur-sudachi` adalah tambahan opsional untuk lagu Jepang. Kalau keduanya terpasang, Sudachi yang dipakai. Ini bisa dimatikan lewat "Pakai Sudachi untuk romaji" di halaman "Lirik", yang hanya muncul kalau Sudachi terpasang:
 
 | | `susur-romaji` | `susur-sudachi` |
 |---|---|---|

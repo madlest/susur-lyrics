@@ -3,7 +3,7 @@ import math, os, re, sys
 
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
-import bahasa, sumber, tray
+import bahasa, romaji, sumber, tray
 from bahasa import tr
 WINDOWS = sys.platform == 'win32'
 WAYLAND = not WINDOWS and bool(os.environ.get('WAYLAND_DISPLAY'))      # juga kalau Susur lewat XWayland
@@ -22,6 +22,7 @@ ISIAN = dict([
         ('title_align', 'Perataan judul', 'pilihan', RATA),
         ('romaji', 'Romanisasi (romaji, pinyin)', 'saklar'),
         ('romaji_only', 'Hanya romanisasi, tanpa tulisan asli', 'saklar'),
+        ('sudachi', 'Pakai Sudachi untuk romaji', 'saklar'),
         ('scroll', 'Judul dan baris panjang bergeser', 'saklar'),
         ('no_lyrics', 'Kalau lirik tidak ditemukan', 'pilihan', [
             ('brief', 'Kabarkan sebentar'), ('always', 'Tampilkan terus'), ('never', 'Sembunyikan notch')]),
@@ -72,6 +73,8 @@ ISIAN = dict([
 
 
 CATATAN = {     # menurut judul bagian atau nama isian
+    'sudachi': 'Sudachi membaca kanji dengan lebih tepat. Kalau dimatikan, romaji dibuat oleh paket Susur romaji; '
+               'tanpa paket itu, lirik Jepang tampil tanpa romaji.',
     'visualizer': 'Batangnya mengikuti semua suara yang keluar dari komputer ini, dengan warna lirik yang sudah '
                   'dinyanyikan. Suaranya tidak disimpan dan tidak dikirim ke mana pun.',
     'arrange': 'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran '
@@ -713,12 +716,13 @@ class Pengaturan(Gtk.Window):
                     box.pack_start(berkelas(Gtk.Label(label=tr(judul), xalign=0, margin_top=14, margin_bottom=4),
                                             'bagian'), False, False, 0)
                 if judul in ISIAN:
+                    sembunyi = SEMBUNYI if romaji.ada('sudachipy') else (*SEMBUNYI, 'sudachi')
                     for isi in ISIAN[judul]:
                         kartu = self.kartu(*isi)
                         # disembunyikan, bukan dibuang: sync() tetap mengisi nilainya
-                        kartu.set_no_show_all(isi[0] in SEMBUNYI)
+                        kartu.set_no_show_all(isi[0] in sembunyi)
                         box.pack_start(kartu, False, False, 0)
-                        if isi[0] in CATATAN and isi[0] not in SEMBUNYI:
+                        if isi[0] in CATATAN and isi[0] not in sembunyi:
                             self.catatan(box, tr(CATATAN[isi[0]]), 12)
                     if judul == 'Pembaruan':
                         self.kartu_pembaruan(box)
@@ -901,6 +905,7 @@ class Pengaturan(Gtk.Window):
             else:
                 tema_linux(self.tema)
         self.alat['romaji_only'].set_sensitive(kini['romaji'])
+        self.alat['sudachi'].set_sensitive(kini['romaji'])
         self.alat['no_lyrics'].set_sensitive(not kini['always_show'])     # tetap tampil juga tanpa lirik
         # di sisi yang menempel, hanya letak di sepanjang sisi itu yang bisa diatur
         self.alat['x'].set_sensitive(kini['edge'] not in ('left', 'right'))

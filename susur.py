@@ -131,6 +131,7 @@ SETTINGS = {
     'title_align': ('center', rata),        # perataan judul, artis, dan kabar tentang lirik
     'romaji': (True, saklar),               # romaji, romanisasi Korea, atau pinyin di bawah baris aktif
     'romaji_only': (False, saklar),         # hanya itu yang tampil, tanpa tulisan aslinya
+    'sudachi': (True, saklar),              # Sudachi, kalau terpasang, menggantikan pykakasi
     'scroll': (True, saklar),               # judul dan baris panjang bergeser; False: dipotong atau mengecil agar muat
     'movable': (True, saklar),              # bisa digeser dengan Ctrl + tarik
     'no_lyrics': ('brief', lambda v: v in ('brief', 'always', 'never')),    # kabar kalau lirik tidak ditemukan
@@ -459,7 +460,7 @@ def fetch(turn, key, track, settle, choice):
                 and any(map(sumber.BUKAN_LATIN.search, shown[1]))):
             made = True
             suku = None if radio(track) or private(track) else \
-                sumber.romaji(cfg.sources, key, sumber.Lagu(*track[1:5]), shown[1], current)
+                sumber.romaji(cfg.sources, key, sumber.Lagu(*track[1:5]), shown[1], current, cfg.sudachi)
             roman = make_romaji(shown[1], suku)
             if roman:
                 GLib.idle_add(apply, turn, (shown[0], shown[1], roman))
@@ -474,7 +475,7 @@ def make_romaji(texts, suku=None):
             extra = {'creationflags': subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW}
         else:
             command, extra = ['nice', sys.executable, ROMAJI], {}
-        r = subprocess.run(command, input=json.dumps({'baris': texts, 'baca': suku} if suku else texts),
+        r = subprocess.run(command, input=json.dumps({'baris': texts, 'baca': suku or [], 'sudachi': cfg.sudachi}),
                            capture_output=True, text=True, timeout=30, check=True, **extra)
         roman = json.loads(r.stdout)
         return roman if len(roman) == len(texts) else None
@@ -1856,12 +1857,15 @@ def change(**new):
 
 
 def reconfigure():
-    global asked
+    global asked, sudachi_lama
     win.reconfigure()
     if (cfg.sources, cfg.lyrics_folder) != asked:       # cari ulang lagu yang sekarang dengan sumber yang baru
         asked = cfg.sources, cfg.lyrics_folder
         if st['track']:
             start_fetch(True)
+    elif cfg.sudachi != sudachi_lama and st['track'] and sumber.berbahasa_jepang(''.join(st['texts'])):
+        start_fetch(False)      # liriknya dari simpanan, hanya romajinya yang dibuat ulang
+    sudachi_lama = cfg.sudachi
     icon.tampil(cfg.tray)
     icon.sync()
     if settings:
@@ -2060,6 +2064,7 @@ sys.setswitchinterval(0.001)     # utas lain cepat memberi giliran ke animasi
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 Gtk.init(None)
 settings, asked, updater = None, (cfg.sources, cfg.lyrics_folder), None
+sudachi_lama = cfg.sudachi
 win = Notch()
 pending = 0
 

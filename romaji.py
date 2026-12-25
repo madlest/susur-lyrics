@@ -2,7 +2,7 @@
 """Tulisan Latin untuk lirik Jepang (romaji), Korea, dan Mandarin (pinyin) yang tidak disertai dari sumbernya.
 
 Dijalankan susur.py sebagai proses terpisah, karena memuat kamus bisa menahan animasi.
-Masukan dan keluaran: daftar baris lirik dalam JSON; masukannya boleh {"baris": [...], "baca": [...]} kalau
+Masukan dan keluaran: daftar baris lirik dalam JSON; masukannya boleh {"baris": [...], "baca": [...], "sudachi": false} kalau
 ada romaji per suku kata dari Netease, yang lalu disambung per kata. Korea tidak butuh apa-apa. Jepang butuh pykakasi dan
 Mandarin butuh pypinyin, dari paket susur-romaji atau dipasang sendiri di HOME:
     uv pip install --python /usr/bin/python3 --target ~/.local/share/susur/lib pykakasi pypinyin
@@ -284,9 +284,12 @@ def sambung_suku(kata_kata, baca):
     return ' '.join(s for s in [*out, angka] if s)
 
 
-def ada_kamus():
-    return any(importlib.util.find_spec(p) or any(os.path.isdir(os.path.join(d, p)) for d in LIB)
-               for p in ('pykakasi', 'sudachipy'))
+def ada(paket):
+    return bool(importlib.util.find_spec(paket)) or any(os.path.isdir(os.path.join(d, paket)) for d in LIB)
+
+
+def ada_kamus(sudachi=True):
+    return ada('pykakasi') or sudachi and ada('sudachipy')
 
 
 def kelompok(morfem):
@@ -330,9 +333,11 @@ def kelompok(morfem):
     return [(o, PARTIKEL.get(o) or o.translate(TANDA).strip() if k is None else latin(k)) for o, k in out]
 
 
-def pemisah():
+def pemisah(pakai_sudachi=True):
     """Fungsi yang memecah satu baris menjadi [(tulisan asli, romaji)], dari Sudachi kalau ada, atau pykakasi."""
     try:
+        if not pakai_sudachi:
+            raise ImportError
         import sudachipy
         sudachi = sudachipy.Dictionary(dict='small').tokenizer()
         return lambda line: kelompok(sudachi.tokenize(line))
@@ -341,8 +346,8 @@ def pemisah():
         return functools.partial(kata, pykakasi.kakasi().convert)
 
 
-def jepang():
-    pisahkan = pemisah()
+def jepang(pakai_sudachi=True):
+    pisahkan = pemisah(pakai_sudachi)
 
     def baca(line, suku=''):
         out = pisahkan(line)
@@ -445,9 +450,9 @@ def berbahasa_jepang(s):
     return kana > 0 and kana * 10 >= len(KANJI.findall(s))
 
 
-def semua(lines, baca_suku=()):
+def semua(lines, baca_suku=(), sudachi=True):
     """Tulisan Latin untuk satu lagu. Baris yang tidak memerlukannya, atau pustakanya tidak ada, menjadi ''.
-    baca_suku: romaji per suku kata dari Netease untuk tiap baris, atau ''."""
+    baca_suku: romaji per suku kata dari Netease untuk tiap baris, atau ''. sudachi: False kalau dimatikan pengguna."""
     baca_suku = list(baca_suku) if len(baca_suku) == len(lines) else [''] * len(lines)
     lines = [unicodedata.normalize('NFKC', s) for s in lines]
     lagu_jepang = berbahasa_jepang(''.join(lines))
@@ -461,7 +466,7 @@ def semua(lines, baca_suku=()):
             buat = jepang if lagu_jepang or berbahasa_jepang(baca) else mandarin
             if buat not in siap:
                 try:
-                    siap[buat] = buat()
+                    siap[buat] = buat(sudachi) if buat is jepang else buat()
                 except ImportError as e:
                     siap[buat], gagal = None, e
             if siap[buat]:
@@ -477,7 +482,7 @@ def semua(lines, baca_suku=()):
 def main():
     sys.path[:0] = LIB
     d = json.load(sys.stdin)
-    json.dump(semua(d['baris'], d['baca']) if isinstance(d, dict) else semua(d), sys.stdout)
+    json.dump(semua(d['baris'], d['baca'], d.get('sudachi', True)) if isinstance(d, dict) else semua(d), sys.stdout)
 
 
 if __name__ == '__main__':

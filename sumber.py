@@ -532,12 +532,12 @@ def cari(nilai, kunci, lagu, masih):
     return None, gagal
 
 
-def romaji(nilai, kunci, lagu, teks, masih):
+def romaji(nilai, kunci, lagu, teks, masih, sudachi=True):
     """Romaji per suku kata dari Netease untuk tiap baris teks, '' untuk baris yang tidak ada di sana. None kalau
     lagunya bukan lagu Jepang, tidak ditemukan, Netease dimatikan pengguna, atau kamusnya tidak terpasang."""
     if (not dict(urutan(nilai)).get('netease') or ('romaji', kunci) in nihil or not lagu.judul
             or lagu.durasi > TERPANJANG or not berbahasa_jepang(''.join(teks))
-            or not ada_kamus()):       # tanpa kamus suku katanya tidak bisa disambung, jadi tidak perlu ditanyakan
+            or not ada_kamus(sudachi)):       # tanpa kamus suku katanya tidak bisa disambung, jadi tidak perlu ditanyakan
         return None
     lagu = lagu._replace(artis='' if tanpa_artis(lagu.artis) else lagu.artis)
     f = os.path.join(CACHE, kunci + '.romaji.json')

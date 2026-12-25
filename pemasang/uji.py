@@ -258,6 +258,9 @@ try:
             r = subprocess.run([*perintah, '--romaji'], input=json.dumps([baris]), capture_output=True, text=True, timeout=30)
             cek(f'romaji {apa}', r.stdout == json.dumps([harapan]), (r.stdout, r.stderr[-500:]))
         lain.rename(sudachi)
+        r = subprocess.run([*perintah, '--romaji'], input=json.dumps({'baris': ['\u660e\u65e5\u5341\u6642\u306b'], 'baca': [], 'sudachi': False}),
+                           capture_output=True, text=True, timeout=30)
+        cek('romaji: Sudachi dimatikan', r.stdout == '["ashita totoki ni"]', (r.stdout, r.stderr[-500:]))
         r = subprocess.run([*perintah, '--romaji'], input='["\\u591c\\u7a7a\\u306b\\u661f\\u304c\\u5149\\u308b", "\\uc0ac\\ub791\\ud574", "\\u6211\\u7231\\u4f60\\u4eec\\u5927\\u5bb6\\u7684\\u5fc3\\u591c\\u7a7a"]',
                            capture_output=True, text=True, timeout=30)
         # kalimat ketiga tanpa kana, tetapi satu lagu dengan kalimat Jepang; jadi pinyin diuji terpisah

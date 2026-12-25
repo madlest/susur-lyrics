@@ -147,7 +147,7 @@ When the lyrics source doesn't provide a reading, Susur generates it on your com
 
 For Japanese songs, romaji from Netease is used first if you turn that service on under "Lyrics services", because it usually matches what is sung better. One of the packages above is still needed.
 
-`susur-sudachi` is an optional add-on for Japanese songs. If both are installed, Sudachi is used:
+`susur-sudachi` is an optional add-on for Japanese songs. If both are installed, Sudachi is used. You can turn it off with "Use Sudachi for romaji" on the "Lyrics" page, which only appears when Sudachi is installed:
 
 | | `susur-romaji` | `susur-sudachi` |
 |---|---|---|

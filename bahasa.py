@@ -17,6 +17,11 @@ INGGRIS = {
     'lirik': 'lyrics',
     'Romanisasi (romaji, pinyin)': 'Romanization (romaji, pinyin)',
     'Hanya romanisasi, tanpa tulisan asli': 'Romanization only, no original text',
+    'Pakai Sudachi untuk romaji': 'Use Sudachi for romaji',
+    'Sudachi membaca kanji dengan lebih tepat. Kalau dimatikan, romaji dibuat oleh paket Susur romaji; '
+    'tanpa paket itu, lirik Jepang tampil tanpa romaji.':
+        'Sudachi reads kanji more accurately. If you turn it off, the Susur romaji package writes the romaji; '
+        'without that package, Japanese lyrics have no romaji.',
     'Judul dan baris panjang bergeser': 'Scroll long titles and lines',
     'Kalau lirik tidak ditemukan': 'When no lyrics are found',
     'Kabarkan sebentar': 'Tell me briefly',
