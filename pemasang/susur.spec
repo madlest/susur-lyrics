@@ -27,13 +27,16 @@ keterangan = VSVersionInfo(ffi=FixedFileInfo(filevers=nomor, prodvers=nomor), ki
         'ProductName': 'Susur', 'ProductVersion': versi}.items()])]),
     VarFileInfo([VarStruct('Translation', [0x409, 1200])])])
 
+KODE = os.path.abspath(os.path.join(SPECPATH, '..', 'kode'))      # pathex dibaca dari folder kerja, bukan dari sini
 # python3.dll dibutuhkan modul abi3 milik Sudachi
-a = Analysis(['../susur.py'], pathex=['../kode'], binaries=[(os.path.join(sys.base_prefix, 'python3.dll'), '.')],
+a = Analysis(['../susur.py'], pathex=[KODE], binaries=[(os.path.join(sys.base_prefix, 'python3.dll'), '.')],
              datas=[('../build/susur.png', '.')], hiddenimports=['romaji', *sorted(modul)],
              hooksconfig={'gi': {'icons': ['Adwaita'], 'themes': ['Adwaita'], 'languages': ['id'],
                                  'module-versions': {'Gtk': '3.0', 'Gdk': '3.0', 'PangoCairo': '1.0'}}},
              excludes=['tkinter', 'pykakasi', 'pypinyin', 'wrapt', 'deprecated', 'jaconv',
                        'sudachipy', 'sudachidict_small'])
+kurang = {'utama', 'romaji', 'pembaruan', 'windows', 'gaya_windows', 'pengaturan', 'sambutan'} - {n for n, *_ in a.pure}
+assert not kurang, f'tidak ikut terbungkus: {kurang}'
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name='susur', console=False, icon='../build/susur.ico',
           version=keterangan)
 COLLECT(exe, a.binaries, a.datas, name='susur')

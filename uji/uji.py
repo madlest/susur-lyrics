@@ -116,7 +116,7 @@ if nama == 'sumber':        # browser dikenali dari pendaftarannya di Windows, b
         winreg.SetValueEx(k, None, 0, winreg.REG_SZ, r'"C:\Program Files\Aneh\aneh.exe"')
     r = subprocess.run([sys.executable, '-c', 'import windows as w; print(w.browser("Aneh.ABC123"), w.browser("Uji.Pemutar"), '
                         'w.browser("Spotify.exe"), w.kenali("308046B0AF4A39CB;PrivateBrowsingAUMID")[0])'],
-                       capture_output=True, text=True, timeout=30, env={**os.environ, 'PYTHONPATH': '.'})
+                       capture_output=True, text=True, timeout=30, env={**os.environ, 'PYTHONPATH': 'kode'})
     cek('mengenali browser', r.stdout.split() == ['True', 'False', 'False', 'firefox'], (r.stdout, r.stderr[-500:]))
 log = open(hasil / f'{nama}.log', 'w', encoding='utf-8')
 putar = subprocess.Popen([sys.executable, 'uji/uji_pemutar.py'], stdout=subprocess.PIPE, stderr=log, text=True)
