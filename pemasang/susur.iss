@@ -39,3 +39,39 @@ Name: "{userstartup}\Susur"; Filename: "{app}\susur.exe"; Tasks: autostart
 
 [Run]
 Filename: "{app}\susur.exe"; Parameters: "--pengaturan"; Description: "Open Susur"; Flags: nowait postinstall skipifsilent
+
+; pembaruan.py menjalankan pemasang ini dengan /perbarui=PID: tunggu Susur yang lama tertutup, lalu buka lagi
+[Code]
+function OpenProcess(Akses: DWORD; Waris: BOOL; Pid: DWORD): THandle; external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(H: THandle; Lama: DWORD): DWORD; external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(H: THandle): BOOL; external 'CloseHandle@kernel32.dll stdcall';
+
+function Pid: Integer;
+begin
+  Result := StrToIntDef(ExpandConstant('{param:perbarui|0}'), 0);
+end;
+
+function InitializeSetup: Boolean;
+var
+  H: THandle;
+begin
+  if Pid > 0 then begin
+    H := OpenProcess($100000, False, Pid);
+    if H <> 0 then begin
+      WaitForSingleObject(H, 20000);
+      CloseHandle(H);
+    end;
+  end;
+  Result := True;
+end;
+
+{ dipanggil juga kalau pemasangannya gagal, jadi Susur tetap terbuka lagi }
+procedure DeinitializeSetup;
+var
+  Susur: String;
+  Kode: Integer;
+begin
+  Susur := ExpandConstant('{localappdata}\Programs\Susur\susur.exe');
+  if (Pid > 0) and FileExists(Susur) then
+    Exec(Susur, '', '', SW_SHOWNORMAL, ewNoWait, Kode);
+end;

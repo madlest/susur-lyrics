@@ -57,6 +57,7 @@ Bedanya dengan Linux:
 
 - Susur mengikuti pemutar yang muncul di kontrol media Windows. Pemutar yang tidak melaporkan posisi lagunya tidak ditampilkan.
 - File `.lrc` di sebelah lagu tidak dipakai, karena Windows tidak memberi tahu file mana yang diputar.
+- Susur memperbarui dirinya sendiri. Rilis terbaru ditanyakan ke GitHub tidak lama setelah Susur terbuka, lalu dua kali sehari. Pemasangnya dicocokkan dengan hash yang tercatat di GitHub, dan dijalankan saat tidak ada lagu yang diputar. Ini bisa dimatikan, atau diperiksa saat itu juga, di bagian "Pembaruan" di jendela pengaturan. Versi sebelum 0.4.0 belum bisa, jadi unduh 0.4.0 sendiri sekali.
 - Jendela pengaturan mengikuti gaya Windows, termasuk mode gelap dan warna aksen, tetapi tidak punya tombol untuk mengambil warna dari layar.
 
 Untuk menghapusnya, tutup Susur, lalu hapus "Susur romaji" dan kemudian "Susur" di pengaturan Windows, bagian aplikasi terpasang. Pengaturan Anda tertinggal di folder `.config\susur` dan `.cache\susur` di dalam folder pengguna.
@@ -93,10 +94,12 @@ Klik biasa menembus notch ke jendela di bawahnya. Tahan **Ctrl** dengan kursor d
 | Tombol di kiri | lagu sebelumnya, jeda, lagu berikutnya (lebar minimal 190); kalau ditarik, notch yang bergeser |
 | Ikon gear | buka pengaturan |
 | Ikon dua panah | sembunyikan notch; yang tersisa pegangan kecil di sisi layar, klik tanpa Ctrl untuk memunculkannya lagi |
-| Ikon silang | tutup notch; buka lagi dari menu aplikasi |
+| Ikon silang | keluar dari Susur sepenuhnya; buka lagi dari menu aplikasi |
 | Ikon pin | selalu paling atas, atau hilang saat tertutup jendela lain |
 
-Pengaturan juga bisa dibuka dari menu aplikasi, termasuk saat notch tidak terlihat. Di sana juga ada saklar sembunyi dan tombol tutup, untuk notch yang terlalu kecil untuk memuat ikonnya.
+Pengaturan juga bisa dibuka dari menu aplikasi, termasuk saat notch tidak terlihat. Di sana juga ada saklar "Sembunyikan notch" dan tombol "Keluar dari Susur", untuk notch yang terlalu kecil untuk memuat ikonnya.
+
+Susur juga punya ikon di tray. Klik untuk membuka pengaturan, atau klik kanan untuk menyembunyikan notch atau keluar. Ikon ini bisa dimatikan di bagian "Tampilan" di jendela pengaturan.
 
 Notch bisa menempel di sisi atas, bawah, kiri, atau kanan layar, atau bebas. Di atas ia menutupi panel; di sisi lain ia menghindari panel. Ukuran dan posisinya diingat untuk tiap sisi di `~/.config/susur/sisi.json`. Di kiri dan kanan, ukuran yang lebih pendek dari 60 piksel tidak diingat.
 
@@ -117,6 +120,8 @@ Notch mengikuti pemutar yang sedang memutar lagu. Kalau ada beberapa, yang diiku
 Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik. Selama mati, notch tidak membaca apa yang diputar browser.
 
 Limusic selalu menampilkan notch. Untuk pemutar lain, notch muncul kalau liriknya ditemukan. Kalau tidak, notch mengabarkan "Lirik tidak ditemukan" selama 6 detik lalu menghilang, supaya tidak mengganggu saat menonton video. Di jendela pengaturan, "Kalau lirik tidak ditemukan" bisa diganti supaya notch tampil terus atau tidak muncul sama sekali (`no_lyrics` di `config.toml`: `"brief"`, `"always"`, atau `"never"`). Kalau yang muncul "Layanan lirik tidak bisa dihubungi", periksa sambungan internet; Susur mencobanya lagi beberapa kali.
+
+Notch menghilang saat lagu dijeda atau tidak ada pemutar yang terbuka, tetapi Susur tetap berjalan di latar belakang. Supaya notch tetap terlihat, nyalakan "Selalu tampil, juga saat tidak ada lagu" (`always_show = true` di `config.toml`).
 
 Di `config.toml`, `players = ["firefox", "-vlc"]` berarti Firefox diikuti dan VLC tidak. Isian lama `player` masih dibaca: pemutar yang disebut di sana dinyalakan, tetapi yang lain juga diikuti.
 
@@ -150,7 +155,7 @@ Lagu dianggap berbahasa Jepang kalau liriknya cukup banyak memakai kana; tanpa i
 
 ## Hapus
 
-Tutup dulu Susur dengan ikon silang atau tombol "Tutup notch".
+Tutup dulu Susur dengan ikon silang atau tombol "Keluar dari Susur" di jendela pengaturan.
 
 Kalau dipasang lewat apt atau `.deb`:
 

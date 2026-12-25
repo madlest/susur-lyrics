@@ -3,7 +3,7 @@
 # dan tidak memasang apa pun. Naikkan versi di bawah sebelum membuat rilis baru.
 set -eu
 umask 022
-versi=0.3.0
+versi=0.4.0
 versi_romaji=2.3.0-3        # versi pykakasi, lalu nomor paketnya
 # tetap selama versi_romaji tetap, supaya nomor yang sama selalu berarti file yang sama
 tanggal_romaji=1798190908
@@ -51,7 +51,7 @@ bungkus() {   # bungkus PAKET VERSI
 
 # --- susur ---
 a=$kerja/susur
-install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,pengaturan,bahasa,romaji}.py
+install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,pengaturan,bahasa,romaji,tray}.py
 install -Dm644 -t "$a/usr/share/doc/susur" "$folder"/README.md "$folder"/README.id.md
 {
     printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n'
@@ -94,7 +94,7 @@ kontrol susur "$versi" <<'EOF'
 Section: sound
 Priority: optional
 Depends: python3 (>= 3.11), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0
-Suggests: susur-romaji
+Suggests: susur-romaji, gir1.2-xapp-1.0
 Description: synced lyrics that sit on the edge of the screen
  Susur is a small notch that shows the lyrics of the current song in time with
  the music. It can be attached to any side of the screen, and disappears when

@@ -26,6 +26,8 @@ for n in (16, 32, 48, 256):
     png = io.BytesIO()
     gambar.write_to_png(png)
     isi.append((n, png.getvalue()))
+with open('build/susur.png', 'wb') as h:       # untuk tray
+    h.write(isi[1][1])
 letak = 6 + 16 * len(isi)
 with open('build/susur.ico', 'wb') as h:
     h.write(struct.pack('<HHH', 0, 1, len(isi)))

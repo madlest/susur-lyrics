@@ -150,6 +150,39 @@ finally:
     if susur:
         time.sleep(2)
         cek('notch hilang setelah pemutar ditutup', not user32.IsWindowVisible(user32.FindWindowW(None, 'susur')))
+        # klik kanan ikon tray, lewat pesan yang dikirim Windows ke GTK; ikonnya sendiri ada di laci taskbar
+        ikon = user32.FindWindowW('gtkstatusicon-observer', None)
+        cek('ikon tray', ikon)
+        user32.SetCursorPos(700, 600)
+        for pesan in (0x204, 0x205):
+            user32.PostMessageW(ikon, 0x401, 0, pesan)
+        time.sleep(1.5)
+        foto('6-tray')
+        user32.SetCursorPos(300, 400)       # klik di luar menunya
+        user32.mouse_event(2, 0, 0, 0, 0)
+        user32.mouse_event(4, 0, 0, 0, 0)
+        time.sleep(1)
+        foto('7-tray-ditutup')
+        if susur.poll() is None and nama == 'terpasang':      # tombol keluar: prosesnya harus benar-benar hilang
+            subprocess.run([*perintah, '--pengaturan'], timeout=20)
+            time.sleep(2)
+            r = kotak(user32.FindWindowW(None, 'Pengaturan Susur'))
+            user32.SetCursorPos(r.left + 100, r.bottom - 40)
+            time.sleep(0.3)
+            user32.mouse_event(2, 0, 0, 0, 0)
+            user32.mouse_event(4, 0, 0, 0, 0)
+            time.sleep(1.5)
+            foto('8-keluar')
+            for tombol in (0x09, 0x0D):     # Tab ke tombol Keluar, lalu Enter
+                user32.keybd_event(tombol, 0, 0, 0)
+                user32.keybd_event(tombol, 0, 2, 0)
+                time.sleep(0.3)
+            try:
+                kode = susur.wait(5)
+            except subprocess.TimeoutExpired:
+                kode = 'masih berjalan'
+            daftar = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq susur.exe'], capture_output=True, text=True).stdout
+            cek('keluar sepenuhnya', kode == 0 and 'susur.exe' not in daftar, (kode, daftar))
         susur.kill()
     log.close()
     print((hasil / f'{nama}.log').read_text(encoding='utf-8', errors='replace')[-3000:])

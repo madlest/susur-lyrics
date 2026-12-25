@@ -59,6 +59,7 @@ Differences from Linux:
 
 - Susur follows the players that appear in the Windows media controls. Players that don't report the position of the song are not shown.
 - `.lrc` files next to the song are not used, because Windows doesn't tell Susur which file is playing.
+- Susur updates itself. It asks GitHub for the latest release shortly after it starts and then twice a day, checks the installer against the hash listed on GitHub, and installs it while no music is playing. You can turn this off or check right away under "Updates" in the settings window. Versions before 0.4.0 don't have this yet, so download 0.4.0 yourself once.
 - The settings window follows the look of Windows, including dark mode and the accent color, and has no button to pick a color from the screen.
 
 To uninstall, close Susur and remove "Susur romaji" and then "Susur" in the Windows settings, under installed apps. Your settings stay in the `.config\susur` and `.cache\susur` folders inside your user folder.
@@ -93,10 +94,12 @@ Normal clicks pass through the notch to the window underneath. Hold **Ctrl** wit
 | Buttons on the left | previous, pause, next (the notch must be at least 190 pixels wide); dragging them moves the notch |
 | Gear icon | open the settings |
 | Double-arrow icon | hide the notch; a small handle stays on the side of the screen, and clicking it without Ctrl brings the notch back |
-| Cross icon | close Susur; open it again from the application menu |
+| Cross icon | quit Susur entirely; open it again from the application menu |
 | Pin icon | always stay on top, or disappear when another window covers it |
 
-You can also open the settings from the application menu, even when the notch isn't visible. The settings window has a "Hide notch" switch and a "Close notch" button, for notches too small to fit the icons.
+You can also open the settings from the application menu, even when the notch isn't visible. The settings window has a "Hide notch" switch and a "Quit Susur entirely" button, for notches too small to fit the icons.
+
+Susur also has an icon in the tray. Click it to open the settings, or right-click it to hide the notch or quit. You can turn the icon off under "Appearance" in the settings window.
 
 The notch can be attached to the top, bottom, left, or right of the screen, or float freely. At the top it covers the panel; on the other sides it avoids the panel. Its size and position are remembered for each side in `~/.config/susur/sisi.json`. On the left and right, sizes shorter than 60 pixels are not remembered.
 
@@ -117,6 +120,8 @@ The notch follows whichever player is playing. If several are playing, it follow
 Browsers are off by default, because the titles you play are sent to the lyrics services. While a browser is off, Susur doesn't read what it is playing.
 
 The notch always appears for Limusic. For other players it appears when lyrics are found. When there are none, it says "Lyrics not found" for 6 seconds and then disappears, so it stays out of the way while you watch videos. With "When no lyrics are found" in the settings window, you can keep the notch visible or not show it at all (`no_lyrics` in `config.toml`: `"brief"`, `"always"`, or `"never"`). If it says "Can't reach the lyrics services", check your internet connection; Susur tries again a few times.
+
+The notch disappears while the music is paused or no player is open, but Susur keeps running in the background. To keep the notch on screen, turn on "Always visible, even with no music" (`always_show = true` in `config.toml`).
 
 In `config.toml`, `players = ["firefox", "-vlc"]` means follow Firefox and ignore VLC.
 
@@ -150,7 +155,7 @@ A song counts as Japanese if its lyrics use enough kana; otherwise Chinese chara
 
 ## Uninstall
 
-Close Susur first with the cross icon or the "Close notch" button.
+Quit Susur first with the cross icon or the "Quit Susur entirely" button in the settings window.
 
 If you installed with apt or the `.deb`:
 

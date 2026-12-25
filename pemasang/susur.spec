@@ -13,7 +13,7 @@ for f in glob.glob('build/lib/**/*.py', recursive=True):
 modul = {m for m in modul if m.split('.')[0] in sys.stdlib_module_names}
 assert modul, 'build/lib kosong'
 
-a = Analysis(['../susur.py'], pathex=['..'], hiddenimports=['romaji', *sorted(modul)],
+a = Analysis(['../susur.py'], pathex=['..'], datas=[('../build/susur.png', '.')], hiddenimports=['romaji', *sorted(modul)],
              hooksconfig={'gi': {'icons': ['Adwaita'], 'themes': ['Adwaita'], 'languages': ['id'],
                                  'module-versions': {'Gtk': '3.0', 'Gdk': '3.0', 'PangoCairo': '1.0'}}},
              excludes=['tkinter', 'pykakasi', 'pypinyin', 'wrapt', 'deprecated', 'jaconv'])

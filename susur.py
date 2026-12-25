@@ -30,9 +30,9 @@ try:
     from gi.repository import Wnck
 except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
     Wnck = None
-import bahasa, sumber
+import bahasa, sumber, tray
 if WINDOWS:
-    import windows
+    import pembaruan, windows
 from bahasa import tr
 from pengaturan import Pengaturan
 
@@ -107,10 +107,15 @@ SETTINGS = {
     'no_lyrics': ('brief', lambda v: v in ('brief', 'always', 'never')),    # kabar kalau lirik tidak ditemukan
     'collapsed': (False, saklar),           # disembunyikan: tinggal pegangan kecil di sisi layar
     'pinned': (True, saklar),               # False: menghilang saat tertutup jendela lain
+    'tray': (True, saklar),                 # ikon di tray
+    'always_show': (False, saklar),         # tetap tampil saat dijeda, tanpa lagu, atau tanpa lirik
 }
 
 
 # yang ikut disimpan dalam preset gaya; posisi, pin, pemutar, dan geseran waktu tidak
+DIPERBARUI = WINDOWS and pembaruan.aktif()      # di Linux lewat apt
+if DIPERBARUI:
+    SETTINGS['auto_update'] = True, saklar
 GAYA = ('width', 'height', 'font', 'size', 'line_height', 'padding', 'background', 'text_color',
         'sung_color', 'title_color', 'title_background', 'hover_alpha', 'anim', 'title', 'romaji',
         'romaji_only', 'scroll')
@@ -802,7 +807,7 @@ class Notch(Gtk.Window):
         self.queue_draw()
 
     def refresh(self):
-        playing = st['status'] == 'Playing' and worth_showing()
+        playing = cfg.always_show or st['status'] == 'Playing' and worth_showing()
         if playing and not self.get_visible():
             self.show()
             self.place()
@@ -1315,6 +1320,9 @@ class Notch(Gtk.Window):
         texts, romaji, idx = st['texts'], st['romaji'], st['idx']
         t = (self.now - st['anim']) / cfg.anim
         self.moving = bool(texts) and 0 <= t < 1
+        if not st['track']:
+            self.text(cr, tr('Tidak ada lagu yang diputar'), H / 2, 0.8, cfg.title_color)
+            return
         head = ' — '.join(x for x in (st['title'], st['artist']) if x)
         note = {'none': tr('Lirik tidak ditemukan'),
                 'failed': tr('Layanan lirik tidak bisa dihubungi')}.get(st['missing'], '')
@@ -1390,6 +1398,8 @@ def reconfigure():
         asked = cfg.sources
         if st['track']:
             start_fetch(True)
+    icon.tampil(cfg.tray)
+    icon.sync()
     if settings:
         settings.sync()
         if settings.bahasa != bahasa.kode:
@@ -1440,6 +1450,7 @@ def follow(pid, on):
 
 def close_notch():
     """Berhenti sepenuhnya. Notch terbuka lagi dari menu aplikasi, atau saat masuk lagi."""
+    icon.tampil(False)      # di Windows ikonnya bisa tertinggal kalau prosesnya langsung hilang
     win.set_edit(False)
     win.drag = None
     if win.save_timer:
@@ -1528,7 +1539,7 @@ def open_settings(when=0):
         settings = Pengaturan(lambda: vars(cfg), put, reset, take_style, use_style,
                               load_presets(), save_presets, list_players,
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
-                              {k: v[0] for k, v in sumber.LAYANAN.items()}, close_notch)
+                              {k: v[0] for k, v in sumber.LAYANAN.items()}, close_notch, updater)
         settings.connect('destroy', closed)
         settings_beside_notch()
     settings.realize()
@@ -1560,9 +1571,24 @@ def config_changed(*_):
 sys.setswitchinterval(0.001)     # utas lain cepat memberi giliran ke animasi
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 Gtk.init(None)
-settings, asked = None, cfg.sources
+settings, asked, updater = None, cfg.sources, None
 win = Notch()
 pending = 0
+
+
+def hide_notch(on):
+    change(collapsed=on)
+    win.save_later({'collapsed': on})
+
+
+def check_update():
+    """Dari menu tray: hasilnya terlihat di halaman Pembaruan."""
+    open_settings()
+    settings.buka_pembaruan()
+
+
+icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, check_update if DIPERBARUI else None)
+icon.tampil(cfg.tray)
 if WINDOWS:     # folder yang belum ada tidak bisa dipantau di sana
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
 # realpath: kalau config.toml berupa symlink, yang berubah adalah file tujuannya
@@ -1572,6 +1598,11 @@ win.get_screen().connect('monitors-changed', lambda *_: win.place())
 if WINDOWS:
     windows.mulai()
     GLib.timeout_add(300, lambda: windows.diminta() and open_settings() or True)
+    if DIPERBARUI:      # dipasang saat tidak ada lagu, supaya liriknya tidak mendadak hilang
+        updater = pembaruan.Pembaruan(lambda: cfg.auto_update,
+                                      lambda: st['status'] != 'Playing' and not settings and not win.edit,
+                                      lambda: GLib.idle_add(close_notch))
+        updater.start()
 else:
     bus.signal_subscribe(None, NAMA, 'OpenSettings', '/', None, Gio.DBusSignalFlags.NONE,
                          lambda *_: open_settings())
@@ -1580,3 +1611,5 @@ if '--pengaturan' in sys.argv:
 threading.Thread(target=scout, daemon=True).start()
 threading.Thread(target=watch, daemon=True).start()
 Gtk.main()
+sys.stderr and sys.stderr.flush()
+os._exit(0)     # langsung hilang dari daftar proses, tanpa menunggu utas yang masih bertanya ke pemutar atau internet

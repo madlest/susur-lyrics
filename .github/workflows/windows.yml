@@ -54,6 +54,8 @@ jobs:
           MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$versi" 'pemasang\susur.iss'
           MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DVersi=$(sed -n 's/^versi_romaji=\([^ ]*\).*/\1/p' buat-deb.sh)" 'pemasang\susur-romaji.iss'
           sha256sum dist/*.exe; ls -l dist
+          # isi yang sama dengan nomor lebih tinggi, untuk menguji pembaruan otomatis; tidak ikut diunggah
+          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp /DVersi=99.0.0 '/Obuild\baru' 'pemasang\susur.iss'
       - name: Pasang dan uji hasilnya
         if: success() || failure()
         run: |
@@ -63,6 +65,7 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\Susur"
           Get-ChildItem $app; Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Susur*
           python pemasang\uji.py terpasang "$app\susur.exe"; $kode = $LASTEXITCODE
+          python pemasang\uji_pembaruan.py "$app\susur.exe" build\baru\susur-99.0.0-setup.exe; $kode += $LASTEXITCODE
           foreach ($f in "$app\lib\unins000.exe", "$app\unins000.exe") { Start-Process $f '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
           Start-Sleep 3
           if (Test-Path "$app\susur.exe") { throw 'susur.exe masih ada setelah dihapus' }

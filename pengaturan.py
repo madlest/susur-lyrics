@@ -27,6 +27,7 @@ ISIAN = dict([
     ]),
     ('Tampilan', [
         ('language', 'Bahasa', 'pilihan', bahasa.NAMA),
+        ('tray', 'Ikon di tray', 'saklar'),
         ('hover_alpha', 'Kepekatan saat disentuh kursor', 'geser'),
         ('anim', 'Lama pergantian baris (detik)', 'angka', 0.05, 3, 0.05, 2),
         ('padding', 'Jarak teks dari tepi', 'angka', 0, 500, 1, 0),
@@ -43,11 +44,15 @@ ISIAN = dict([
                                             ('right', 'Kanan'), ('free', 'Bebas')]),
         ('collapsed', 'Sembunyikan notch', 'saklar'),
         ('pinned', 'Selalu paling atas', 'saklar'),
+        ('always_show', 'Selalu tampil, juga saat tidak ada lagu', 'saklar'),
         ('movable', 'Bisa digeser (Ctrl + tarik)', 'saklar'),
         ('x', 'Dari kiri layar', 'angka', -30000, 30000, 1, 0),
         ('y', 'Dari atas layar', 'angka', -30000, 30000, 1, 0),
         ('width', 'Lebar', 'angka', 120, 10000, 5, 0),
         ('height', 'Tinggi', 'angka', 20, 10000, 1, 0),
+    ]),
+    ('Pembaruan', [
+        ('auto_update', 'Perbarui otomatis', 'saklar'),
     ]),
 ])
 
@@ -61,6 +66,7 @@ HALAMAN = [
     ('Pemutar yang diikuti', 'media-playback-start-symbolic', ['Pemutar yang diikuti']),
     ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik']),
 ]
+HALAMAN_PEMBARUAN = ('Pembaruan', 'view-refresh-symbolic', ['Pembaruan'])     # hanya di Windows
 
 
 # di Linux warna dan bentuk alatnya mengikuti tema desktop; ini hanya untuk susunannya
@@ -371,12 +377,13 @@ class Pengaturan(Gtk.Window):
     GAYA = []
 
     def __init__(self, get, set_, bawaan, ambil_gaya, pakai_gaya, presets, simpan_presets,
-                 pemutar, ikuti, layanan, nama_layanan, tutup):
+                 pemutar, ikuti, layanan, nama_layanan, tutup, pembaruan=None):
         """get(): nilai sekarang (dict). set_(nama, nilai): pakai dan simpan.
         bawaan(): kembalikan semuanya. ambil_gaya() dan pakai_gaya(preset): untuk slot preset.
         pemutar(): [(id, nama, diikuti)]. ikuti(id, menyala). layanan(): [(kode, menyala)].
-        tutup(): hentikan notch."""
+        tutup(): hentikan Susur. pembaruan: utas dari pembaruan.py, kalau ada."""
         super().__init__(title=tr('Pengaturan Susur'))
+        self.pembaruan = pembaruan
         self.bahasa = bahasa.kode       # teksnya tetap; ganti bahasa berarti buat jendela baru
         self.get, self.set_, self.bawaan, self.busy = get, set_, bawaan, False
         # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
@@ -427,11 +434,13 @@ class Pengaturan(Gtk.Window):
             self.kotak_preset.pack_start(p, True, True, 0)
         self.t_bawaan = Gtk.Button(label=tr('Kembalikan ke bawaan'))
         self.t_bawaan.connect('clicked', self.tanya_bawaan)
-        self.t_tutup = Gtk.Button(label=tr('Tutup notch'))
+        self.t_tutup = Gtk.Button(label=tr('Keluar dari Susur'))
         self.t_tutup.connect('clicked', lambda _: tanya(
-            self, tr('Tutup notch?'), tr('Notch berhenti berjalan. Buka lagi dari "Susur" di menu Start.')
-            if WINDOWS else tr('Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.'),
-            tr('Tutup'), tutup))
+            self, tr('Keluar dari Susur?'),
+            tr('Susur berhenti sepenuhnya, termasuk prosesnya di latar belakang. Buka lagi dari menu Start.')
+            if WINDOWS else
+            tr('Susur berhenti sepenuhnya, termasuk prosesnya di latar belakang. Buka lagi dari menu aplikasi.'),
+            tr('Keluar'), tutup))
         luar = self.susun_halaman()
         self.add(luar)
         self.sync()
@@ -444,7 +453,7 @@ class Pengaturan(Gtk.Window):
         tegak = Gtk.Orientation.VERTICAL
         daftar = {judul: (isi, catatan) for judul, isi, catatan in self.daftar}
         self.menu, tumpukan = Gtk.ListBox(), Gtk.Stack()
-        for nomor, (nama, ikon, bagian) in enumerate(HALAMAN):
+        for nomor, (nama, ikon, bagian) in enumerate(HALAMAN + [HALAMAN_PEMBARUAN] * bool(self.pembaruan)):
             baris = Gtk.Box(spacing=12)
             baris.pack_start(Gtk.Image.new_from_icon_name(ikon, Gtk.IconSize.MENU), False, False, 0)
             baris.pack_start(Gtk.Label(label=tr(nama), xalign=0), True, True, 0)
@@ -458,6 +467,8 @@ class Pengaturan(Gtk.Window):
                 if judul in ISIAN:
                     for isi in ISIAN[judul]:
                         box.pack_start(self.kartu(*isi), False, False, 0)
+                    if judul == 'Pembaruan':
+                        self.kartu_pembaruan(box)
                     continue
                 isi, catatan = daftar.get(tr(judul), (self.kotak_preset, ''))
                 kartu = berkelas(Gtk.Box(orientation=tegak), 'kartu')
@@ -487,6 +498,34 @@ class Pengaturan(Gtk.Window):
         luar.pack_start(samping, False, False, 0)
         luar.pack_start(tumpukan, True, True, 0)
         return luar
+
+    def buka_pembaruan(self):
+        self.menu.select_row(self.menu.get_children()[-1])
+        if self.pembaruan.tahap != 'siap':      # yang sudah siap menunggu tombolnya ditekan
+            self.pembaruan.tekan()
+
+    def kartu_pembaruan(self, box):
+        """Keadaan pembaruan dan tombol untuk memeriksa atau memasangnya sekarang."""
+        kartu = berkelas(Gtk.Box(spacing=24), 'kartu')
+        keadaan, tombol = Gtk.Label(xalign=0, wrap=True, max_width_chars=50), Gtk.Button(valign=Gtk.Align.CENTER)
+        kartu.pack_start(keadaan, True, True, 0)
+        kartu.pack_start(tombol, False, False, 0)
+        tombol.connect('clicked', lambda _: self.pembaruan.tekan())
+        box.pack_start(kartu, False, False, 0)
+        box.pack_start(berkelas(Gtk.Label(label=tr(
+            'Susur memeriksa rilis baru di GitHub dua kali sehari, dan memasangnya saat tidak ada lagu yang diputar.'),
+            xalign=0, wrap=True, margin_top=8, max_width_chars=60), 'redup'), False, False, 0)
+
+        def segarkan():
+            teks, tulisan, bisa = self.pembaruan.tulisan()
+            keadaan.set_text(teks)
+            tombol.set_label(tulisan)
+            tombol.set_sensitive(bisa)
+            return True
+
+        segarkan()
+        nomor = GLib.timeout_add(400, segarkan)
+        self.connect('destroy', lambda _: GLib.source_remove(nomor))
 
     def kartu(self, nama, tulisan, jenis, *batas):
         """Satu isian: tulisannya di kiri, alatnya di kanan."""
@@ -553,6 +592,7 @@ class Pengaturan(Gtk.Window):
             self.isi[nama](nilai)
         kini = self.get()
         self.alat['romaji_only'].set_sensitive(kini['romaji'])
+        self.alat['no_lyrics'].set_sensitive(not kini['always_show'])     # tetap tampil juga tanpa lirik
         # di sisi yang menempel, hanya letak di sepanjang sisi itu yang bisa diatur
         self.alat['x'].set_sensitive(kini['edge'] not in ('left', 'right'))
         self.alat['y'].set_sensitive(kini['edge'] in ('left', 'right', 'free'))

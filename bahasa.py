@@ -24,6 +24,7 @@ INGGRIS = {
     'Tampilan': 'Appearance',
     'Bahasa': 'Language',
     'Otomatis': 'Automatic',
+    'Ikon di tray': 'Tray icon',
     'Kepekatan saat disentuh kursor': 'Opacity under the pointer',
     'Lama pergantian baris (detik)': 'Line change duration (seconds)',
     'Jarak teks dari tepi': 'Text padding',
@@ -41,6 +42,7 @@ INGGRIS = {
     'Kanan': 'Right',
     'Bebas': 'None (floating)',
     'Selalu paling atas': 'Always on top',
+    'Selalu tampil, juga saat tidak ada lagu': 'Always visible, even with no music',
     'Bisa digeser (Ctrl + tarik)': 'Movable (Ctrl + drag)',
     'Dari kiri layar': 'From left of screen',
     'Dari atas layar': 'From top of screen',
@@ -60,7 +62,25 @@ INGGRIS = {
         'third parties, not from Susur, and may be wrong or incomplete.',
     'Tanyai lebih dulu': 'Ask earlier',
     'Tanyai belakangan': 'Ask later',
+    # menu tray
+    'Pengaturan': 'Settings',
+    'Periksa pembaruan': 'Check for updates',
+    # pembaruan di Windows
+    'Pembaruan': 'Updates',
+    'Perbarui otomatis': 'Update automatically',
+    'Susur memeriksa rilis baru di GitHub dua kali sehari, dan memasangnya saat tidak ada lagu yang diputar.':
+        'Susur checks GitHub for a new release twice a day, and installs it while no music is playing.',
+    'Memeriksa pembaruan…': 'Checking for updates…',
+    'Mengunduh {}…': 'Downloading {}…',
+    'Memasang {}…': 'Installing {}…',
+    '{} siap dipasang. Susur akan tertutup sebentar.': '{} is ready to install. Susur will close for a moment.',
+    'Susur {} sudah yang terbaru': 'Susur {} is up to date',
+    'Pembaruan gagal. Susur akan mencobanya lagi nanti.': 'The update failed. Susur will try again later.',
+    'Terpasang: Susur {}': 'Installed: Susur {}',
+    'Pasang sekarang': 'Install now',
+    'Periksa sekarang': 'Check now',
     # di notch
+    'Tidak ada lagu yang diputar': 'No music is playing',
     'Lirik tidak ditemukan': 'Lyrics not found',
     'Layanan lirik tidak bisa dihubungi': "Can't reach the lyrics services",
     # preset
@@ -87,13 +107,13 @@ INGGRIS = {
         'Colors, font, position, notch size, players, lyrics services, and language go back to how they '
         'were. Saved presets are not deleted.',
     'Kembalikan': 'Restore',
-    'Tutup notch': 'Close notch',
-    'Tutup notch?': 'Close notch?',
-    'Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.':
-        'The notch will stop running. Open it again from "Susur" in the application menu.',
-    'Notch berhenti berjalan. Buka lagi dari "Susur" di menu Start.':
-        'The notch will stop running. Open it again from "Susur" in the Start menu.',
-    'Tutup': 'Close',
+    'Keluar dari Susur': 'Quit Susur entirely',
+    'Keluar dari Susur?': 'Quit Susur entirely?',
+    'Susur berhenti sepenuhnya, termasuk prosesnya di latar belakang. Buka lagi dari menu aplikasi.':
+        'Susur stops completely, including its background process. Open it again from the application menu.',
+    'Susur berhenti sepenuhnya, termasuk prosesnya di latar belakang. Buka lagi dari menu Start.':
+        'Susur stops completely, including its background process. Open it again from the Start menu.',
+    'Keluar': 'Quit',
     # pemberitahuan
     'Susur ditutup': 'Susur is closed',
     'Untuk membukanya lagi, cari "Susur" di menu aplikasi.':

@@ -137,6 +137,7 @@ for f, hasil, *isi in (
         (dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD),
         (dwmapi.DwmSetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD),
         (kernel32.CreateMutexW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR),
+        (kernel32.CloseHandle, wintypes.BOOL, wintypes.HANDLE),
         (kernel32.CreateEventW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR),
         (kernel32.SetEvent, wintypes.BOOL, wintypes.HANDLE),
         (kernel32.WaitForSingleObject, wintypes.DWORD, wintypes.HANDLE, wintypes.DWORD)):
@@ -229,8 +230,19 @@ def kepala_gelap(hwnd):
 
 
 # ---------- satu notch saja ----------
-kunci = kernel32.CreateMutexW(None, False, 'SusurBerjalan')     # nama ini juga dipakai pemasangnya
-sudah_ada = ctypes.get_last_error() == 183
+kunci = None
+
+
+def satu_saja(pegang):
+    """Pegang atau lepas tanda bahwa Susur berjalan. Hasil: True kalau Susur lain sudah memegangnya."""
+    global kunci
+    if kunci:
+        kernel32.CloseHandle(kunci)
+    kunci = kernel32.CreateMutexW(None, False, 'SusurBerjalan') if pegang else None    # juga dibaca pemasangnya
+    return pegang and ctypes.get_last_error() == 183
+
+
+sudah_ada = satu_saja(True)
 acara = kernel32.CreateEventW(None, False, False, 'SusurPengaturan')
 
 
