@@ -3,7 +3,7 @@
 # Tidak butuh root, dan tidak memasang apa pun. Naikkan versi di bawah sebelum membuat rilis baru.
 set -eu
 umask 022
-versi=0.5.1
+versi=0.5.2
 versi_romaji=2.3.0-3        # versi pykakasi, lalu nomor paketnya
 # tetap selama versi_romaji tetap, supaya nomor yang sama selalu berarti file yang sama
 tanggal_romaji=1798190908
