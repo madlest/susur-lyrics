@@ -778,6 +778,10 @@ class Pengaturan(Gtk.Window):
                 if judul in ISIAN:
                     sembunyi = SEMBUNYI if romaji.ada('sudachipy') else (*SEMBUNYI, 'sudachi')
                     for isi in ISIAN[judul]:
+                        if isi[0] == 'sudachi' and self.tambahan:
+                            for paket in TAMBAHAN:
+                                if not self.tambahan.ada(paket):
+                                    kartu_tambahan(box, self.tambahan, paket)
                         kartu = self.kartu(*isi)
                         box.pack_start(kartu, False, False, 0)
                         bagiannya = [kartu, *[self.catatan(box, tr(CATATAN[k]), 12) for k in isi[:1] if k in CATATAN]]
@@ -785,10 +789,6 @@ class Pengaturan(Gtk.Window):
                             w.set_no_show_all(isi[0] in sembunyi)
                         if isi[0] == 'sudachi':
                             self.soal_sudachi = bagiannya
-                        if isi[0] == 'sudachi' and self.tambahan:
-                            for paket in TAMBAHAN:
-                                if not self.tambahan.ada(paket):
-                                    kartu_tambahan(box, self.tambahan, paket)
                     if judul == 'Pembaruan':
                         self.kartu_pembaruan(box)
                     if judul in CATATAN:
