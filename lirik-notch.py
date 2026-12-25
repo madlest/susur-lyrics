@@ -54,7 +54,11 @@ SETTINGS = {
     'font': ('M PLUS 1 Code', teks),
     'size': (15, angka(1, 500)),            # ukuran huruf baris aktif (piksel)
     'offset': (0.0, angka(-600, 600)),      # naikkan jika lirik telat, turunkan jika mendahului
-    'background': ([0, 0, 0, 0.92], warna),
+    'background': ([0, 0, 0, 0.92], warna),                 # merah, hijau, biru, kepekatan
+    'text_color': ([0.55, 0.61, 0.9, 1], warna),            # lirik yang belum dinyanyikan
+    'sung_color': ([1, 1, 1, 1], warna),                    # lirik yang sudah dinyanyikan
+    'title_color': ([0.62, 0.68, 0.95, 0.9], warna),        # tulisan judul dan artis
+    'title_background': ([0, 0, 0, 0], warna),              # panel judul, di atas background
     'hover_alpha': (0.12, angka(0, 1)),     # sisa kepekatan saat kursor di atas notch
     'line_height': (29, angka(1, 1000)),    # jarak antar baris
     'anim': (0.30, angka(0.01, 10)),        # lama pergantian baris (detik)
@@ -398,7 +402,9 @@ class Notch(Gtk.Window):
         self.edit, self.drag, self.cursor = False, None, None
         self.inside, self.frame = False, 0
         self.unsaved, self.save_timer = {}, 0
-        self.pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+        self.grabbed = False
+        self.seat = Gdk.Display.get_default().get_default_seat()
+        self.pointer = self.seat.get_pointer()
         self.root = self.get_screen().get_root_window()
         # tanpa hinting, huruf bisa bergerak di sela piksel dan tidak bergetar saat bergeser
         opts = cairo.FontOptions()
@@ -433,7 +439,18 @@ class Notch(Gtk.Window):
             self.hide()
 
     # ---------- mode atur (Ctrl) ----------
+    def grab(self):
+        """Ambil alih mouse. Tanpa ini klik di daerah panel ditangkap Cinnamon,
+        walaupun notch tergambar di atas panel."""
+        self.grabbed = self.seat.grab(self.get_window(), Gdk.SeatCapabilities.ALL_POINTING, True,
+                                      None, None, None) == Gdk.GrabStatus.SUCCESS
+
     def set_edit(self, on):
+        if on and not self.grabbed:     # bisa gagal kalau program lain sedang memegang mouse
+            self.grab()
+        elif not on and self.grabbed:
+            self.seat.ungrab()
+            self.grabbed = False
         if on == self.edit:
             return
         self.edit = on
@@ -475,6 +492,7 @@ class Notch(Gtk.Window):
             change(pinned=not cfg.pinned)
             self.save_later({'pinned': cfg.pinned})
         elif z == 'gear':
+            self.set_edit(False)        # lepaskan mouse untuk jendela pengaturan
             open_settings(e.time)
         elif z or cfg.movable:
             self.drag = z, e.x_root, e.y_root, cfg.x, cfg.y, cfg.width, cfg.height
@@ -652,7 +670,7 @@ class Notch(Gtk.Window):
         """Berapa baris yang mungkin terlihat di atas dan di bawah baris aktif."""
         return math.ceil((cfg.height - self.rows()[0]) / 2 / cfg.line_height) + 1
 
-    def text(self, cr, s, y, scale, dim, prog=None, size=1.0, fit=0.8):
+    def text(self, cr, s, y, scale, color, alpha=1.0, prog=None, size=1.0, fit=0.8):
         """size: ukuran huruf terhadap cfg.size. fit: skala saat menghitung pemotongan."""
         room = cfg.width - 2 * cfg.padding
         full = prog is not None
@@ -680,12 +698,12 @@ class Notch(Gtk.Window):
         cr.clip()
         cr.translate(x, y - lh * scale / 2)
         cr.scale(scale, scale)
-        cr.set_source_rgba(*dim)
+        cr.set_source_rgba(*color[:3], color[3] * alpha)
         show()
         if prog:
             cr.rectangle(0, 0, lw * prog, lh)
             cr.clip()
-            cr.set_source_rgba(1, 1, 1, dim[3])
+            cr.set_source_rgba(*cfg.sung_color[:3], cfg.sung_color[3] * alpha)
             cr.move_to(0, 0)
             show()
         cr.restore()
@@ -781,13 +799,17 @@ class Notch(Gtk.Window):
         t = (self.now - st['anim']) / cfg.anim
         self.moving = bool(texts) and 0 <= t < 1
         if not texts:
-            self.text(cr, '♪ ' + st['title'], H / 2 - 12, 1.0, (1, 1, 1, 1))
-            self.text(cr, st['artist'], H / 2 + 14, 0.8, (0.62, 0.68, 0.95, 0.9))
+            self.text(cr, '♪ ' + st['title'], H / 2 - 12, 1.0, cfg.sung_color)
+            self.text(cr, st['artist'], H / 2 + 14, 0.8, cfg.title_color)
             return
         top, gap, mid = self.rows()
         if cfg.title:
             head = ' — '.join(x for x in (st['title'], st['artist']) if x)
-            self.text(cr, head, top / 2 + 2, 1.0, (0.62, 0.68, 0.95, 0.9), size=0.75, fit=1.0)
+            if cfg.title_background[3]:
+                cr.rectangle(0, 0, W, top)
+                cr.set_source_rgba(*cfg.title_background)
+                cr.fill()
+            self.text(cr, head, top / 2 + 2, 1.0, cfg.title_color, size=0.75, fit=1.0)
             cr.rectangle(0, top, W, H - top)
             cr.clip()
         lh = cfg.line_height
@@ -812,12 +834,12 @@ class Notch(Gtk.Window):
             scale = 1.0 - 0.2 * min(d, 1.0)
             prog = self.progress(k) if off == 0 else None
             leaving = off == -1 and shift > 0.01     # baris lama memudar, tidak langsung padam
-            self.text(cr, s, y, scale, (0.55, 0.61, 0.9, alpha * (1 - shift if leaving else 1)), prog)
+            self.text(cr, s, y, scale, cfg.text_color, alpha * (1 - shift if leaving else 1), prog)
             if leaving:
-                self.text(cr, s, y, scale, (0.55, 0.61, 0.9, alpha * shift), 1.0)
+                self.text(cr, s, y, scale, cfg.text_color, alpha * shift, 1.0)
             if gap and k >= 0 and romaji[k] and d < 1:
                 self.text(cr, romaji[k], y + (lh + gap) * 0.41 * scale, scale,
-                          (0.55, 0.61, 0.9, 1 - d), 1.0 if off < 0 else prog or 0.0, size=0.75)
+                          cfg.text_color, 1 - d, 1.0 if off < 0 else prog or 0.0, size=0.75)
 
 
 def change(**new):
