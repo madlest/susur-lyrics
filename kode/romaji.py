@@ -59,7 +59,17 @@ KOREKSI_SUDACHI = (*KOREKSI_LAIN, *zip(*[iter("""私 わたし 貴女 あなた 
                    ('(?<=世界)中|(?<=体)中', 'じゅう'), ('体(?=中)', 'からだ'), ('花弁', 'はなびら'),
                    ('母(?=さん|ちゃん|様)', 'かあ'), ('父(?=さん|ちゃん|様)', 'とう'),
                    ('兄(?=さん|ちゃん|様)', 'にい'), ('姉(?=さん|ちゃん|様)', 'ねえ'),
-                   ('一昨(?=日)', 'おと'), ('(?<=一昨)日', 'とい'))
+                   ('一昨(?=日)', 'おと'), ('(?<=一昨)日', 'とい'),
+                   ('三本', 'さんぼん'), ('三百', 'さんびゃく'))      # nama orang menurut kamusnya
+# bilangan: Sudachi membaca angka dan satuannya sendiri-sendiri, 一回 menjadi ichi + kai
+ANGKA = [(re.compile(pola), ganti) for pola, ganti in (
+    ('ロクヒャク', 'ロッピャク'), ('ハチヒャク', 'ハッピャク'), ('サンヒャク', 'サンビャク'), ('サンセン', 'サンゼン'),
+    ('(イ|ハ)チセン', r'\1ッセン'), ('(イ|ハ)チ(?=チョウ)', r'\1ッ'), ('ジュウ(?=チョウ)', 'ジュッ'))]
+SATUAN = {'本': 'ホン', '杯': 'ハイ'}          # bunyi dasarnya; kamus memilih pon dan bai
+SATUAN_ASLI = {'粒', '組', '束', '切れ', '晩', '吹き'}   # 一粒 hitotsubu, bukan ichitsubu
+SATUAN_LAIN = {'曲', '世紀', '客'}             # menurut Sudachi kata benda biasa
+LUNAK = dict(zip('ハヒフヘホカキクケコ', 'バビブベボガギグゲゴ'))
+LETUP = dict(zip('ハヒフヘホ', 'パピプペポ'))
 GABUNG = {('いつ', 'も'), ('で', 'も'), ('か', 'な'), ('ん', 'だ'),
           ('一昨', '日'), ('居', '場所'), ('飛行', '機')}        # dua kata menurut Sudachi, biasanya ditulis satu
 # aksara Mandarin yang bacaannya bergantung pada kata di sekitarnya; yang dibetulkan aksara terakhir di pola
@@ -292,6 +302,21 @@ def ada_kamus(sudachi=True):
     return ada('pykakasi') or sudachi and ada('sudachipy')
 
 
+def bilangan(angka, satuan, kana):
+    """Bunyi (angka, satuan) setelah disambung: イチ + カイ menjadi イッ + カイ, サン + ホン menjadi サン + ボン."""
+    if satuan in SATUAN_ASLI:
+        return {'イチ': 'ヒト', 'ニ': 'フタ'}.get(angka, angka), kana
+    kana = SATUAN.get(satuan, kana)
+    m, awal = re.search('(イチ|ロク|ハチ|ジュウ|ヒャク|ビャク|ピャク)$', angka), kana[0]
+    if m and (awal in 'カキクケコハヒフヘホ' or awal in 'サシスセソタチツテト' and m[1] in ('イチ', 'ハチ', 'ジュウ')):
+        return angka[:-1] + 'ッ', LETUP.get(awal, awal) + kana[1:]
+    if re.search('(サン|ナン|セン|ゼン|マン)$', angka) and satuan in '本杯匹票' or angka[-2:] in ('サン', 'ナン') and satuan in '階軒':
+        return angka, LUNAK.get(awal, awal) + kana[1:]
+    if angka[-1] == 'ン' and awal in LETUP and satuan[0] in '分泊発' or angka[-2:] in ('サン', 'ナン') and satuan in '歩片品':
+        return angka, LETUP.get(awal, awal) + kana[1:]
+    return angka, kana
+
+
 def kelompok(morfem):
     """Pasangan (tulisan asli, romaji) per kata dari hasil Sudachi. Akhiran disambung ke kata sebelumnya."""
     teks = ''.join(m.surface() for m in morfem)
@@ -313,11 +338,19 @@ def kelompok(morfem):
             out.append([orig, None])
         else:
             kana = koreksi_ini or (m.reading_form() if KANJI.search(orig) else orig)
+            if jenis[1] == '数詞' and not koreksi_ini:
+                for p, b in ANGKA:
+                    kana = p.sub(b, kana)
+            hitung = (sebelum and sebelum[1] == '数詞' and out[-1][1] and not koreksi_ini and orig != '日'
+                      and (jenis[2] in ('助数詞', '助数詞可能') or jenis[0] == '接尾辞'
+                           or orig in SATUAN_LAIN or orig in SATUAN_ASLI))
+            if hitung:
+                out[-1][1], kana = bilangan(out[-1][1], orig, kana)
             topik = jenis[0] == '助詞' and len(orig) > 1 and orig.endswith('は')         # ては, では
             if topik:
                 orig, kana = orig[:-1], kana[:-1]
             sambung = sebelum and out[-1][1] is not None and (
-                jenis[0] == '助動詞' and m.dictionary_form() not in ('だ', 'です', 'じゃ', 'らしい', 'みたい')
+                hitung or jenis[0] == '助動詞' and m.dictionary_form() not in ('だ', 'です', 'じゃ', 'らしい', 'みたい')
                 or jenis[0] == '接尾辞' and not (koreksi_ini and orig in '君海')
                 or jenis[1] == '接続助詞' and orig in ('て', 'で', 'ば', 'ちゃ', 'たり', 'だり')
                 or sebelum[0] == '動詞' and out[-1][0][-1] == 'ん' and orig in ('で', 'だ')      # 叫んだ

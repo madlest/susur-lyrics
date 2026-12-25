@@ -252,6 +252,7 @@ try:
         sudachi = pathlib.Path(perintah[0]).parent / 'lib/sudachipy'
         lain = sudachi.with_name('sudachipy-lain')
         for apa, baris, harapan in (('Sudachi', '\u660e\u65e5\u5341\u6642\u306b', 'ashita juuji ni'),
+                                    ('Sudachi: bilangan', '\u3082\u3046\u4e00\u56de', 'mou ikkai'),
                                     ('pykakasi', '\u591c\u7a7a\u306b\u661f\u304c\u5149\u308b', 'yozora ni hoshi ga hikaru')):
             if apa == 'pykakasi':       # dipakai kalau Sudachi tidak ada
                 sudachi.rename(lain)
