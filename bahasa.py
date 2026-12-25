@@ -9,6 +9,12 @@ INGGRIS = {
     'Pengaturan Susur': 'Susur Settings',
     'Lirik': 'Lyrics',
     'Tampilkan panel judul': 'Show title panel',
+    'Perataan lirik': 'Lyrics alignment',
+    'Perataan judul': 'Title alignment',
+    'Tengah': 'Center',
+    'Judul lagu': 'Song title',
+    'Contoh ': 'Sample ',
+    'lirik': 'lyrics',
     'Romanisasi (romaji, pinyin)': 'Romanization (romaji, pinyin)',
     'Hanya romanisasi, tanpa tulisan asli': 'Romanization only, no original text',
     'Judul dan baris panjang bergeser': 'Scroll long titles and lines',
@@ -18,7 +24,9 @@ INGGRIS = {
     'Sembunyikan notch': 'Hide notch',
     'Geser waktu lirik (detik)': 'Lyrics time offset (seconds)',
     'Huruf': 'Font',
-    'Jenis huruf': 'Font family',
+    'Jenis huruf lirik': 'Lyrics font',
+    'Jenis huruf judul': 'Title font',
+    'Samakan dengan huruf lirik': 'Use the lyrics font',
     'Ukuran': 'Size',
     'Jarak antar baris': 'Line spacing',
     'Tampilan': 'Appearance',
@@ -87,7 +95,34 @@ INGGRIS = {
         'nothing is sent anywhere.',
     'Tanyai lebih dulu': 'Ask earlier',
     'Tanyai belakangan': 'Ask later',
+    # halaman "Lagu ini"
+    'Lagu ini': 'This song',
+    'Kembalikan ke otomatis': 'Back to automatic',
+    'Geser waktu untuk lagu ini': 'Time offset for this song',
+    '{} detik': '{} s',
+    'Jangan tampilkan lirik untuk lagu ini': "Don't show lyrics for this song",
+    'Tambah kalau lirik telat, kurangi kalau mendahului lagu.':
+        'Increase it if the lyrics are late, decrease it if they run ahead.',
+    'Ganti lirik': 'Change the lyrics',
+    'Cari lirik': 'Search',
+    'Cari lirik lain untuk lagu ini': 'Look for other lyrics for this song',
+    'Mencari lirik…': 'Looking for lyrics…',
+    'Pilih lirik yang benar.': 'Choose the right lyrics.',
+    'Tidak ada lirik lain yang ditemukan.': 'No other lyrics found.',
+    'Tidak bisa dihubungi: {}': "Can't reach: {}",
+    'Dipakai': 'In use',
+    'Liriknya tidak ditampilkan.': 'Lyrics are not shown.',
+    'Memakai lirik pilihan Anda dari {}.': 'Using the lyrics you chose from {}.',
+    'Memakai lirik yang dipilih otomatis.': 'Using automatically chosen lyrics.',
+    'Lirik lagu ini tidak dicari otomatis.': 'Lyrics for this song are not looked up automatically.',
+    'Siaran radio tidak melaporkan waktu lagunya, jadi liriknya tidak bisa diikuti.':
+        "Radio streams don't report the position of the song, so lyrics can't follow it.",
+    'Tidak ada layanan lirik yang menyala. Nyalakan di halaman "Layanan lirik".':
+        'No lyrics service is on. Turn one on under "Lyrics services".',
+    'Saat tombol ini ditekan, judul, artis, album, dan durasi lagu ini dikirim ke: {}.':
+        'When you press this button, the title, artist, album, and duration of this song are sent to: {}.',
     # menu tray
+    'Lirik salah?': 'Wrong lyrics?',
     'Pengaturan': 'Settings',
     'Periksa pembaruan': 'Check for updates',
     # pembaruan di Windows
@@ -110,6 +145,24 @@ INGGRIS = {
     'Layanan lirik tidak bisa dihubungi': "Can't reach the lyrics services",
     # preset
     'Preset gaya': 'Style presets',
+    'Gaya siap pakai': 'Ready-made styles',
+    'Preset Anda': 'Your presets',
+    'Klik satu gaya untuk memakainya, lalu ubah sesuka Anda di halaman lain. Ukuran dan posisi '
+    'notch tidak berubah. Simpan dulu gaya Anda sekarang di bawah kalau tidak ingin hilang.':
+        "Click a style to use it, then change it as you like on the other pages. The notch keeps its size and "
+        "position. Save your current style below first if you don't want to lose it.",
+    'Bawaan': 'Default',
+    'Lampu kota': 'City lights',
+    'Aurora': 'Aurora',
+    'Kopi': 'Coffee',
+    'Karaoke': 'Karaoke',
+    'Kertas': 'Paper',
+    'Terminal': 'Terminal',
+    'Senja': 'Sunset',
+    'Laut': 'Ocean',
+    'Sakura': 'Sakura',
+    'Kontras tinggi': 'High contrast',
+    'Kaca': 'Glass',
     'kosong': 'empty',
     'Pakai': 'Apply',
     'Simpan': 'Save',
@@ -128,9 +181,9 @@ INGGRIS = {
     'Kembalikan ke bawaan': 'Restore defaults',
     'Kembalikan ke bawaan?': 'Restore defaults?',
     'Warna, huruf, posisi, ukuran notch, pemutar, layanan lirik, dan bahasa kembali seperti semula. '
-    'Preset yang tersimpan tidak ikut terhapus.':
+    'Preset yang tersimpan dan pilihan untuk tiap lagu tidak ikut terhapus.':
         'Colors, font, position, notch size, players, lyrics services, and language go back to how they '
-        'were. Saved presets are not deleted.',
+        'were. Saved presets and your choices for individual songs are not deleted.',
     'Kembalikan': 'Restore',
     'Keluar dari Susur': 'Quit Susur entirely',
     'Keluar dari Susur?': 'Quit Susur entirely?',

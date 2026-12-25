@@ -30,7 +30,7 @@ try:
     from gi.repository import Wnck
 except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
     Wnck = None
-import bahasa, pemutar, sumber, tray
+import bahasa, gaya, lagu, pemutar, sumber, tray
 if WINDOWS:
     import pembaruan, windows
 from bahasa import tr
@@ -58,6 +58,10 @@ def angka(lo, hi):      # nan dan inf ikut tertolak oleh batasnya
 
 def saklar(v):
     return type(v) is bool
+
+
+def rata(v):
+    return v in ('left', 'center', 'right')
 
 
 def sisi(v):
@@ -89,6 +93,7 @@ SETTINGS = {
     'width': (365, bulat(40, 10000)),
     'height': (128, bulat(16, 10000)),
     'font': ('Segoe UI' if WINDOWS else 'M PLUS 1 Code', teks),
+    'title_font': ('', lambda v: isinstance(v, str)),       # font judul; kosong: sama dengan font lirik
     'size': (15, angka(1, 500)),            # ukuran huruf baris aktif (piksel)
     'offset': (0.0, angka(-600, 600)),      # naikkan jika lirik telat, turunkan jika mendahului
     'background': ([0, 0, 0, 0.92], warna),                 # merah, hijau, biru, kepekatan
@@ -101,6 +106,8 @@ SETTINGS = {
     'anim': (0.30, angka(0.01, 10)),        # lama pergantian baris (detik)
     'padding': (18, angka(0, 5000)),        # jarak teks dari tepi kiri dan kanan
     'title': (True, saklar),                # judul lagu di bagian atas notch
+    'align': ('center', rata),              # perataan lirik: left, center, right
+    'title_align': ('center', rata),        # perataan judul, artis, dan kabar tentang lirik
     'romaji': (True, saklar),               # romaji, romanisasi Korea, atau pinyin di bawah baris aktif
     'romaji_only': (False, saklar),         # hanya itu yang tampil, tanpa tulisan aslinya
     'scroll': (True, saklar),               # judul dan baris panjang bergeser; False: dipotong atau mengecil agar muat
@@ -117,9 +124,10 @@ SETTINGS = {
 DIPERBARUI = WINDOWS and pembaruan.aktif()      # di Linux lewat apt
 if DIPERBARUI:
     SETTINGS['auto_update'] = True, saklar
-GAYA = ('width', 'height', 'font', 'size', 'line_height', 'padding', 'background', 'text_color',
-        'sung_color', 'title_color', 'title_background', 'hover_alpha', 'anim', 'title', 'romaji',
-        'romaji_only', 'scroll')
+GAYA = ('width', 'height', 'font', 'title_font', 'size', 'line_height', 'padding', 'background', 'text_color',
+        'sung_color', 'title_color', 'title_background', 'hover_alpha', 'anim', 'title', 'align', 'title_align',
+        'romaji', 'romaji_only', 'scroll')
+GAYA_LAMA = {'align': 'center', 'title_align': 'center', 'title_font': ''}      # untuk preset sebelum ada pilihannya
 PRESETS = os.path.expanduser('~/.config/susur/presets.json')
 
 
@@ -131,7 +139,7 @@ def load_presets():
             data = json.load(h)
         for i, p in enumerate(data[:3]):
             if p:
-                slots[i] = {'nama': str(p['nama']), 'sisi': p.get('sisi', 'top'), 'isi': {
+                slots[i] = {'nama': str(p['nama']), 'sisi': p.get('sisi', 'top'), 'isi': GAYA_LAMA | {
                     k: v for k, v in p['isi'].items() if k in GAYA and SETTINGS[k][1](v)}}
     except FileNotFoundError:
         pass
@@ -308,6 +316,7 @@ LIMUSIC_DB = os.path.join(os.environ.get('APPDATA', '') if WINDOWS else os.path.
 ROMAJI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'romaji.py')
 st = dict(status='', name=None, key=None, track=None, artist='', title='', searching=False,
           loading=False, blank=0.0,         # lirik lagu ini belum selesai dicari; sejak kapan judulnya kosong
+          shift=0.0,                        # geseran waktu untuk lagu ini saja
           missing='', missing_at=0.0,       # lirik tidak ada: 'none', 'failed' kalau layanannya tidak bisa dihubungi
           times=[], texts=[], romaji=[], idx=-1, anim=0.0, turn=0)
 running = {}        # pemutar yang sedang berjalan: {id: nama}
@@ -362,33 +371,53 @@ def limusic_lyrics(artist, title, dur):
             ['' if r.lower() == t.lower() else r for r, t in zip(roman, texts)])
 
 
-def fetch(turn, key, track, settle):
+def followed(track):
+    return track.pid == 'limusic' or enabled(track.pid, cfg.players)
+
+
+def radio(track):
+    """Posisi siaran dihitung sejak tersambung, bukan sejak lagunya mulai, jadi liriknya pasti meleset."""
+    return not track.dur and track.url.startswith('http') and not pemutar.browser(track.pid)
+
+
+def private(track):
+    """Video tanpa artis bisa berupa rekaman pribadi, jadi nama filenya tidak dikirim ke layanan lirik,
+    kecuali pengguna sendiri yang menekan tombol cari di halaman "Lagu ini"."""
+    return track.video and sumber.tanpa_artis(track.artist)
+
+
+def skipped(track):
+    """Yang tidak dicari otomatis, jadi juga tidak perlu dikabarkan tidak ditemukan."""
+    return radio(track) or private(track) or not track.title or track.dur > sumber.TERPANJANG
+
+
+def fetch(turn, key, track, settle, choice):
     """Cari lirik untuk satu lagu. Limusic bisa baru menyimpan lirik setelah lagu mulai, dan lirik
     atau koreksi waktunya bisa diganti di tengah lagu, jadi terus dicek sesekali. Begitu juga .lrc.
-    settle: tunggu sebentar sebelum bertanya ke internet, siapa tahu metadatanya masih berubah."""
+    settle: tunggu sebentar sebelum bertanya ke internet, siapa tahu metadatanya masih berubah.
+    choice: pilihan pengguna untuk lagu ini dari lagu.py; menang atas semua sumber."""
     def current():
-        return st['turn'] == turn and (track.pid == 'limusic' or enabled(track.pid, cfg.players))
+        return st['turn'] == turn and followed(track)
 
-    # radio: posisinya sejak tersambung, bukan sejak lagunya mulai, jadi liriknya pasti meleset
-    radio = not track.dur and track.url.startswith('http') and not pemutar.browser(track.pid)
-    # video tanpa artis bisa berupa rekaman pribadi, jadi nama filenya tidak dikirim ke layanan lirik
-    private = track.video and sumber.tanpa_artis(track.artist)
-    # yang tidak dicari juga tidak perlu dikabarkan tidak ditemukan
-    skipped = radio or private or not track.title or track.dur > sumber.TERPANJANG
-    shown, made, failed, told = None, False, not (radio or private), ''
+    if choice['sembunyi']:
+        GLib.idle_add(searched, turn, False)
+        return
+    shown, made, failed, told = None, False, not (radio(track) or private(track)), ''
     for n, wait in enumerate(itertools.chain((0, 1.5, 3, 5), itertools.repeat(10))):
         time.sleep(wait)
         if not current():
             return
-        got = None
-        if track.pid == 'limusic':
+        got = choice['lirik']
+        if got:
+            pass        # sumber lain tidak dibaca sama sekali
+        elif track.pid == 'limusic':
             try:
                 got = limusic_lyrics(track.artist, track.title, track.dur)
             except (sqlite3.Error, ValueError, KeyError, TypeError, AttributeError) as e:
                 print(tr('Gagal membaca lirik Limusic:'), e, file=sys.stderr)
         elif track.url:
             got = sumber.di_sebelah(track.url)
-        if not got and cfg.lyrics_folder and not radio:
+        if not got and cfg.lyrics_folder and not radio(track):
             got = sumber.di_folder(cfg.lyrics_folder, sumber.Lagu(*track[1:5]))
         if not got and not shown and failed and n < 8:      # yang gagal dihubungi dicoba lagi
             if settle and not n:
@@ -400,7 +429,7 @@ def fetch(turn, key, track, settle):
         if not n:
             GLib.idle_add(searched, turn, bool(shown))
         if n >= (3 if track.pid == 'limusic' else 0):       # Limusic mungkin masih mengambil liriknya sendiri
-            missing = '' if shown or skipped else 'failed' if failed else 'none'
+            missing = '' if shown or skipped(track) else 'failed' if failed else 'none'
             if missing != told:
                 told = missing
                 GLib.idle_add(report, turn, missing)
@@ -435,6 +464,7 @@ def apply(turn, got):
     if st['turn'] == turn:
         st['times'], st['texts'], st['romaji'] = got
         st['missing'] = ''
+        song.changed()
     return False
 
 
@@ -442,6 +472,7 @@ def report(turn, missing):
     """Kabarkan di notch bahwa liriknya tidak ada."""
     if st['turn'] == turn:
         st.update(missing=missing, missing_at=time.monotonic())
+        song.changed()
     return False
 
 
@@ -451,7 +482,101 @@ def searched(turn, found):
         st['searching'] = st['loading'] = False
         if not found:
             st.update(times=[], texts=[], romaji=[])
+        song.changed()
     return False
+
+
+class Song:
+    """Isi dan tombol halaman "Lagu ini" di jendela pengaturan, untuk lagu yang sedang diputar."""
+    def __init__(self):
+        self.turn, self.searching = 0, False
+        self.found, self.failed, self.asked = [], [], False     # calon lirik, layanan yang gagal, sudah pernah dicari
+
+    def changed(self):
+        if settings:
+            settings.lagu.sync()
+
+    def forget(self):
+        """Lagunya berganti: hentikan pencarian dan buang hasilnya."""
+        self.turn += 1
+        self.searching, self.found, self.failed, self.asked = False, [], [], False
+        self.changed()
+
+    def state(self):
+        t = st['track']
+        if not t:
+            return None
+        choice = lagu.pilihan(t.artist, t.title, t.dur)
+        return {'judul': t.title, 'artis': t.artist, 'durasi': t.dur, 'geser': choice['geser'],
+                'sembunyi': choice['sembunyi'], 'dari': choice['dari'] if choice['lirik'] else '',
+                'diubah': choice != lagu.KOSONG, 'radio': radio(t), 'dilewati': skipped(t),
+                'ada': bool(st['texts']), 'kosong': st['missing'],
+                'layanan': [sumber.layanan(k)[0] for k, on in sumber.urutan(cfg.sources) if on],
+                'mencari': self.searching, 'sudah': self.asked, 'gagal': self.failed, 'calon': self.found,
+                'dipakai': [list(c.lirik[0]) == list(st['times']) and list(c.lirik[1]) == list(st['texts'])
+                            for c in self.found]}
+
+    def search(self):
+        t = st['track']
+        if not t or self.searching or radio(t):
+            return
+        self.forget()
+        self.searching = self.asked = True
+        turn = self.turn
+
+        def current():
+            return self.turn == turn and followed(t)
+
+        def add(found, failed):
+            if self.turn == turn:
+                self.found = self.found + found
+                self.failed = self.failed + failed
+                self.changed()
+            return False
+
+        def done():
+            if self.turn == turn:
+                self.searching = False
+                self.changed()
+            return False
+
+        def run():
+            for name, found, failed in sumber.calon(lambda: cfg.sources, sumber.Lagu(*t[1:5]), current):
+                GLib.idle_add(add, found, [name] if failed else [])
+            GLib.idle_add(done)
+
+        threading.Thread(target=run, daemon=True).start()
+        self.changed()
+
+    def set(self, again=True, **new):
+        """Simpan pilihan, lalu pakai sekarang juga. again: liriknya ikut berubah, bukan hanya waktunya."""
+        t = st['track']
+        if t:
+            lagu.ubah(t.artist, t.title, t.dur, **new)
+            if again:
+                start_fetch(False)
+            else:
+                st['shift'] = lagu.pilihan(t.artist, t.title, t.dur)['geser']
+            self.changed()
+
+    def use(self, c):
+        same = list(c.lirik[0]) == list(st['times']) and list(c.lirik[1]) == list(st['texts'])
+        # geseran yang lama untuk lirik yang lama
+        self.set(lirik=[list(x) for x in c.lirik], dari=c.dari, sembunyi=False, **({} if same else {'geser': 0.0}))
+
+    def nudge(self, step):
+        old = self.state()
+        if old:
+            self.set(again=False, geser=max(-lagu.TERJAUH, min(lagu.TERJAUH, round(old['geser'] + step, 2))))
+
+    def hide(self, on):
+        self.set(sembunyi=on)
+
+    def automatic(self):
+        self.set(**lagu.KOSONG)
+
+
+song = Song()
 
 
 class Clock:
@@ -634,7 +759,9 @@ def read_track(name, md):
 def start_fetch(settle):
     st['turn'] += 1
     t = st['track']
-    threading.Thread(target=fetch, args=(st['turn'], st['key'], t, settle), daemon=True).start()
+    choice = lagu.pilihan(t.artist, t.title, t.dur)
+    st['shift'] = choice['geser']
+    threading.Thread(target=fetch, args=(st['turn'], st['key'], t, settle, choice), daemon=True).start()
 
 
 def update(info, pos, when):
@@ -666,6 +793,7 @@ def update(info, pos, when):
             start_fetch(new.pid != 'limusic')
         else:
             st['turn'] += 1     # hentikan pencarian yang masih berjalan
+        song.forget()
     if status == 'Playing' and pos is not None:
         clock.feed(pos, when)
     win.refresh()
@@ -1087,7 +1215,7 @@ class Notch(Gtk.Window):
         # selisih kecil dikejar pelan-pelan, bukan dilompati
         dt, self.prev = now - self.prev, now
         if st['status'] == 'Playing':
-            target = clock.now(now) + cfg.offset
+            target = clock.now(now) + cfg.offset + st['shift']
             err = target - (self.cur + dt)
             if abs(err) > 1 or dt > 1:
                 self.cur = target
@@ -1140,16 +1268,16 @@ class Notch(Gtk.Window):
         # jeda panjang: isian tidak perlu merayap sampai baris berikutnya
         return max(0.0, min(1.0, (self.cur - a) / max(0.1, min((b - a) * 0.88, 6))))
 
-    def layout(self, s, full, size, fit):
+    def layout(self, s, full, size, fit, font):
         """[tata letak, lebar, tinggi, gambar siap tempel atau None]"""
-        key = s, full, size
+        key = s, full, size, font
         if key not in self.layouts:
             if len(self.layouts) > 120:
                 del self.layouts[next(iter(self.layouts))]      # yang paling lama
             room = cfg.width - 2 * cfg.padding
             lay = Pango.Layout.new(self.pango)
             lay.set_text(s, -1)
-            fd = Pango.FontDescription(cfg.font + ' Bold')
+            fd = Pango.FontDescription(font + ' Bold')
             if WINDOWS:     # tanpa ini Windows bisa memilih huruf serif untuk Jepang, Mandarin, dan Korea
                 cjk = ['Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic']
                 if not any(map(sumber.KANA.search, st['texts'])):
@@ -1196,7 +1324,7 @@ class Notch(Gtk.Window):
         reach = self.reach()
         want += [(self.line(k), False, 1.0) for k in range(max(-1, i - reach), min(n, i + reach + 2))]
         for s, full, size in want:
-            item = self.layout(s, full, size, 0.8)
+            item = self.layout(s, full, size, 0.8, cfg.font)
             if not item[3]:
                 self.picture(item)
                 return
@@ -1213,15 +1341,17 @@ class Notch(Gtk.Window):
             return over * (1 - ease((t - 2 * self.REST - trip) / trip))
         return over * ease((t - self.REST) / trip)
 
-    def text(self, cr, s, y, scale, color, alpha=1.0, prog=None, size=1.0, fit=0.8, sway=False):
-        """size: ukuran huruf terhadap cfg.size. fit: skala saat menghitung pemotongan.
+    def text(self, cr, s, y, scale, color, alpha=1.0, prog=None, size=1.0, fit=0.8, sway=False,
+             lyric=False):
+        """lyric: pakai font dan perataan lirik, bukan judul. size: ukuran huruf terhadap cfg.size. fit: skala saat menghitung pemotongan.
         sway: kalau terlalu panjang, bergeser bolak-balik."""
         room = cfg.width - 2 * cfg.padding
         full = prog is not None
         sway = sway and cfg.scroll
-        item = self.layout(s, full or sway, size, fit)
+        font, align = (cfg.font, cfg.align) if lyric else (cfg.title_font or cfg.font, cfg.title_align)
+        item = self.layout(s, full or sway, size, fit, font)
         if not cfg.scroll and fit < 1:      # kecilkan agar muat; yang terlalu panjang tetap dipotong
-            whole = self.layout(s, True, size, fit)
+            whole = self.layout(s, True, size, fit, font)
             shrink = room / max(1, whole[1])
             if full or shrink >= self.SMALLEST:
                 item, scale = whole, min(scale, max(self.SMALLEST, shrink))
@@ -1231,7 +1361,7 @@ class Notch(Gtk.Window):
             show = lambda: cr.mask(pat)
         else:
             show = lambda: PangoCairo.show_layout(cr, lay)
-        x = (cfg.width - lw * scale) / 2
+        x = cfg.padding + (room - lw * scale) * {'left': 0, 'right': 1}.get(align, 0.5)
         if full and lw * scale > room + 0.5:      # baris panjang bergeser mengikuti isiannya
             over = lw * scale - room
             x = cfg.padding - min(over, max(0, lw * scale * prog - room / 2))
@@ -1447,12 +1577,13 @@ class Notch(Gtk.Window):
             scale = 1.0 - 0.2 * min(d, 1.0)
             prog = self.progress(k) if off == 0 else None
             leaving = off == -1 and shift > 0.01     # baris lama memudar, tidak langsung padam
-            self.text(cr, s, y, scale, cfg.text_color, alpha * (1 - shift if leaving else 1), prog)
+            self.text(cr, s, y, scale, cfg.text_color, alpha * (1 - shift if leaving else 1), prog,
+                      lyric=True)
             if leaving:
-                self.text(cr, s, y, scale, cfg.text_color, alpha * shift, 1.0)
+                self.text(cr, s, y, scale, cfg.text_color, alpha * shift, 1.0, lyric=True)
             if gap and k >= 0 and romaji[k] and d < 1:
                 self.text(cr, romaji[k], y + (lh + gap) * 0.41 * scale, scale,
-                          cfg.text_color, 1 - d, 1.0 if off < 0 else prog or 0.0, size=0.75)
+                          cfg.text_color, 1 - d, 1.0 if off < 0 else prog or 0.0, size=0.75, lyric=True)
 
 
 def change(**new):
@@ -1546,7 +1677,7 @@ def close_notch():
     try:
         WINDOWS or call('org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications',
              'Notify', GLib.Variant('(susssasa{sv}i)', (
-                 'Susur', 0, 'audio-x-generic', tr('Susur ditutup'),
+                 'Susur', 0, tray.ikon('susur'), tr('Susur ditutup'),
                  tr('Untuk membukanya lagi, cari "Susur" di menu aplikasi.'), [], {}, 8000)), '(u)')
     except GLib.Error:      # tidak ada yang menampilkan pemberitahuan
         pass
@@ -1622,11 +1753,17 @@ def open_settings(when=0):
         same = (preset['sisi'] in TEGAK) == (cfg.edge in TEGAK)
         put_all({k: v for k, v in preset['isi'].items() if same or k not in ('width', 'height')})
 
+    def use_ready(style):
+        """Pakai gaya siap pakai. Pada notch pendek hurufnya tidak ikut membesar, supaya judulnya tetap muat."""
+        fits = cfg.height >= style['size'] * 3.1
+        put_all({k: v for k, v in style.items() if fits or k not in ('size', 'line_height')})
+
     if not settings:
         settings = Pengaturan(lambda: vars(cfg), put, reset, take_style, use_style,
-                              load_presets(), save_presets, list_players,
+                              load_presets(), save_presets, gaya.siap({k: v for k, (v, _) in SETTINGS.items()}), use_ready,
+                              list_players,
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
-                              close_notch, forget, updater)
+                              close_notch, forget, updater, song)
         settings.connect('destroy', closed)
         settings_beside_notch()
     settings.realize()
@@ -1674,7 +1811,13 @@ def check_update():
     settings.buka_pembaruan()
 
 
-icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, check_update if DIPERBARUI else None)
+def open_song(when=0):
+    open_settings(when)
+    settings.buka('Lagu ini')
+
+
+icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, open_song,
+                 check_update if DIPERBARUI else None)
 icon.tampil(cfg.tray)
 if WINDOWS:     # folder yang belum ada tidak bisa dipantau di sana
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)

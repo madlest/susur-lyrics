@@ -3,7 +3,7 @@
 Semua fungsi di sini dipanggil dari utas terpisah, jadi boleh menunggu jaringan.
 Lirik selalu berbentuk (waktu dalam detik, teks, romaji), tiga daftar yang sama panjang.
 """
-import base64, collections, functools, hashlib, json, os, re, sys, time, unicodedata
+import base64, collections, concurrent.futures, functools, hashlib, json, os, re, sys, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
@@ -19,7 +19,9 @@ BUKAN_LATIN = re.compile('[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\
 TERPANJANG = 3600       # detik; yang lebih panjang pasti bukan lagu, dan ditolak lrclib
 VIDEO = re.compile(r'\.(?:mp4|m4v|mkv|webm|avi|mov|wmv|flv|mpe?g|m2ts|mts|ts|vob|ogv|3gp)(?:[?#]|$)', re.I)
 SELISIH = 3             # beda durasi yang masih dianggap rekaman yang sama
+BANYAK = 6              # calon dari tiap layanan yang ditawarkan ke pengguna
 Lagu = collections.namedtuple('Lagu', 'artis judul album durasi')
+Calon = collections.namedtuple('Calon', 'dari judul artis durasi lirik')
 
 
 # ---------- membaca lirik ----------
@@ -202,7 +204,27 @@ def pilih(calon, artis, judul, durasi):
     return calon[0][3] if calon else None
 
 
+def pertanyaan(lagu):
+    """Seperti tebakan(), ditambah judulnya saja: pengguna yang memilih, jadi boleh lebih longgar."""
+    tebak = tebakan(lagu)
+    return list(dict.fromkeys([*tebak, *(('', j) for _, j in tebak)]))
+
+
+def kemiripan(lagu):
+    """Kunci untuk mengurutkan (judul, artis, durasi, ...) dari yang paling mirip dengan lagu ini."""
+    tebak = tebakan(lagu)
+
+    def nilai(c):
+        judul, artis, durasi = c[:3]
+        return (inti(bersih(judul or '')) not in [inti(j) for _, j in tebak],
+                not any(a and artis_sama(a, artis or '') for a, _ in tebak),
+                abs((durasi or 0) - lagu.durasi) if lagu.durasi else 0)
+    return nilai
+
+
 # ---------- layanan di internet ----------
+# Tiap layanan punya dua fungsi. Yang pertama memilih sendiri satu lirik untuk pencarian otomatis. Yang kedua,
+# calon_..., menghasilkan daftar [(judul, artis, durasi, lirik)] untuk tiap pertanyaan, dan pengguna yang memilih.
 class TetapAman(urllib.request.HTTPRedirectHandler):
     """Judul lagu tidak boleh ikut dialihkan dari https ke sambungan yang bisa dibaca orang lain."""
 
@@ -259,6 +281,14 @@ def lrclib(lagu, masih, api='https://lrclib.net/api/'):
     return None
 
 
+def calon_lrclib(lagu, masih, api='https://lrclib.net/api/'):
+    for a, j in pertanyaan(lagu):
+        if not masih():
+            return
+        yield [(d.get('trackName'), d.get('artistName'), d.get('duration'), d['syncedLyrics'])
+               for d in ambil(query(api + 'search', track_name=j, artist_name=a)) if d.get('syncedLyrics')]
+
+
 def detik(s):
     """'1:02.5', '62.5s', atau 62.5 menjadi detik."""
     total = 0.0
@@ -267,28 +297,41 @@ def detik(s):
     return total
 
 
-def lyricsplus(lagu, masih):
-    for a, j in tebakan(lagu):
-        if not a or not masih():
-            continue
-        try:
-            d = ambil(query('https://lyricsplus.binimum.org/v2/lyrics/get', title=j, artist=a,
-                            album=lagu.album, duration=lagu.durasi))
-        except urllib.error.HTTPError as e:
-            if e.code != 404:
-                raise
-            continue
-        m = d.get('metadata') or {}
-        panjang = detik(m['totalDuration']) if m.get('totalDuration') else lagu.durasi
-        baris = pilih([(m.get('title') or j, m.get('artist') or a, panjang, d.get('lyrics'))],
-                      a, j, lagu.durasi)
-        if baris:
-            baris = sorted((b for b in baris if b.get('time') is not None), key=lambda b: b['time'])
-            teks = [(b.get('text') or '').strip() or '♪' for b in baris]
-            baca = [((b.get('transliteration') or {}).get('text') or '').strip() for b in baris]
-            return ([b['time'] / 1000 for b in baris], teks,
-                    ['' if r.lower() == t.lower() else r for r, t in zip(baca, teks)])
-    return None
+def satu_jawaban(tanya):
+    """Layanan yang hanya memberi satu jawaban. tanya(artis, judul, lagu): (judul, artis, durasi, lirik) atau None."""
+    def jawaban(lagu, masih):
+        for a, j in tebakan(lagu):
+            if not a or not masih():
+                continue
+            try:
+                c = tanya(a, j, lagu)
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                continue
+            if c and c[3]:
+                yield a, j, c
+
+    def otomatis(lagu, masih):
+        for a, j, c in jawaban(lagu, masih):
+            dapat = pilih([c], a, j, lagu.durasi)
+            if dapat:
+                return dapat
+        return None
+
+    return otomatis, lambda lagu, masih: ([c] for _, _, c in jawaban(lagu, masih))
+
+
+def lyricsplus(a, j, lagu):
+    d = ambil(query('https://lyricsplus.binimum.org/v2/lyrics/get', title=j, artist=a,
+                    album=lagu.album, duration=lagu.durasi))
+    m = d.get('metadata') or {}
+    panjang = detik(m['totalDuration']) if m.get('totalDuration') else lagu.durasi
+    baris = sorted((b for b in d.get('lyrics') or [] if b.get('time') is not None), key=lambda b: b['time'])
+    teks = [(b.get('text') or '').strip() or '♪' for b in baris]
+    baca = [((b.get('transliteration') or {}).get('text') or '').strip() for b in baris]
+    return m.get('title') or j, m.get('artist') or a, panjang, baris and (
+        [b['time'] / 1000 for b in baris], teks, ['' if r.lower() == t.lower() else r for r, t in zip(baca, teks)])
 
 
 def ttml(raw):
@@ -300,21 +343,12 @@ def ttml(raw):
     return [b[0] for b in baris], [b[1] for b in baris], [''] * len(baris)
 
 
-def unison(lagu, masih):
-    for a, j in tebakan(lagu):
-        if not a or not masih():
-            continue
-        try:
-            d = ambil(query('https://unison.betterlyrics.org/lyrics', song=j, artist=a,
-                            duration=lagu.durasi))['data']
-        except urllib.error.HTTPError as e:
-            if e.code != 404:
-                raise
-            continue
-        if pilih([(d.get('song'), d.get('artist'), d.get('duration') or lagu.durasi, True)],
-                 a, j, lagu.durasi) and d.get('format') != 'plain':
-            return (ttml if d.get('format') == 'ttml' else parse)(d['lyrics'])
-    return None
+def unison(a, j, lagu):
+    d = ambil(query('https://unison.betterlyrics.org/lyrics', song=j, artist=a, duration=lagu.durasi))['data']
+    if d.get('format') == 'plain':
+        return None
+    return (d.get('song'), d.get('artist'), d.get('duration') or lagu.durasi,
+            (ttml if d.get('format') == 'ttml' else parse)(d['lyrics']))
 
 
 def tanpa_kredit(raw):
@@ -333,7 +367,24 @@ def katalog(cari, lirik):
             if nomor:
                 return parse(tanpa_kredit(lirik(nomor) or ''))
         return None
-    return tanya
+
+    def calon(lagu, masih):
+        for a, j in pertanyaan(lagu):
+            if not masih():
+                return
+            daftar = sorted(cari(f'{j} {a}'.strip()), key=kemiripan(lagu))[:BANYAK]
+            isi, salah = [], None
+            with concurrent.futures.ThreadPoolExecutor(3) as kerja:     # satu per satu bisa belasan detik
+                tugas = [kerja.submit(lambda n: masih() and lirik(n), c[3]) for c in daftar]
+                for c, t in zip(daftar, tugas):
+                    try:
+                        isi.append((*c[:3], tanpa_kredit(t.result() or '')))
+                    except Exception as e:      # satu lagu yang gagal tidak menghilangkan yang lain
+                        salah = e
+            if salah and not isi:
+                raise salah
+            yield isi
+    return tanya, calon
 
 
 def netease_cari(q):
@@ -384,14 +435,14 @@ def kugou_lirik(nomor):
     return base64.b64decode(d.get('content') or '').decode('utf-8', 'replace')
 
 
-# kode di config.toml: (nama, fungsi). Fungsinya memberi teks LRC, lirik jadi, atau None.
+# kode di config.toml: (nama, fungsi, fungsi calon). Liriknya berupa teks LRC, lirik jadi, atau None.
 LAYANAN = {
-    'lrclib': ('LRCLIB', lrclib),
-    'lyricsplus': ('LyricsPlus', lyricsplus),
-    'unison': ('Unison', unison),
-    'netease': ('Netease Cloud Music', katalog(netease_cari, netease_lirik)),
-    'qq': ('QQ Music', katalog(qq_cari, qq_lirik)),
-    'kugou': ('Kugou', katalog(kugou_cari, kugou_lirik)),
+    'lrclib': ('LRCLIB', lrclib, calon_lrclib),
+    'lyricsplus': ('LyricsPlus', *satu_jawaban(lyricsplus)),
+    'unison': ('Unison', *satu_jawaban(unison)),
+    'netease': ('Netease Cloud Music', *katalog(netease_cari, netease_lirik)),
+    'qq': ('QQ Music', *katalog(qq_cari, qq_lirik)),
+    'kugou': ('Kugou', *katalog(kugou_cari, kugou_lirik)),
 }
 
 
@@ -414,8 +465,9 @@ def server(alamat):
 
 
 def layanan(kode):
-    """(nama, fungsi) untuk layanan bawaan atau server yang ditambahkan pengguna."""
-    return LAYANAN.get(kode) or (kode.split('://')[-1], functools.partial(lrclib, api=kode + '/api/'))
+    """(nama, fungsi, fungsi calon) untuk layanan bawaan atau server yang ditambahkan pengguna."""
+    return LAYANAN.get(kode) or (kode.split('://')[-1], functools.partial(lrclib, api=kode + '/api/'),
+                                 functools.partial(calon_lrclib, api=kode + '/api/'))
 
 
 BAWAAN = ['lrclib', '-lyricsplus', '-unison', '-netease', '-qq', '-kugou']
@@ -468,3 +520,39 @@ def cari(nilai, kunci, lagu, masih):
             gagal = True
             print(tr('Gagal mengambil lirik dari {}:').format(layanan(kode)[0]), e, file=sys.stderr)
     return None, gagal
+
+
+def kembar(a, b):
+    """Teksnya sama dan waktunya hampir sama. Lirik yang sama sering terdaftar di beberapa album."""
+    return (len(a[0]) == len(b[0]) and all(abs(x - y) < 0.5 for x, y in zip(a[0], b[0]))
+            and [inti(t) for t in a[1]] == [inti(t) for t in b[1]])
+
+
+def calon(nilai, lagu, masih):
+    """Lirik yang bisa dipilih sendiri oleh pengguna, dari layanan yang menyala. Hanya dipanggil saat diminta.
+    nilai(): isi sources sekarang, supaya layanan yang baru dimatikan tidak ikut ditanya.
+    Menghasilkan (nama layanan, [Calon] dari yang paling mirip, True kalau gagal dihubungi)."""
+    lagu = lagu._replace(artis='' if tanpa_artis(lagu.artis) else lagu.artis)
+    sudah = []
+    for kode, _ in urutan(nilai()):
+        def boleh():
+            return masih() and dict(urutan(nilai())).get(kode, False)
+
+        if not boleh():
+            continue
+        nama, _, tanya = layanan(kode)
+        dapat, gagal = [], False
+        try:
+            for isi in tanya(lagu, boleh):
+                for judul, artis, durasi, lirik in sorted(isi, key=kemiripan(lagu)):
+                    lirik = berwaktu(parse(lirik) if isinstance(lirik, str) else lirik)
+                    if lirik and not any(kembar(lirik, s) for s in sudah):
+                        sudah.append(lirik)
+                        dapat.append(Calon(nama, judul or '', artis or '', round(durasi or 0), lirik))
+                if len(dapat) >= BANYAK:
+                    break
+        except Exception as e:      # layanan bisa mati atau berubah bentuk kapan saja
+            gagal = True
+            print(tr('Gagal mengambil lirik dari {}:').format(nama), e, file=sys.stderr)
+        if masih():
+            yield nama, sorted(dapat, key=lambda c: kemiripan(lagu)(c[1:]))[:BANYAK], gagal

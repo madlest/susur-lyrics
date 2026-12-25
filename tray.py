@@ -16,27 +16,32 @@ else:
 import bahasa
 from bahasa import tr
 
+def ikon(nama):
+    """Nama ikon kalau sudah terpasang di tema (paket .deb), selain itu letak filenya di folder ini."""
+    file = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'ikon', nama + '.svg')
+    return nama if Gtk.IconTheme.get_default().has_icon(nama) or not os.path.exists(file) else file
+
+
 GAMBAR = os.path.join(getattr(sys, '_MEIPASS', ''), 'susur.png')      # dibuat pemasang/ikon.py untuk Windows
 
 
 class Tray:
-    def __init__(self, buka, tersembunyi, sembunyikan, keluar, periksa=None):
+    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, periksa=None):
         """buka(waktu): jendela pengaturan. tersembunyi() dan sembunyikan(ya): notch.
-        periksa(): cari pembaruan, kalau Susur bisa memperbarui dirinya."""
+        salah(waktu): halaman untuk lirik yang salah. periksa(): cari pembaruan, kalau Susur bisa memperbarui dirinya."""
         self.buka, self.tersembunyi, self.sembunyikan = buka, tersembunyi, sembunyikan
-        self.keluar, self.periksa, self.bahasa, self.busy = keluar, periksa, None, False
+        self.keluar, self.salah, self.periksa = keluar, salah, periksa
+        self.bahasa, self.busy = None, False
         self.terlihat = None
         if XApp:
             self.ikon = XApp.StatusIcon()
             self.ikon.set_name('susur')
-            self.ikon.set_icon_name('audio-x-generic-symbolic')
+            self.ikon.set_icon_name(ikon('susur-symbolic'))
             self.ikon.connect('activate', lambda _, tombol, waktu: tombol == Gdk.BUTTON_PRIMARY and buka(waktu))
         else:
             self.ikon = Gtk.StatusIcon()
-            if os.path.exists(GAMBAR):
-                self.ikon.set_from_file(GAMBAR)
-            else:
-                self.ikon.set_from_icon_name('audio-x-generic')
+            gambar = GAMBAR if os.path.exists(GAMBAR) else ikon('susur')
+            (self.ikon.set_from_file if os.path.isabs(gambar) else self.ikon.set_from_icon_name)(gambar)
             self.ikon.connect('activate', lambda _: buka(Gtk.get_current_event_time()))
             self.ikon.connect('popup-menu', self.popup)
         self.ikon.set_tooltip_text('Susur')
@@ -50,6 +55,7 @@ class Tray:
     def butir(self):
         """[(tulisan, yang dilakukan)], None untuk garis pemisah."""
         return [(tr('Pengaturan'), lambda: self.buka(Gtk.get_current_event_time())),
+                (tr('Lirik salah?'), lambda: self.salah(Gtk.get_current_event_time())),
                 (tr('Sembunyikan notch'), None),
                 *([(tr('Periksa pembaruan'), self.periksa)] if self.periksa else []),
                 None, (tr('Keluar dari Susur'), self.keluar)]

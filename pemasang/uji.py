@@ -3,7 +3,7 @@
     python pemasang/uji.py NAMA PERINTAH...     misalnya: uji.py sumber python susur.py
 Tangkapan layar masuk ke build/uji.
 """
-import ctypes, hashlib, os, pathlib, subprocess, sys, time, winreg
+import ctypes, hashlib, http.server, json, os, pathlib, subprocess, sys, threading, time, urllib.parse, winreg
 from ctypes import wintypes
 from PIL import ImageGrab
 
@@ -38,11 +38,51 @@ def kotak(hwnd):
 def halaman(hwnd, nomor):
     """Klik satu baris di menu kiri jendela pengaturan."""
     r = kotak(hwnd)
-    user32.SetCursorPos(r.left + 90, r.top + 68 + 42 * nomor)
+    user32.SetCursorPos(r.left + 90, r.top + 66 + 39 * nomor)
     time.sleep(0.2)
     user32.mouse_event(2, 0, 0, 0, 0)
     user32.mouse_event(4, 0, 0, 0, 0)
     time.sleep(0.8)
+
+
+def tuts(*kode):
+    """Tekan beberapa tuts bersamaan, misalnya Shift+Tab."""
+    for k in kode:
+        user32.keybd_event(k, 0, 0, 0)
+    for k in reversed(kode):
+        user32.keybd_event(k, 0, 2, 0)
+    time.sleep(0.4)
+
+
+def tombol_aksen(hwnd):
+    """Titik tengah tombol berwarna aksen di isi jendela pengaturan, atau None."""
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Explorer\Accent') as k:
+        aksen = winreg.QueryValueEx(k, 'AccentPalette')[0][16:19]
+    r = kotak(hwnd)
+    gambar = ImageGrab.grab((r.left + 220, r.top, r.right, r.bottom), include_layered_windows=True).convert('RGB')
+    lebar, isi, kena = gambar.width * 3, gambar.tobytes(), []
+    for y in range(gambar.height):      # saklar yang menyala juga berwarna aksen, tetapi lebih sempit
+        x = isi[y * lebar:(y + 1) * lebar].find(aksen * 50)
+        if x >= 0:
+            kena.append((x // 3, y))
+    return kena and (r.left + 220 + kena[0][0] + 25, r.top + (kena[0][1] + kena[-1][1]) // 2)
+
+
+class Lrclib(http.server.BaseHTTPRequestHandler):
+    """Server lirik tiruan. Yang tepat sengaja tidak ditaruh paling atas."""
+    diminta = []
+
+    def do_GET(self):
+        self.diminta.append(self.path)
+        jawab = [{'trackName': 'Uji', 'artistName': artis, 'duration': durasi, 'syncedLyrics': ''.join(
+            f'[00:{i * 5:02}.00]{teks} {i + 1}\n' for i in range(12))}
+            for artis, durasi, teks in (('Orang Lain', 240, 'Lirik lagu lain'), ('Tes', 180, 'Lirik pilihan'))]
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(jawab).encode())
+
+    def log_message(self, *_):
+        pass
 
 
 def tema(terang):
@@ -53,12 +93,24 @@ def tema(terang):
 # lirik ditaruh di simpanan, supaya uji ini tidak bergantung pada jaringan
 simpanan = pathlib.Path.home() / '.cache/susur'
 simpanan.mkdir(parents=True, exist_ok=True)
+SERVER = 'http://127.0.0.1:47831'
 kunci = hashlib.md5('Tes|Uji|180'.encode()).hexdigest()
-(simpanan / f'{kunci}.lrc').write_text(
-    '[00:00.50]夜空に星が光る\n[01:00.00]あなたに会いたい\n[02:00.00]さよならは言わない\n', encoding='utf-8')
+(simpanan / f'{kunci}.{hashlib.md5(SERVER.encode()).hexdigest()[:12]}.json').write_text(json.dumps(
+    [[0.5, 60, 120], ['夜空に星が光る', 'あなたに会いたい', 'さよならは言わない'], ['', '', '']]), encoding='utf-8')
+threading.Thread(target=http.server.HTTPServer(('127.0.0.1', 47831), Lrclib).serve_forever, daemon=True).start()
 config = pathlib.Path.home() / '.config/susur/config.toml'
 config.parent.mkdir(parents=True, exist_ok=True)
-config.write_text('x = 300\n', encoding='utf-8')
+config.write_text(f'x = 300\nsources = ["-lrclib", "{SERVER}"]\n', encoding='utf-8')
+pilihan = config.with_name('lagu.json')
+pilihan.unlink(missing_ok=True)
+
+
+def lagu_ini():
+    """(baris pertama lirik pilihan, geseran, disembunyikan) dari lagu.json, atau None kalau otomatis."""
+    isi = json.loads(pilihan.read_text(encoding='utf-8')) if pilihan.exists() else []
+    return (isi[0]['lirik'] and isi[0]['lirik'][1][0], isi[0]['geser'], isi[0]['sembunyi']) if isi else None
+
+
 if nama == 'sumber':        # browser dikenali dari pendaftarannya di Windows, bukan dari namanya
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Clients\StartMenuInternet\Aneh\shell\open\command') as k:
         winreg.SetValueEx(k, None, 0, winreg.REG_SZ, r'"C:\Program Files\Aneh\aneh.exe"')
@@ -122,9 +174,54 @@ try:
     cek('jendela pengaturan muat di layar', r.top >= layar.top and r.bottom <= layar.bottom + 8
         and r.left >= layar.left - 8 and r.right <= layar.right + 8, (r.left, r.top, r.right, r.bottom, layar.bottom))
     cek('tidak tertutup notch', r.top >= n.bottom, (r.top, n.bottom))
-    for i in (1, 2, 5):
+    for i in (2, 3, 4, 7):
         halaman(atur, i)
         foto(f'3-halaman-{i}')
+    # halaman "Lagu ini"; setelah satu klik, tombol lain dicapai dengan Tab supaya tidak bergantung pada letaknya
+    TAB, SPASI, SHIFT = 0x09, 0x20, 0x10
+    halaman(atur, 1)
+    foto('3-lagu-1')
+    cek('tidak ada yang ditanya sebelum tombol cari ditekan', not Lrclib.diminta, Lrclib.diminta)
+    cari = tombol_aksen(atur)
+    cek('tombol cari lirik', cari, cari)
+    if cari:
+        user32.SetCursorPos(*cari)
+        time.sleep(0.3)
+        user32.mouse_event(2, 0, 0, 0, 0)
+        user32.mouse_event(4, 0, 0, 0, 0)
+        time.sleep(3)
+        foto('3-lagu-2-calon')
+        cek('mencari saat tombol ditekan', Lrclib.diminta and all(
+            urllib.parse.urlsplit(p).path == '/api/search' for p in Lrclib.diminta), Lrclib.diminta)
+        tuts(TAB)
+        tuts(SPASI)
+        time.sleep(1.5)
+        foto('3-lagu-3-dipilih')
+        cek('lirik pilihan disimpan, yang paling mirip di atas', lagu_ini() == ('Lirik pilihan 1', 0, False), lagu_ini())
+        for _ in range(3):      # tombol cari, saklar, lalu +0,5
+            tuts(SHIFT, TAB)
+        tuts(SPASI)
+        tuts(SPASI)
+        tuts(SHIFT, TAB)
+        tuts(SPASI)
+        cek('geser waktu untuk lagu ini', lagu_ini() == ('Lirik pilihan 1', 0.5, False), lagu_ini())
+        tuts(TAB)
+        tuts(TAB)
+        tuts(SPASI)
+        time.sleep(1.5)
+        foto('3-lagu-4-sembunyi')
+        cek('lirik lagu ini disembunyikan', lagu_ini() == ('Lirik pilihan 1', 0.5, True)
+            and not user32.IsWindowVisible(notch), lagu_ini())
+        tuts(SPASI)
+        time.sleep(1.5)
+        cek('lirik lagu ini tampil lagi', lagu_ini() == ('Lirik pilihan 1', 0.5, False)
+            and user32.IsWindowVisible(notch), lagu_ini())
+        for _ in range(3):
+            tuts(SHIFT, TAB)
+        tuts(SPASI)
+        time.sleep(1.5)
+        foto('3-lagu-5-otomatis')
+        cek('kembali ke otomatis', lagu_ini() is None, lagu_ini())
     config.write_text(config.read_text(encoding='utf-8') + 'language = "id"\n', encoding='utf-8')
     time.sleep(2.5)
     foto('4-indonesia')
@@ -137,7 +234,7 @@ try:
     subprocess.run([*perintah, '--pengaturan'], timeout=20)
     time.sleep(2)
     atur = user32.FindWindowW(None, 'Pengaturan Susur')
-    halaman(atur, 3)
+    halaman(atur, 5)
     foto('5-gelap')
     r = kotak(atur)
     warna = ImageGrab.grab(include_layered_windows=True).getpixel((r.right - 40, r.bottom - 40))
@@ -190,11 +287,18 @@ finally:
             klik(300, 400)
             cek('menu tray tertutup saat diklik di luarnya', not menu())
             klik_tray(0x204)
-            klik(r.left + 60, r.top + 36)       # baris kedua: sembunyikan notch
+            klik(r.left + 60, r.top + 36)       # baris kedua: halaman "Lagu ini"
+            foto('7-lirik-salah')
+            atur = user32.FindWindowW(None, 'Pengaturan Susur')
+            cek('menu tray membuka halaman "Lagu ini"', atur)
+            user32.PostMessageW(atur, 0x10, 0, 0)
+            time.sleep(1)
+            klik_tray(0x204)
+            klik(r.left + 60, r.top + 58)       # baris ketiga: sembunyikan notch
             cek('menu tray menyembunyikan notch', 'collapsed = true' in config.read_text(encoding='utf-8'))
             klik_tray(0x204)
             foto('7-tray-tercentang')
-            klik(r.left + 60, r.top + 36)
+            klik(r.left + 60, r.top + 58)
             cek('menu tray memunculkan notch', 'collapsed = false' in config.read_text(encoding='utf-8'))
         klik_tray(0x201)
         cek('klik kiri tray membuka pengaturan', user32.FindWindowW(None, 'Pengaturan Susur'))

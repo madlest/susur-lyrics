@@ -51,8 +51,10 @@ bungkus() {   # bungkus PAKET VERSI
 
 # --- susur ---
 a=$kerja/susur
-install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,pemutar,pengaturan,bahasa,romaji,tray}.py
+install -Dm644 -t "$a/usr/share/susur" "$folder"/{susur,sumber,lagu,gaya,pemutar,pengaturan,bahasa,romaji,tray}.py
 install -Dm644 -t "$a/usr/share/doc/susur" "$folder"/README.md "$folder"/README.id.md
+install -Dm644 -t "$a/usr/share/icons/hicolor/scalable/apps" "$folder"/ikon/susur.svg
+install -Dm644 -t "$a/usr/share/icons/hicolor/symbolic/apps" "$folder"/ikon/susur-symbolic.svg
 {
     printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n'
     printf 'Upstream-Name: Susur\nSource: %s\n\nFiles: *\n' "$situs"
@@ -74,7 +76,7 @@ Type=Application
 Name=Susur
 Comment=Synced lyrics on the edge of your screen
 Comment[id]=Buka pengaturan notch lirik
-Icon=audio-x-generic
+Icon=susur
 Exec=susur --pengaturan
 Categories=AudioVideo;Audio;
 EOF
@@ -85,7 +87,7 @@ Type=Application
 Name=Susur
 Comment=Appears when a song plays
 Comment[id]=Muncul saat lagu diputar
-Icon=audio-x-generic
+Icon=susur
 TryExec=/usr/bin/susur
 Exec=susur
 X-GNOME-Autostart-enabled=true

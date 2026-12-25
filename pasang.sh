@@ -34,8 +34,8 @@ fi
 
 tulis() {   # tulis FILE KETERANGAN_INGGRIS KETERANGAN PERINTAH BARIS_TAMBAHAN
     mkdir -p "$(dirname "$1")"
-    printf '[Desktop Entry]\nType=Application\nName=Susur\nComment=%s\nComment[id]=%s\nIcon=audio-x-generic\nExec=%s\n%s\n' \
-        "$2" "$3" "$4" "$5" > "$1"
+    printf '[Desktop Entry]\nType=Application\nName=Susur\nComment=%s\nComment[id]=%s\nIcon=%s\nExec=%s\n%s\n' \
+        "$2" "$3" "$folder/ikon/susur.svg" "$4" "$5" > "$1"
     echo "ditulis: $1"
 }
 tulis "$HOME/.config/autostart/susur.desktop" 'Appears when a song plays' \

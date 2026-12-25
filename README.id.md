@@ -1,12 +1,24 @@
+<div align="center">
+
+<img src="ikon/susur.svg" width="112" alt="">
+
 # Susur
 
-[English](README.md)
-
 *Satu lagi penampil lirik di internet.*
+
+[English](README.md) · Bahasa Indonesia
+
+<a href="https://trakteer.id/madlest"><img src="https://img.shields.io/badge/Trakteer-traktir%20saya-e50027?labelColor=b8001f&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABEAAAAcCAQAAAAt%2BpyvAAABNUlEQVQoz3VTK3bDMBCc9fMR5ENERwgK6wGCy4z6XoAvUVpWFhRRg8CyoLIa1jzYXExToL%2Ba7IBdr%2BZp9iOD4uEGGlpajjETgRR6gqV1uqZ0AABQ4egjzAAVSksy%2Fg7jNA0tjRueCDnNJZDHRgjghBkrgF1IHOJJHwPZ8EoFYIYGANzSCQWgwpAS%2B3Tvt6y53DE2XMO33wf%2BXLXppX6LWmRfajcxhEIl9%2FC1Bh%2B7mjnJ1lPJF4ATr2hMPnAUcALN%2F60kjLQc8Wi3BQyXrtqXqr23vIAdLnLHJflMS0KmGdzYCFGFcWU7NEKy4bNm8D3OKNdyRbmEk8Qxrl1%2BDJwS6YTzg44K0lxPuq9GvnGSG6%2ByPaUAsuEs7bK4cMmvvYbTtDTitPxgbVsO9gbwBZTix2hhnKb8AQuJNSK%2BLBWUAAAAAElFTkSuQmCC" alt="Traktir saya di Trakteer"></a>
+
+</div>
 
 Lirik berjalan yang menempel di tepi layar, untuk Linux Mint (Cinnamon, X11). Bentuknya notch kecil yang bisa digeser menyusuri tepi ke sisi mana pun. Notch muncul saat lagu diputar, menampilkan lirik dan cara bacanya dalam huruf Latin (romaji, romanisasi Korea, dan pinyin) mengikuti lagu, dan hilang saat lagu dijeda. Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS, misalnya Spotify.
 
 Penampil lirik sudah banyak, dan Susur memang tidak unik. Banyak pemutar menampilkan lirik berjalan sendiri, dan proyek seperti [Pear Desktop](https://github.com/pear-devs/pear-desktop) dan [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) sudah melakukannya dengan baik. Yang ini kebetulan saja menempel di tepi layar.
+
+## Kritik dan saran
+
+Ada yang janggal, kurang, atau bisa dibuat lebih baik? Ceritakan di [Issues](https://github.com/madlest/susur-lyrics/issues). Kritik, saran, dan rekomendasi sekecil apa pun saya terima dengan senang hati, dalam bahasa Indonesia atau Inggris.
 
 ## Pasang
 
@@ -99,7 +111,7 @@ Klik biasa menembus notch ke jendela di bawahnya. Tahan **Ctrl** dengan kursor d
 
 Pengaturan juga bisa dibuka dari menu aplikasi, termasuk saat notch tidak terlihat. Di sana juga ada saklar "Sembunyikan notch" dan tombol "Keluar dari Susur", untuk notch yang terlalu kecil untuk memuat ikonnya.
 
-Susur juga punya ikon di tray. Klik untuk membuka pengaturan, atau klik kanan untuk menyembunyikan notch atau keluar. Ikon ini bisa dimatikan di bagian "Tampilan" di jendela pengaturan.
+Susur juga punya ikon di tray. Klik untuk membuka pengaturan, atau klik kanan untuk memperbaiki lirik yang salah, menyembunyikan notch, atau keluar. Ikon ini bisa dimatikan di bagian "Tampilan" di jendela pengaturan.
 
 Notch bisa menempel di sisi atas, bawah, kiri, atau kanan layar, atau bebas. Di atas ia menutupi panel; di sisi lain ia menghindari panel. Ukuran dan posisinya diingat untuk tiap sisi di `~/.config/susur/sisi.json`. Di kiri dan kanan, ukuran yang lebih pendek dari 60 piksel tidak diingat.
 
@@ -107,13 +119,28 @@ Judul yang terlalu panjang bergeser pelan bolak-balik. Untuk menghentikannya, ma
 
 Pada notch yang pendek, judul lalu romaji otomatis tidak ditampilkan supaya baris lirik tetap muat.
 
+### Kalau liriknya salah
+
+Buka halaman "Lagu ini" di jendela pengaturan, atau pilih "Lirik salah?" di menu tray. Halaman ini berlaku untuk lagu yang sedang diputar:
+
+- **Ganti lirik.** Tekan "Cari lirik" untuk melihat lirik lain dari layanan yang menyala, lalu pilih yang benar. Pencarian ini hanya berjalan saat tombolnya ditekan.
+- **Geser waktu** sebanyak setengah detik setiap kali ditekan, kalau liriknya telat atau mendahului lagu. Geseran di halaman "Lirik" berlaku untuk semua lagu, dan keduanya dijumlahkan.
+- **Jangan tampilkan lirik** untuk lagu itu, misalnya untuk musik instrumental.
+- **Kembalikan ke otomatis** menghapus semua pilihan di atas.
+
+Pilihan Anda diingat untuk lagu itu di semua pemutar, dan didahulukan dari semua sumber lain, termasuk Limusic dan file `.lrc`. Isinya ada di `~/.config/susur/lagu.json`.
+
 ## Pengaturan
 
 Semua tersimpan di `~/.config/susur/config.toml` dan langsung dipakai begitu file disimpan. Nilai yang salah atau tidak ada diganti nilai bawaan. Daftar lengkapnya ada di `SETTINGS` dalam `susur.py`.
 
 Bahasa tampilan mengikuti bahasa sistem: Indonesia kalau sistemnya berbahasa Indonesia, selain itu Inggris. Untuk memilih sendiri, pakai "Bahasa" ("Language") di jendela pengaturan, atau isi `language` dengan `"id"`, `"en"`, atau `"auto"` di `config.toml`. Terjemahannya ada di `bahasa.py`.
 
-Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, layanan lirik, bahasa, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/susur/presets.json`.
+Lirik dan judul bisa rata kiri, tengah, atau kanan, dan judul bisa memakai huruf yang berbeda dari liriknya.
+
+Halaman "Preset gaya" berisi gaya siap pakai yang bisa dijadikan titik awal. Gaya itu mengganti warna, huruf, jarak, dan perataan, tetapi tidak mengubah ukuran dan posisi notch. Daftarnya ada di `gaya.py`.
+
+Di bawahnya ada tiga slot untuk preset Anda sendiri. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, layanan lirik, bahasa, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/susur/presets.json`.
 
 ## Pemutar
 
@@ -138,7 +165,7 @@ Server yang kompatibel dengan LRCLIB, misalnya yang Anda jalankan sendiri, bisa 
 
 Judul, artis, album, dan durasi lagu dikirim ke layanan yang menyala, sampai salah satunya punya lirik. Hasilnya disimpan di `~/.cache/susur`.
 
-Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio, rekaman di atas satu jam, dan video tanpa tag artis tidak dicari, jadi nama file video pribadi tidak ikut terkirim. File `.lrc` di sebelah videonya tetap dipakai.
+Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul (Official Video).mp3`. Kalau artis atau durasinya tidak diketahui, lirik hanya dipakai kalau judulnya jelas milik satu artis. Siaran radio, rekaman di atas satu jam, dan video tanpa tag artis tidak dicari, jadi nama file video pribadi tidak ikut terkirim. File `.lrc` di sebelah videonya tetap dipakai, dan liriknya tetap bisa dicari dengan menekan tombol di halaman "Lagu ini".
 
 ### Penafian: lirik berasal dari pihak ketiga
 
@@ -194,14 +221,14 @@ Susur tidak punya akun, iklan, atau analitik, dan proyek ini tidak punya server 
 
 | Tersambung ke | Kapan | Yang dikirim |
 |---|---|---|
-| Layanan lirik yang Anda nyalakan, termasuk server yang Anda tambahkan; bawaannya hanya [LRCLIB](https://lrclib.net) | saat ada lagu yang liriknya tidak ada di Limusic, file `.lrc`, atau simpanan | judul, artis, album, dan durasi lagu, atau sebagian darinya; untuk lagu tanpa tag, nama filenya, atau judul dan artis yang ditebak darinya. Video tanpa tag artis tidak ikut |
+| Layanan lirik yang Anda nyalakan, termasuk server yang Anda tambahkan; bawaannya hanya [LRCLIB](https://lrclib.net) | saat ada lagu yang liriknya tidak ada di Limusic, file `.lrc`, atau simpanan, dan saat tombol "Cari lirik" ditekan | judul, artis, album, dan durasi lagu, atau sebagian darinya; untuk lagu tanpa tag, nama filenya, atau judul dan artis yang ditebak darinya. Video tanpa tag artis tidak ikut, kecuali Anda menekan "Cari lirik" untuk video itu |
 | GitHub, hanya di versi Windows yang dipasang | tidak lama setelah Susur terbuka lalu dua kali sehari, dan saat tombol periksa ditekan | permintaan rilis terbaru, dan unduhan versi baru; tidak ada data tentang Anda atau musik Anda |
 
 Seperti sambungan internet lainnya, layanan-layanan itu bisa melihat alamat IP Anda, dan masing-masing punya kebijakan privasi sendiri. Untuk GitHub, lihat [Pernyataan Privasi GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). Di Linux, pembaruan datang lewat apt, bukan dari Susur sendiri.
 
 Tiap layanan lirik bisa dimatikan di bagian "Layanan lirik", dan pembaruan otomatis di bagian "Pembaruan", di jendela pengaturan. Browser tidak diikuti kecuali Anda menyalakannya. Kalau ada browser yang tidak dikenali, matikan di bagian "Pemutar yang diikuti".
 
-Pengaturan, daftar pemutar, dan simpanan lirik tetap di komputer Anda, di `~/.config/susur` dan `~/.cache/susur`. Simpanan itu menunjukkan lagu yang pernah Anda putar, dan boleh dihapus kapan saja.
+Pengaturan, daftar pemutar, pilihan untuk tiap lagu, dan simpanan lirik tetap di komputer Anda, di `~/.config/susur` dan `~/.cache/susur`. Simpanan itu dan `lagu.json` menunjukkan lagu yang pernah Anda putar, dan boleh dihapus kapan saja. Menghapus `lagu.json` berarti menghapus pilihan lirik Anda.
 
 ## Kebijakan tanda tangan kode
 

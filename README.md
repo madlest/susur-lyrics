@@ -1,14 +1,26 @@
+<div align="center">
+
+<img src="ikon/susur.svg" width="112" alt="">
+
 # Susur
 
-[Bahasa Indonesia](README.id.md)
-
 *Yet another lyrics viewer on the internet.*
+
+English · [Bahasa Indonesia](README.id.md)
+
+<a href="https://trakteer.id/madlest"><img src="https://img.shields.io/badge/Trakteer-buy%20me%20a%20treat-e50027?labelColor=b8001f&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABEAAAAcCAQAAAAt%2BpyvAAABNUlEQVQoz3VTK3bDMBCc9fMR5ENERwgK6wGCy4z6XoAvUVpWFhRRg8CyoLIa1jzYXExToL%2Ba7IBdr%2BZp9iOD4uEGGlpajjETgRR6gqV1uqZ0AABQ4egjzAAVSksy%2Fg7jNA0tjRueCDnNJZDHRgjghBkrgF1IHOJJHwPZ8EoFYIYGANzSCQWgwpAS%2B3Tvt6y53DE2XMO33wf%2BXLXppX6LWmRfajcxhEIl9%2FC1Bh%2B7mjnJ1lPJF4ATr2hMPnAUcALN%2F60kjLQc8Wi3BQyXrtqXqr23vIAdLnLHJflMS0KmGdzYCFGFcWU7NEKy4bNm8D3OKNdyRbmEk8Qxrl1%2BDJwS6YTzg44K0lxPuq9GvnGSG6%2ByPaUAsuEs7bK4cMmvvYbTtDTitPxgbVsO9gbwBZTix2hhnKb8AQuJNSK%2BLBWUAAAAAElFTkSuQmCC" alt="Buy me a treat on Trakteer"></a>
+
+</div>
 
 Synced lyrics that sit on the edge of your screen, for Linux Mint (Cinnamon, X11). Susur is a small notch that you can slide along the screen edge to any side. It appears when a song plays, shows the lyrics and their reading in Latin letters (romaji, Korean romanization, and pinyin) in time with the music, and disappears when you pause. It works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS, such as Spotify.
 
 There are plenty of lyrics viewers already, and Susur doesn't do anything unique. Many players show synced lyrics themselves, and projects such as [Pear Desktop](https://github.com/pear-devs/pear-desktop) and [Spicy Lyrics](https://github.com/Spikerko/spicy-lyrics) do it well. This one just happens to sit on the edge of your screen.
 
 *Susur* is Indonesian for moving along an edge. The interface is in English or Indonesian, depending on your system language. You can also choose it in the settings.
+
+## Feedback
+
+Found something odd, missing, or that could work better? Tell me in the [issues](https://github.com/madlest/susur-lyrics/issues). Criticism, suggestions, and recommendations of any size are welcome, in English or Indonesian.
 
 ## Install
 
@@ -99,7 +111,7 @@ Normal clicks pass through the notch to the window underneath. Hold **Ctrl** wit
 
 You can also open the settings from the application menu, even when the notch isn't visible. The settings window has a "Hide notch" switch and a "Quit Susur entirely" button, for notches too small to fit the icons.
 
-Susur also has an icon in the tray. Click it to open the settings, or right-click it to hide the notch or quit. You can turn the icon off under "Appearance" in the settings window.
+Susur also has an icon in the tray. Click it to open the settings, or right-click it to fix wrong lyrics, hide the notch, or quit. You can turn the icon off under "Appearance" in the settings window.
 
 The notch can be attached to the top, bottom, left, or right of the screen, or float freely. At the top it covers the panel; on the other sides it avoids the panel. Its size and position are remembered for each side in `~/.config/susur/sisi.json`. On the left and right, sizes shorter than 60 pixels are not remembered.
 
@@ -107,13 +119,28 @@ A title that is too long for the notch slides slowly from side to side. To stop 
 
 On a short notch, the title and then the romaji are left out so that the lyric line still fits.
 
+### When the lyrics are wrong
+
+Open "This song" in the settings window, or choose "Wrong lyrics?" in the tray menu. The page applies to the song that is playing:
+
+- **Change the lyrics.** Press "Search" to see other lyrics from the services that are on, then choose the right ones. This search only runs when you press the button.
+- **Shift the timing** by half a second per press, if the lyrics are late or run ahead. The offset on the "Lyrics" page applies to every song, and the two are added together.
+- **Don't show lyrics** for that song, for example for instrumental music.
+- **Back to automatic** clears all of the above.
+
+Your choices are remembered for that song in every player, and take priority over every other source, including Limusic and `.lrc` files. They are stored in `~/.config/susur/lagu.json`.
+
 ## Settings
 
 Everything is stored in `~/.config/susur/config.toml`, and changes apply as soon as you save the file. Invalid or missing values fall back to the defaults. The full list is in `SETTINGS` in `susur.py`.
 
 The interface follows your system language: Indonesian if the system is in Indonesian, English otherwise. To choose one yourself, use "Language" in the settings window, or set `language` to `"en"`, `"id"`, or `"auto"` in `config.toml`. The translations are in `bahasa.py`.
 
-The settings window has three slots for style presets. A preset stores the colors, font, notch size, and display options. It does not store the position, side, pin, players, lyrics services, language, or time offset. The notch size is only applied when the orientation matches: a preset saved at the top won't resize a notch on the right. Presets are stored in `~/.config/susur/presets.json`.
+Lyrics and title can each be aligned left, center, or right, and the title can use a different font from the lyrics.
+
+The "Style presets" page has ready-made styles to start from. They change the colors, fonts, spacing, and alignment, but not the size or position of the notch. The list is in `gaya.py`.
+
+Below them are three slots for your own presets. A preset stores the colors, font, notch size, and display options. It does not store the position, side, pin, players, lyrics services, language, or time offset. The notch size is only applied when the orientation matches: a preset saved at the top won't resize a notch on the right. Presets are stored in `~/.config/susur/presets.json`.
 
 ## Players
 
@@ -138,7 +165,7 @@ You can also add a server that is compatible with LRCLIB, such as one you run yo
 
 The song's title, artist, album, and duration are sent to the services that are on, one after another, until one of them has lyrics. Results are cached in `~/.cache/susur`.
 
-Songs without tags are identified from their file name, for example `03 - Artist - Title (Official Video).mp3`. If the artist or duration is unknown, lyrics are only used when the title clearly belongs to a single artist. Radio streams, recordings longer than one hour, and videos without an artist tag are not looked up, so the file name of a personal video is not sent. An `.lrc` file next to the video still works.
+Songs without tags are identified from their file name, for example `03 - Artist - Title (Official Video).mp3`. If the artist or duration is unknown, lyrics are only used when the title clearly belongs to a single artist. Radio streams, recordings longer than one hour, and videos without an artist tag are not looked up, so the file name of a personal video is not sent. An `.lrc` file next to the video still works, and you can still search for lyrics with the button on the "This song" page.
 
 ### Disclaimer: lyrics come from third parties
 
@@ -196,14 +223,14 @@ Susur has no account, no ads, and no analytics, and the project runs no server t
 
 | Connects to | When | What is sent |
 |---|---|---|
-| The lyrics services you have turned on, including servers you add; only [LRCLIB](https://lrclib.net) by default | a song plays that has no lyrics in Limusic, an `.lrc` file, or the cache | the song's title, artist, album, and duration, or part of them; for a song without tags, its file name, or the title and artist guessed from it. Videos without an artist tag are left out |
+| The lyrics services you have turned on, including servers you add; only [LRCLIB](https://lrclib.net) by default | a song plays that has no lyrics in Limusic, an `.lrc` file, or the cache, and when you press "Search" on the "This song" page | the song's title, artist, album, and duration, or part of them; for a song without tags, its file name, or the title and artist guessed from it. Videos without an artist tag are left out, unless you press "Search" for that video |
 | GitHub, only in the installed Windows version | shortly after Susur starts and then twice a day, and when you press the check button | a request for the latest release, and the download of a new version; nothing about you or your music |
 
 As with any connection, these services can see your IP address, and each has its own privacy policy. For GitHub, see the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). On Linux, updates come through apt, not from Susur itself.
 
 You can turn off each lyrics service under "Lyrics services" and automatic updates under "Updates" in the settings window. Browsers are not followed unless you turn them on. If one isn't recognized as a browser, turn it off under "Players to follow".
 
-Your settings, the list of players, and the cached lyrics stay on your computer, in `~/.config/susur` and `~/.cache/susur`. The cache shows which songs you have played; you can delete it at any time.
+Your settings, the list of players, your choices for individual songs, and the cached lyrics stay on your computer, in `~/.config/susur` and `~/.cache/susur`. The cache and `lagu.json` show which songs you have played; you can delete them at any time. Deleting `lagu.json` also deletes your lyrics choices.
 
 ## Code signing policy
 
