@@ -46,7 +46,7 @@ KOLOM = [[
 
 def tanya(induk, judul, penjelasan, tombol, lanjut):
     """Kotak konfirmasi. lanjut() dipanggil hanya kalau pengguna setuju."""
-    d = Gtk.Dialog(title='Lirik Notch', transient_for=induk, modal=True, resizable=False)
+    d = Gtk.Dialog(title='Susur', transient_for=induk, modal=True, resizable=False)
     isi = d.get_content_area()
     isi.set_property('border-width', 0)
     kotak = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=22,
@@ -333,7 +333,7 @@ class Pengaturan(Gtk.Window):
         bawaan(): kembalikan semuanya. ambil_gaya() dan pakai_gaya(preset): untuk slot preset.
         pemutar(): [(id, nama, diikuti)]. ikuti(id, menyala). layanan(): [(kode, menyala)].
         tutup(): hentikan notch."""
-        super().__init__(title='Pengaturan Lirik Notch')
+        super().__init__(title='Pengaturan Susur')
         self.get, self.set_, self.bawaan, self.busy = get, set_, bawaan, False
         # dialog: tidak ditata otomatis oleh penata jendela seperti Cortile, jadi bisa dipindah
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
@@ -401,7 +401,7 @@ class Pengaturan(Gtk.Window):
         baris.pack_start(tombol, True, True, 0)
         tombol = Gtk.Button(label='Tutup notch')
         tombol.connect('clicked', lambda _: tanya(
-            self, 'Tutup notch?', 'Notch berhenti berjalan. Buka lagi dari "Lirik Notch" di menu aplikasi.',
+            self, 'Tutup notch?', 'Notch berhenti berjalan. Buka lagi dari "Susur" di menu aplikasi.',
             'Tutup', tutup))
         baris.pack_start(tombol, True, True, 0)
         self.sync()

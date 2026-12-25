@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Notch lirik untuk pemutar musik apa pun yang mendukung MPRIS (X11). Sumber liriknya ada di sumber.py.
+"""Susur: notch lirik untuk pemutar musik apa pun yang mendukung MPRIS (X11). Sumber liriknya ada di sumber.py.
 
 Tahan Ctrl dengan kursor di atas notch untuk mengatur: tarik tepi kiri, kanan, atau bawah
 untuk mengubah ukuran, tarik bagian lain untuk menggeser atau menempelkannya ke sisi layar, gulir untuk ukuran huruf, klik ikon pin untuk selalu di atas atau tidak,
 klik ikon gear untuk semua pengaturan, ikon dua panah untuk menyembunyikan, dan ikon silang untuk menutup. Di kiri ada tombol sebelumnya, jeda, dan berikutnya.
 
-lirik-notch.py --pengaturan membuka jendela pengaturan, juga kalau notch sudah berjalan.
+susur.py --pengaturan membuka jendela pengaturan, juga kalau notch sudah berjalan.
 """
 import bisect, collections, hashlib, itertools, json, math, os, re, signal, sqlite3, subprocess, sys, threading, time
 import tomllib, urllib.parse
@@ -25,7 +25,12 @@ except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
 import sumber
 from pengaturan import Pengaturan
 
-CONFIG = os.path.expanduser('~/.config/lirik-notch/config.toml')
+CONFIG = os.path.expanduser('~/.config/susur/config.toml')
+
+
+def call(dest, path, iface, method, args, rtype):
+    return bus.call_sync(dest, path, iface, method, args, GLib.VariantType(rtype),
+                         Gio.DBusCallFlags.NO_AUTO_START, 300, None).unpack()
 
 
 def teks(v):
@@ -96,7 +101,7 @@ SETTINGS = {
 GAYA = ('width', 'height', 'font', 'size', 'line_height', 'padding', 'background', 'text_color',
         'sung_color', 'title_color', 'title_background', 'hover_alpha', 'anim', 'title', 'romaji',
         'romaji_only', 'scroll')
-PRESETS = os.path.expanduser('~/.config/lirik-notch/presets.json')
+PRESETS = os.path.expanduser('~/.config/susur/presets.json')
 
 
 def load_presets():
@@ -129,7 +134,7 @@ def save_presets(slots):
 
 
 TEGAK = ('left', 'right')
-SIDES = os.path.expanduser('~/.config/lirik-notch/sisi.json')
+SIDES = os.path.expanduser('~/.config/susur/sisi.json')
 
 
 def load_sides():
@@ -236,22 +241,44 @@ def enabled(pid, players):
     return '-' + pid not in chosen and (pid in chosen or not BROWSER.search(pid))
 
 
+def only_one():
+    """Keluar kalau notch lain sudah berjalan, termasuk yang masih memakai nama lama."""
+    for name in (NAMA, NAMA_LAMA):
+        # 4 = jangan antre; jawaban 1 = nama didapat, berarti belum ada notch lain
+        if call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
+                GLib.Variant('(su)', (name, 4)), '(u)')[0] != 1:
+            if '--pengaturan' not in sys.argv:
+                sys.exit('Susur sudah berjalan' if name == NAMA else
+                         'Lirik Notch versi lama masih berjalan, tutup dulu')
+            bus.emit_signal(None, '/', name, 'OpenSettings', None)
+            bus.flush_sync(None)
+            sys.exit()
+
+
+def move_old_data():
+    """Dulu namanya lirik-notch; pengaturan dan pykakasi dari masa itu tetap dipakai."""
+    for folder in ('~/.config/', '~/.local/share/'):
+        old, new = (os.path.expanduser(folder + n) for n in ('lirik-notch', 'susur'))
+        if os.path.isdir(old) and not os.path.exists(new):
+            try:
+                os.rename(old, new)
+            except OSError as e:
+                print(f'{old} tidak bisa dipindah:', e, file=sys.stderr)
+
+
+NAMA, NAMA_LAMA = 'io.github.susur', 'io.github.lirik_notch'     # nama di D-Bus
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+only_one()
+move_old_data()
 sides = load_sides()
 cfg = load_config()     # selalu diganti utuh, jadi aman dibaca dari utas watch()
 os.makedirs(sumber.CACHE, exist_ok=True)
-NAMA = 'io.github.lirik_notch'       # nama di D-Bus, supaya hanya ada satu notch
 LIMUSIC_DB = os.path.expanduser('~/.local/share/com.limusic.desktop/limusic.sqlite')
 ROMAJI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'romaji.py')
-bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 st = dict(status='', name=None, key=None, track=None, artist='', title='', searching=False,
           times=[], texts=[], romaji=[], idx=-1, anim=0.0, turn=0)
 running = {}        # pemutar yang sedang berjalan: {id: nama}
 Track = collections.namedtuple('Track', 'pid artist title album dur url')
-
-
-def call(dest, path, iface, method, args, rtype):
-    return bus.call_sync(dest, path, iface, method, args, GLib.VariantType(rtype),
-                         Gio.DBusCallFlags.NO_AUTO_START, 300, None).unpack()
 
 
 def prop(name, p, iface='org.mpris.MediaPlayer2.Player'):
@@ -580,7 +607,7 @@ class Notch(Gtk.Window):
 
     def __init__(self):
         super().__init__(type=Gtk.WindowType.POPUP)   # POPUP: tampil di atas panel
-        self.set_title('lirik-notch')
+        self.set_title('susur')
         self.set_default_size(cfg.width, cfg.height)
         self.set_app_paintable(True)
         self.set_accept_focus(False)
@@ -1320,8 +1347,8 @@ def close_notch():
     try:
         call('org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications',
              'Notify', GLib.Variant('(susssasa{sv}i)', (
-                 'Lirik Notch', 0, 'audio-x-generic', 'Lirik Notch ditutup',
-                 'Untuk membukanya lagi, cari "Lirik Notch" di menu aplikasi.', [], {}, 8000)), '(u)')
+                 'Susur', 0, 'audio-x-generic', 'Susur ditutup',
+                 'Untuk membukanya lagi, cari "Susur" di menu aplikasi.', [], {}, 8000)), '(u)')
     except GLib.Error:      # tidak ada yang menampilkan pemberitahuan
         pass
     Gtk.main_quit()
@@ -1409,14 +1436,6 @@ def config_changed(*_):
 
 sys.setswitchinterval(0.001)     # utas lain cepat memberi giliran ke animasi
 signal.signal(signal.SIGINT, signal.SIG_DFL)
-# 4 = jangan antre; jawaban 1 = nama didapat, berarti belum ada notch lain
-if call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
-        GLib.Variant('(su)', (NAMA, 4)), '(u)')[0] != 1:
-    if '--pengaturan' not in sys.argv:
-        sys.exit('lirik-notch sudah berjalan')
-    bus.emit_signal(None, '/', NAMA, 'OpenSettings', None)
-    bus.flush_sync(None)
-    sys.exit()
 Gtk.init(None)
 settings, asked = None, cfg.sources
 win = Notch()

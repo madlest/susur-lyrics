@@ -1,10 +1,16 @@
 #!/bin/bash
-# Pasang lirik-notch: autostart, entri menu, dan pykakasi. Aman dijalankan berulang kali,
+# Pasang Susur: autostart, entri menu, dan pykakasi. Aman dijalankan berulang kali,
 # dan perlu dijalankan lagi kalau folder ini dipindah. Pengaturan yang ada tidak diubah.
 set -eu
 folder=$(dirname "$(readlink -f "$0")")
 python=/usr/bin/python3
-lib=$HOME/.local/share/lirik-notch/lib
+data=$HOME/.local/share/susur
+lib=$data/lib
+
+# dulu namanya lirik-notch
+if [ -d "$HOME/.local/share/lirik-notch" ] && [ ! -e "$data" ]; then
+    mv "$HOME/.local/share/lirik-notch" "$data"
+fi
 
 if ! "$python" -c 'import tomllib, gi, cairo; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null; then
     echo 'Butuh Python 3.11 ke atas dan GTK 3. Pasang dulu dengan:'
@@ -32,9 +38,11 @@ tulis() {   # tulis FILE NAMA KETERANGAN PERINTAH BARIS_TAMBAHAN
         "$2" "$3" "$4" "$5" > "$1"
     echo "ditulis: $1"
 }
-tulis "$HOME/.config/autostart/lirik-notch.desktop" 'Lirik Notch' \
-    'Muncul saat lagu diputar' "$python \"$folder/lirik-notch.py\"" \
+tulis "$HOME/.config/autostart/susur.desktop" 'Susur' \
+    'Muncul saat lagu diputar' "$python \"$folder/susur.py\"" \
     'X-GNOME-Autostart-enabled=true'
-tulis "$HOME/.local/share/applications/lirik-notch.desktop" 'Lirik Notch' \
-    'Buka pengaturan notch lirik' "$python \"$folder/lirik-notch.py\" --pengaturan" \
+tulis "$HOME/.local/share/applications/susur.desktop" 'Susur' \
+    'Buka pengaturan notch lirik' "$python \"$folder/susur.py\" --pengaturan" \
     'Categories=AudioVideo;Audio;'
+# entri dari nama lama menunjuk ke file yang sudah tidak ada
+rm -f "$HOME/.config/autostart/lirik-notch.desktop" "$HOME/.local/share/applications/lirik-notch.desktop"

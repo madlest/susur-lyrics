@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Romaji untuk lirik Jepang yang tidak disertai romaji dari sumbernya.
 
-Dijalankan lirik-notch.py sebagai proses terpisah, karena memuat kamus bisa menahan animasi.
+Dijalankan susur.py sebagai proses terpisah, karena memuat kamus bisa menahan animasi.
 Masukan dan keluaran: daftar baris lirik dalam JSON. Butuh pykakasi di LIB:
-    uv pip install --python /usr/bin/python3 --target ~/.local/share/lirik-notch/lib pykakasi
+    uv pip install --python /usr/bin/python3 --target ~/.local/share/susur/lib pykakasi
 """
 import json, os, re, sys, unicodedata
 
-LIB = os.path.expanduser('~/.local/share/lirik-notch/lib')
+LIB = os.path.expanduser('~/.local/share/susur/lib')
 JEPANG = re.compile('[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff々]')
 KANJI = re.compile('[\u3400-\u4dbf\u4e00-\u9fff々]')
 HIRAGANA = re.compile('[\u3041-\u309fー]+')

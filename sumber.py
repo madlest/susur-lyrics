@@ -7,6 +7,7 @@ import base64, collections, json, os, re, sys, unicodedata
 import urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
+# nama lama, dipakai bersama skrip conky
 CACHE = os.path.expanduser('~/.cache/conky-lirik')
 LRC = re.compile(r'((?:\[\d+:\d+(?:[.:]\d+)?\]\s*)+)(.*)')
 TAG = re.compile(r'\[(\d+):(\d+)(?:[.:](\d+))?\]')
@@ -156,7 +157,7 @@ def pilih(calon, artis, judul, durasi):
 def ambil(url, data=None, **kepala):
     if data is not None:
         data = urllib.parse.urlencode(data).encode()
-    req = urllib.request.Request(url, data, {'User-Agent': 'lirik-notch/0.1', **kepala})
+    req = urllib.request.Request(url, data, {'User-Agent': 'susur/0.1', **kepala})
     with urllib.request.urlopen(req, timeout=8) as r:
         return json.loads(r.read(1 << 22).decode('utf-8', 'replace'))
 

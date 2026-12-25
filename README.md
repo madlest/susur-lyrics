@@ -1,6 +1,6 @@
-# Lirik Notch
+# Susur
 
-Notch lirik berjalan untuk Linux Mint (Cinnamon, X11). Notch muncul saat lagu diputar, menampilkan lirik dan romaji mengikuti lagu, dan hilang saat lagu dijeda. Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Spotify, Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS.
+Lirik berjalan yang menempel di tepi layar, untuk Linux Mint (Cinnamon, X11). Bentuknya notch kecil yang bisa digeser menyusuri tepi ke sisi mana pun. Notch muncul saat lagu diputar, menampilkan lirik dan romaji mengikuti lagu, dan hilang saat lagu dijeda. Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Spotify, Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS.
 
 ## Pasang
 
@@ -9,9 +9,11 @@ sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0
 ./pasang.sh
 ```
 
-`pasang.sh` memasang autostart, entri "Lirik Notch" di menu aplikasi, dan `pykakasi` untuk romaji. Jalankan lagi kalau folder ini dipindah. Butuh Python 3.11 ke atas.
+`pasang.sh` memasang autostart, entri "Susur" di menu aplikasi, dan `pykakasi` untuk romaji. Jalankan lagi kalau folder ini dipindah. Butuh Python 3.11 ke atas.
 
-Untuk menjalankannya langsung: `/usr/bin/python3 lirik-notch.py`
+Dulu namanya Lirik Notch. Pengaturan dan preset dari versi itu dipindahkan sendiri saat Susur pertama dijalankan; jalankan `./pasang.sh` sekali lagi supaya entri menu dan autostart ikut berganti.
+
+Untuk menjalankannya langsung: `/usr/bin/python3 susur.py`
 
 ## Pakai
 
@@ -33,15 +35,15 @@ Klik biasa menembus notch ke jendela di bawahnya. Tahan **Ctrl** dengan kursor d
 
 Pengaturan juga bisa dibuka dari menu aplikasi, termasuk saat notch tidak terlihat. Di sana juga ada saklar sembunyi dan tombol tutup, untuk notch yang terlalu kecil untuk memuat ikonnya.
 
-Notch bisa menempel di sisi atas, bawah, kiri, atau kanan layar, atau bebas. Di atas ia menutupi panel; di sisi lain ia menghindari panel. Ukuran dan posisinya diingat untuk tiap sisi di `~/.config/lirik-notch/sisi.json`. Di kiri dan kanan, ukuran yang lebih pendek dari 60 piksel tidak diingat.
+Notch bisa menempel di sisi atas, bawah, kiri, atau kanan layar, atau bebas. Di atas ia menutupi panel; di sisi lain ia menghindari panel. Ukuran dan posisinya diingat untuk tiap sisi di `~/.config/susur/sisi.json`. Di kiri dan kanan, ukuran yang lebih pendek dari 60 piksel tidak diingat.
 
 Pada notch yang pendek, judul lalu romaji otomatis tidak ditampilkan supaya baris lirik tetap muat.
 
 ## Pengaturan
 
-Semua tersimpan di `~/.config/lirik-notch/config.toml` dan langsung dipakai begitu file disimpan. Nilai yang salah atau tidak ada diganti nilai bawaan. Daftar lengkapnya ada di `SETTINGS` dalam `lirik-notch.py`.
+Semua tersimpan di `~/.config/susur/config.toml` dan langsung dipakai begitu file disimpan. Nilai yang salah atau tidak ada diganti nilai bawaan. Daftar lengkapnya ada di `SETTINGS` dalam `susur.py`.
 
-Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, layanan lirik, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/lirik-notch/presets.json`.
+Jendela pengaturan punya tiga slot preset gaya. Preset menyimpan warna, huruf, ukuran notch, dan pilihan tampilan, tetapi tidak menyimpan posisi, sisi, pin, pemutar, layanan lirik, dan geseran waktu. Ukuran notch hanya dipakai kalau arahnya sama, misalnya preset dari atas tidak mengubah ukuran notch di kanan. Isinya ada di `~/.config/susur/presets.json`.
 
 ## Pemutar
 
@@ -68,6 +70,6 @@ Romaji tampil di bawah baris aktif, atau menggantikan tulisan Jepang kalau "Hany
 ## Hapus
 
 ```
-rm ~/.config/autostart/lirik-notch.desktop ~/.local/share/applications/lirik-notch.desktop
-rm -r ~/.local/share/lirik-notch ~/.config/lirik-notch
+rm ~/.config/autostart/susur.desktop ~/.local/share/applications/susur.desktop
+rm -r ~/.local/share/susur ~/.config/susur
 ```
