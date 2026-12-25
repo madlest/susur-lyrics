@@ -374,7 +374,7 @@ st = dict(status='', name=None, key=None, track=None, artist='', title='', searc
           loading=False, blank=0.0,         # lirik lagu ini belum selesai dicari; sejak kapan judulnya kosong
           shift=0.0,                        # geseran waktu untuk lagu ini saja
           missing='', missing_at=0.0,       # lirik tidak ada: 'none', 'failed' kalau layanannya tidak bisa dihubungi
-          times=[], texts=[], romaji=[], idx=-1, anim=0.0, turn=0)
+          times=[], texts=[], romaji=[], words=[], idx=-1, anim=0.0, turn=0)
 running = {}        # pemutar yang sedang berjalan: {id: nama}
 Track = collections.namedtuple('Track', 'pid artist title album dur url video')
 
@@ -386,8 +386,29 @@ def prop(name, p, iface='org.mpris.MediaPlayer2.Player'):
                 GLib.Variant('(ss)', (iface, p)), '(v)')[0]
 
 
+def word_times(words, text, shift):
+    """Waktu per kata dari Limusic untuk satu baris: [(mulai, selesai, jumlah huruf sampai akhir kata itu)] dalam
+    detik, atau None kalau tidak ada atau tidak cocok dengan teks barisnya."""
+    try:
+        if not words or not text.strip() or ''.join(w['text'] for w in words) != text:
+            return None
+        lead, end = len(text) - len(text.lstrip()), len(text.strip())
+        out, count = [], 0
+        for w in words:
+            a, b = (w['start_ms'] + shift) / 1000, (w['end_ms'] + shift) / 1000
+            if out:     # kata yang tumpang tindih disambung, supaya isiannya tidak melompat
+                a = max(a, out[-1][0])
+                out[-1] = out[-1][0], min(out[-1][1], a), out[-1][2]
+            count += len(w['text'])
+            out.append((a, max(a, b), max(0, min(end, count - lead))))
+        return out
+    except (KeyError, TypeError):
+        return None
+
+
 def limusic_lyrics(artist, title, dur):
-    """Lirik yang disimpan Limusic: (waktu, teks, romaji), atau None kalau belum ada."""
+    """Lirik yang disimpan Limusic: (waktu, teks, romaji, waktu per kata), atau None kalau belum ada.
+    Waktu per kata tiap baris: (untuk teksnya, untuk romajinya), masing-masing dari word_times()."""
     if not os.path.exists(LIMUSIC_DB):
         return None
     db = sqlite3.connect(pathlib.Path(LIMUSIC_DB).as_uri() + '?mode=ro', uri=True, timeout=1)
@@ -423,8 +444,10 @@ def limusic_lyrics(artist, title, dur):
     texts = [x['text'].strip() or '♪' for x in lines]
     roman = [(x.get('romanized') or '').strip() for x in lines]
     shift = data.get('offset_ms') or 0      # koreksi per lagu di Limusic; positif = lebih lambat
+    words = [(word_times(x.get('words'), x['text'], shift),
+              word_times(x.get('romanized_words'), x.get('romanized') or '', shift)) for x in lines]
     return ([(x['time_ms'] + shift) / 1000 for x in lines], texts,
-            ['' if r.lower() == t.lower() else r for r, t in zip(roman, texts)])
+            ['' if r.lower() == t.lower() else r for r, t in zip(roman, texts)], words)
 
 
 def followed(track):
@@ -496,7 +519,7 @@ def fetch(turn, key, track, settle, choice):
                 sumber.romaji(cfg.sources, key, sumber.Lagu(*track[1:5]), shown[1], current, cfg.sudachi)
             roman = make_romaji(shown[1], suku)
             if roman:
-                GLib.idle_add(apply, turn, (shown[0], shown[1], roman))
+                GLib.idle_add(apply, turn, (shown[0], shown[1], roman, *shown[3:]))
 
 
 def make_romaji(texts, suku=None):
@@ -521,7 +544,9 @@ def make_romaji(texts, suku=None):
 
 def apply(turn, got):
     if st['turn'] == turn:
-        st['times'], st['texts'], st['romaji'] = got
+        st['times'], st['texts'], st['romaji'], *words = got
+        st['words'] = words[0] if words else []     # hanya sebagian sumber yang punya
+        win.marks.clear()
         st['missing'] = ''
         song.changed()
     return False
@@ -860,7 +885,7 @@ def update(info, pos, when):
     if new != old:
         key = new and hashlib.md5(f'{new.artist}|{new.title}|{new.dur}'.encode()).hexdigest()
         st.update(key=key, track=new, artist=new.artist if new else '', title=new.title if new else '',
-                  times=[], texts=[], romaji=[], idx=-1, missing='', loading=bool(new),
+                  times=[], texts=[], romaji=[], words=[], idx=-1, missing='', loading=bool(new),
                   # di antara dua lagu dari pemutar yang sama notch tidak perlu hilang dulu
                   searching=bool(new and old and new.pid == old.pid and win.get_visible()))
         if new:
@@ -1015,6 +1040,7 @@ class Notch(Gtk.Window):
         self.now = self.prev = 0.0
         self.moving, self.canvas = False, None
         self.layouts, self.drawn, self.fill = {}, None, 0
+        self.marks = {}         # letak akhir tiap kata di barisnya, lihat progress()
         self.played = 0.0       # terakhir kali ada yang perlu ditampilkan
         self.head, self.head_at = None, 0.0     # judul yang tampil, dan sejak kapan
         self.bars, self.levels = (), []     # visualizer: tinggi batang (piksel), dan kuat tiap pita (0 sampai 1)
@@ -1177,6 +1203,7 @@ class Notch(Gtk.Window):
         if cfg.collapsed:       # pegangannya tidak bisa diatur
             self.arrange = False
         self.layouts.clear()
+        self.marks.clear()
         self.drawn = None
         self.place()
         self.repaint()
@@ -1593,11 +1620,38 @@ class Notch(Gtk.Window):
         up = 0 if cfg.lines % 2 or not cfg.lines else max(0, min(cfg.line_height, space - cfg.size * 1.5) / 2)
         return top, gap, (top + cfg.height - gap) / 2 - up
 
-    def progress(self, k):
-        """Seberapa jauh baris k sudah dinyanyikan, 0 sampai 1."""
+    def only_romaji(self, k):
+        """Baris k tampil sebagai romaji saja, tanpa tulisan aslinya."""
+        return bool(k >= 0 and cfg.romaji and cfg.romaji_only and st['romaji'][k])
+
+    def timed(self, k, roman=False):
+        """Waktu per kata untuk baris k atau romajinya, atau None."""
+        return st['words'][k][roman] if 0 <= k < len(st['words']) else None
+
+    def progress(self, k, roman=None):
+        """Seberapa jauh baris k sudah dinyanyikan, 0 sampai 1 dari lebarnya. roman: untuk romaji di bawahnya."""
         times = st['times']
         if not times:
             return 0.0
+        if roman is None:
+            roman = self.only_romaji(k)
+        if not self.timed(k, roman):      # romaji buatan sendiri tidak punya waktu per kata, jadi ikut tulisan aslinya
+            roman = False
+        words = self.timed(k, roman)
+        if words:
+            if (k, roman) not in self.marks:
+                s = st['romaji' if roman else 'texts'][k]
+                lay = self.layout(s, True, 1.0, 0.8, cfg.font)[0]
+                width = max(1, lay.get_size()[0])
+                self.marks[k, roman] = [lay.index_to_pos(len(s[:n].encode())).x / width for _, _, n in words]
+            done = 0.0
+            for (a, b, _), mark in zip(words, self.marks[k, roman]):
+                if self.cur < a:
+                    break
+                if self.cur < b:
+                    return done + (mark - done) * (self.cur - a) / (b - a)
+                done = mark
+            return done
         a = times[k] if k >= 0 else 0
         b = times[k + 1] if k + 1 < len(times) else a + 4
         # jeda panjang: isian tidak perlu merayap sampai baris berikutnya
@@ -1644,7 +1698,7 @@ class Notch(Gtk.Window):
         return item[3]
 
     def line(self, k):
-        if k >= 0 and cfg.romaji and cfg.romaji_only and st['romaji'][k]:
+        if self.only_romaji(k):
             return st['romaji'][k]
         return st['texts'][k] if k >= 0 else '♪' if self.rows()[0] else '♪ ' + st['title']
 
@@ -1929,10 +1983,11 @@ class Notch(Gtk.Window):
             self.text(cr, s, y, scale, cfg.text_color, alpha * (1 - shift if leaving else 1), prog,
                       lyric=True)
             if leaving:
-                self.text(cr, s, y, scale, cfg.text_color, alpha * shift, 1.0, lyric=True)
+                self.text(cr, s, y, scale, cfg.text_color, alpha * shift, self.progress(k) if self.timed(k) else 1.0, lyric=True)
             if gap and k >= 0 and romaji[k] and d < 1:      # memudar bersama barisnya
+                sung = self.progress(k, True) if off == 0 or off < 0 and self.timed(k) else float(off < 0)
                 self.text(cr, romaji[k], y + (lh + gap) * 0.41 * scale, scale,
-                          cfg.text_color, 1 - d, 1.0 if off < 0 else prog or 0.0, size=0.75, lyric=True)
+                          cfg.text_color, 1 - d, sung, size=0.75, lyric=True)
 
 
 def change(**new):
