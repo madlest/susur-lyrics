@@ -135,6 +135,16 @@ for f, hasil, *isi in (
         (user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int),
         (user32.AllowSetForegroundWindow, wintypes.BOOL, wintypes.DWORD),
         (dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD),
+        (user32.CreateWindowExW, wintypes.HWND, wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+         *[ctypes.c_int] * 4, wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, ctypes.c_void_p),
+        (user32.DestroyWindow, wintypes.BOOL, wintypes.HWND),
+        (user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND),
+        (user32.PostMessageW, wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM),
+        (user32.CreatePopupMenu, wintypes.HMENU),
+        (user32.AppendMenuW, wintypes.BOOL, wintypes.HMENU, wintypes.UINT, ctypes.c_size_t, wintypes.LPCWSTR),
+        (user32.TrackPopupMenuEx, ctypes.c_int, wintypes.HMENU, wintypes.UINT, ctypes.c_int, ctypes.c_int,
+         wintypes.HWND, ctypes.c_void_p),
+        (user32.DestroyMenu, wintypes.BOOL, wintypes.HMENU),
         (dwmapi.DwmSetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD),
         (kernel32.CreateMutexW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR),
         (kernel32.CloseHandle, wintypes.BOOL, wintypes.HANDLE),
@@ -227,6 +237,24 @@ def kepala_gelap(hwnd):
     if hwnd:        # 19: nomor yang dipakai Windows 10 sebelum versi 2004
         dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(ya), 4) and \
             dwmapi.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(ya), 4)
+
+
+# ---------- menu tray ----------
+def menu(isi):
+    """Menu asli Windows di atas kursor. isi: [(tulisan, dicentang) atau None untuk garis pemisah].
+    Hasil: nomor yang dipilih, atau None. Menahan utasnya sampai menunya tertutup."""
+    hwnd = user32.CreateWindowExW(0, 'Static', '', 0, 0, 0, 0, 0, None, None, None, None)
+    m, letak = user32.CreatePopupMenu(), wintypes.POINT()
+    for i, butir in enumerate(isi, 1):
+        user32.AppendMenuW(m, 0x800 if not butir else 8 if butir[1] else 0, i, butir and butir[0])
+    user32.GetCursorPos(ctypes.byref(letak))
+    user32.SetForegroundWindow(hwnd)        # tanpa ini menunya tidak tertutup saat diklik di luarnya
+    # 0x1a0: kembalikan nomornya, tanpa pesan ke jendela, tepi bawah menu di kursor
+    nomor = user32.TrackPopupMenuEx(m, 0x1a0, letak.x, letak.y, hwnd, None)
+    user32.PostMessageW(hwnd, 0, 0, 0)
+    user32.DestroyMenu(m)
+    user32.DestroyWindow(hwnd)
+    return nomor - 1 if nomor else None
 
 
 # ---------- satu notch saja ----------

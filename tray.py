@@ -1,11 +1,11 @@
 """Ikon Susur di tray: jalan ke pengaturan dan tombol keluar, juga saat notch tidak terlihat."""
-import os, sys
+import os, sys, threading
 
 import gi
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, GLib, Gtk
 XApp = None
 if sys.platform == 'win32':
-    import gaya_windows
+    import windows
 else:
     try:        # ikon tray Cinnamon, MATE, dan Xfce di Mint; tanpa itu dipakai ikon tray GTK yang lama
         gi.require_version('XApp', '1.0')
@@ -47,18 +47,30 @@ class Tray:
             self.terlihat = ya
             self.ikon.set_visible(ya)
 
+    def butir(self):
+        """[(tulisan, yang dilakukan)], None untuk garis pemisah."""
+        return [(tr('Pengaturan'), lambda: self.buka(Gtk.get_current_event_time())),
+                (tr('Sembunyikan notch'), None),
+                *([(tr('Periksa pembaruan'), self.periksa)] if self.periksa else []),
+                None, (tr('Keluar dari Susur'), self.keluar)]
+
     def sync(self):
         """Samakan menunya dengan bahasa dan keadaan notch sekarang."""
+        if sys.platform == 'win32':     # dibuat setiap kali dibuka
+            return
         if self.bahasa != bahasa.kode:
             self.bahasa = bahasa.kode
             self.menu = Gtk.Menu()
-            self.saklar = Gtk.CheckMenuItem(label=tr('Sembunyikan notch'))
-            self.saklar.connect('toggled', lambda w: self.busy or self.sembunyikan(w.get_active()))
-            for isi in (self.butir(tr('Pengaturan'), lambda: self.buka(Gtk.get_current_event_time())), self.saklar,
-                        self.periksa and self.butir(tr('Periksa pembaruan'), self.periksa),
-                        Gtk.SeparatorMenuItem(), self.butir(tr('Keluar dari Susur'), self.keluar)):
-                if isi:
-                    self.menu.append(isi)
+            for isi in self.butir():
+                if not isi:
+                    w = Gtk.SeparatorMenuItem()
+                elif isi[1]:
+                    w = Gtk.MenuItem(label=isi[0])
+                    w.connect('activate', lambda _, lakukan=isi[1]: lakukan())
+                else:
+                    w = self.saklar = Gtk.CheckMenuItem(label=isi[0])
+                    w.connect('toggled', lambda w: self.busy or self.sembunyikan(w.get_active()))
+                self.menu.append(w)
             self.menu.show_all()
             if XApp:
                 self.ikon.set_secondary_menu(self.menu)
@@ -66,13 +78,19 @@ class Tray:
         self.saklar.set_active(self.tersembunyi())
         self.busy = False
 
-    @staticmethod
-    def butir(tulisan, lakukan):
-        w = Gtk.MenuItem(label=tulisan)
-        w.connect('activate', lambda _: lakukan())
-        return w
-
     def popup(self, ikon, tombol, waktu):
-        if sys.platform == 'win32':
-            gaya_windows.pasang()
-        self.menu.popup(None, None, Gtk.StatusIcon.position_menu, ikon, tombol, waktu)
+        if sys.platform != 'win32':
+            self.menu.popup(None, None, Gtk.StatusIcon.position_menu, ikon, tombol, waktu)
+        elif not self.busy:
+            self.busy = True
+            threading.Thread(target=self.menu_windows, args=(self.butir(), self.tersembunyi()), daemon=True).start()
+
+    def menu_windows(self, butir, tersembunyi):
+        """Menu GTK terpotong di dekat taskbar, jadi dipakai menu Windows. Di utas sendiri, supaya liriknya tetap jalan."""
+        try:
+            nomor = windows.menu([b and (b[0], not b[1] and tersembunyi) for b in butir])
+            if nomor is not None:
+                lakukan = butir[nomor][1] or (lambda: self.sembunyikan(not tersembunyi))
+                GLib.idle_add(lambda: lakukan() and False)
+        finally:
+            self.busy = False

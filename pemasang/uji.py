@@ -150,19 +150,47 @@ finally:
     if susur:
         time.sleep(2)
         cek('notch hilang setelah pemutar ditutup', not user32.IsWindowVisible(user32.FindWindowW(None, 'susur')))
-        # klik kanan ikon tray, lewat pesan yang dikirim Windows ke GTK; ikonnya sendiri ada di laci taskbar
+        # klik ikon tray, lewat pesan yang dikirim Windows ke GTK; ikonnya sendiri ada di laci taskbar
         ikon = user32.FindWindowW('gtkstatusicon-observer', None)
         cek('ikon tray', ikon)
-        user32.SetCursorPos(700, 600)
-        for pesan in (0x204, 0x205):
-            user32.PostMessageW(ikon, 0x401, 0, pesan)
-        time.sleep(1.5)
-        foto('6-tray')
-        user32.SetCursorPos(300, 400)       # klik di luar menunya
-        user32.mouse_event(2, 0, 0, 0, 0)
-        user32.mouse_event(4, 0, 0, 0, 0)
+
+        def klik_tray(tombol):
+            user32.SetCursorPos(900, 715)
+            for pesan in (tombol, tombol + 1):
+                user32.PostMessageW(ikon, 0x401, 0, pesan)
+            time.sleep(1.5)
+
+        def klik(x, y):
+            user32.SetCursorPos(x, y)
+            time.sleep(0.3)
+            user32.mouse_event(2, 0, 0, 0, 0)
+            user32.mouse_event(4, 0, 0, 0, 0)
+            time.sleep(1.5)
+
+        def menu():
+            m = user32.FindWindowW('#32768', None)
+            return m if m and user32.IsWindowVisible(m) else None
+
+        atur = user32.FindWindowW(None, 'Pengaturan Susur')
+        user32.PostMessageW(atur, 0x10, 0, 0)
         time.sleep(1)
-        foto('7-tray-ditutup')
+        klik_tray(0x204)
+        foto('6-tray')
+        cek('menu tray terbuka', menu())
+        if menu():
+            r = kotak(menu())
+            cek('menu tray di atas taskbar', r.bottom <= 720 and r.bottom - r.top > 60, (r.left, r.top, r.right, r.bottom))
+            klik(300, 400)
+            cek('menu tray tertutup saat diklik di luarnya', not menu())
+            klik_tray(0x204)
+            klik(r.left + 60, r.top + 36)       # baris kedua: sembunyikan notch
+            cek('menu tray menyembunyikan notch', 'collapsed = true' in config.read_text(encoding='utf-8'))
+            klik_tray(0x204)
+            foto('7-tray-tercentang')
+            klik(r.left + 60, r.top + 36)
+            cek('menu tray memunculkan notch', 'collapsed = false' in config.read_text(encoding='utf-8'))
+        klik_tray(0x201)
+        cek('klik kiri tray membuka pengaturan', user32.FindWindowW(None, 'Pengaturan Susur'))
         if susur.poll() is None and nama == 'terpasang':      # tombol keluar: prosesnya harus benar-benar hilang
             subprocess.run([*perintah, '--pengaturan'], timeout=20)
             time.sleep(2)
