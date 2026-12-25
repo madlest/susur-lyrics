@@ -3,7 +3,7 @@ import math, os, re, sys, webbrowser
 
 from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
-import bahasa, gaya, panduan, romaji, sumber, tray
+import bahasa, gaya, mulai, panduan, romaji, sumber, tray
 from bahasa import tr
 WINDOWS = sys.platform == 'win32'
 WAYLAND = not WINDOWS and bool(os.environ.get('WAYLAND_DISPLAY'))      # juga kalau Susur lewat XWayland
@@ -11,6 +11,8 @@ WAYLAND = not WINDOWS and bool(os.environ.get('WAYLAND_DISPLAY'))      # juga ka
 CTRL = not WAYLAND or 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '')
 TANPA_WAYLAND = () if 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '') else ('movable', 'hover_alpha')
 SEMBUNYI = ('visualizer',) if WINDOWS else TANPA_WAYLAND if WAYLAND else ()     # isian yang tidak berlaku di sini
+if not mulai.bisa():
+    SEMBUNYI = *SEMBUNYI, 'autostart'
 if WINDOWS:
     import gaya_windows, windows
 
@@ -42,6 +44,7 @@ ISIAN = dict([
     ('Tampilan', [
         ('language', 'Bahasa', 'pilihan', bahasa.NAMA),
         ('theme', 'Tema jendela pengaturan', 'pilihan', [('auto', 'Otomatis'), ('light', 'Terang'), ('dark', 'Gelap')]),
+        ('autostart', 'Buka otomatis saat masuk ke komputer', 'saklar'),
         ('tray', 'Ikon di tray', 'saklar'),
         ('visualizer', 'Visualizer kecil di belakang lirik', 'saklar'),
         ('hover_alpha', 'Kepekatan saat disentuh kursor', 'geser'),

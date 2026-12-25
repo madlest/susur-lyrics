@@ -106,6 +106,7 @@ A few that people often look for:
 
 - **Lines of lyrics** ("Lyrics" page): from one line to as many as fit.
 - **Title size** and **title panel height** ("Appearance" page): they follow the lyrics font size until you change them.
+- **Start automatically when I sign in** ("Appearance" page): turn it off if you prefer to open Susur yourself. On Windows you can also choose this during setup.
 - **Corner radius** ("Appearance" page): 0 for square corners.
 
 The settings window follows the light or dark theme of your system. To choose one yourself, use "Settings window theme" on the "Appearance" page.

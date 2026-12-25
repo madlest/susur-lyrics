@@ -138,6 +138,23 @@ cek('sambutan tertutup setelah halaman terakhir', not sambutan() and p.poll() is
 p.kill()
 p.wait()
 
+# buka otomatis: diatur seperti Task Manager, dan pilihannya tetap setelah pembaruan
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import mulai
+mulai.POLA = str(pathlib.Path(susur).with_name('Susur.lnk'))
+lnk = pathlib.Path(mulai.ENTRI)
+cek('buka otomatis: bisa diatur', mulai.bisa())
+cek('buka otomatis: nyala setelah dipasang', lnk.exists() and mulai.nyala())
+mulai.atur(False)
+cek('buka otomatis: dimatikan', lnk.exists() and not mulai.nyala())
+lnk.unlink()
+mulai.atur(True)
+cek('buka otomatis: dinyalakan lagi', lnk.exists() and mulai.nyala())
+tujuan = subprocess.run(['powershell', '-NoProfile', '-Command', f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}'); $s.TargetPath + '|' + $s.Arguments"],
+                        capture_output=True, text=True).stdout.strip()
+cek('buka otomatis: menunjuk ke Susur', tujuan.lower() == str(pathlib.Path(susur)).lower() + '|', tujuan)
+mulai.atur(False)
+
 # tombol pasang di halaman Lirik
 config.write_text('language = "en"\nauto_update = false\n', encoding='utf-8')
 p = subprocess.Popen([susur, '--pengaturan'], env=lingkungan)
@@ -187,6 +204,7 @@ cek('Susur terbuka lagi', tunggu(proses, 30), f'{time.time() - mulai:.0f} detik'
 time.sleep(8)
 cek('tetap berjalan, satu saja', len(proses()) == 1, proses())
 cek('tidak diunduh berulang', len(diunduh) == 1, len(diunduh))
+cek('buka otomatis: tetap mati setelah pembaruan', not mulai.nyala())
 cek('pengaturan tetap ada', 'language = "en"' in config.read_text(encoding='utf-8'))
 for pid in proses():        # yang dibuka uji ini, supaya bisa dihapus setelahnya
     subprocess.run(['taskkill', '/F', '/PID', str(pid)], capture_output=True)

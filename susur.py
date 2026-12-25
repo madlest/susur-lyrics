@@ -48,7 +48,7 @@ try:
     from gi.repository import Wnck
 except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
     Wnck = None
-import bahasa, gaya, lagu, pemutar, sumber, tray
+import bahasa, gaya, lagu, mulai, pemutar, sumber, tray
 if WINDOWS:
     import pembaruan, windows
 else:
@@ -2033,6 +2033,9 @@ def open_settings(when=0):
         if k == 'arrange':      # keadaan sesaat, tidak ikut disimpan
             win.set_arrange(v)
             return
+        if k == 'autostart':
+            set_autostart(v)
+            return
         if k == 'size':
             new = set_size(v)
         else:
@@ -2070,7 +2073,7 @@ def open_settings(when=0):
         put_all({k: v for k, v in style.items() if fits or k not in ('size', 'line_height')})
 
     if not settings:
-        settings = Pengaturan(lambda: {**vars(cfg), 'arrange': win.arrange}, put, reset, take_style, use_style,
+        settings = Pengaturan(lambda: {**vars(cfg), 'arrange': win.arrange, 'autostart': mulai.nyala()}, put, reset, take_style, use_style,
                               load_presets(), save_presets, gaya.siap({k: v for k, (v, _) in SETTINGS.items()}), use_ready,
                               list_players,
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
@@ -2133,6 +2136,16 @@ def open_guide(when=0):
     settings.buka('Panduan')
 
 
+def set_autostart(on):
+    """Milik sistem, jadi tidak ikut disimpan di config.toml."""
+    try:
+        mulai.atur(on)
+    except OSError as e:
+        print(tr('Tidak bisa mengatur pembukaan otomatis:'), e, file=sys.stderr)
+    if settings:
+        settings.sync()
+
+
 def addon_installed():
     """Romaji atau pinyin lagu yang sekarang dibuat dengan tambahan yang baru dipasang."""
     if st['track']:
@@ -2150,6 +2163,9 @@ def welcome():
         sambutan = None
 
     def put(k, v):
+        if k == 'autostart':
+            set_autostart(v)
+            return
         change(**{k: v})
         win.save_later({k: v})
 
@@ -2157,7 +2173,7 @@ def welcome():
         open_settings(Gtk.get_current_event_time())
         settings.buka(page)
 
-    sambutan = Sambutan(lambda: vars(cfg), put, go, addons)
+    sambutan = Sambutan(lambda: {**vars(cfg), 'autostart': mulai.nyala()}, put, go, addons)
     sambutan.connect('destroy', closed)
     sambutan.present()
 

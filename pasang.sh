@@ -50,9 +50,12 @@ tulis() {   # tulis FILE KETERANGAN_INGGRIS KETERANGAN PERINTAH BARIS_TAMBAHAN
         "$2" "$3" "$folder/ikon/susur.svg" "$4" "$5" > "$1"
     echo "ditulis: $1"
 }
+# yang sudah dimatikan di pengaturan Susur tetap mati
+mati=
+grep -qs '^Hidden=true' "$HOME/.config/autostart/susur.desktop" && mati=$'\nHidden=true'
 tulis "$HOME/.config/autostart/susur.desktop" 'Appears when a song plays' \
     'Muncul saat lagu diputar' "$python \"$folder/susur.py\"" \
-    'X-GNOME-Autostart-enabled=true'
+    "X-GNOME-Autostart-enabled=$([ -n "$mati" ] && echo false || echo true)$mati"
 tulis "$HOME/.local/share/applications/susur.desktop" 'Synced lyrics on the edge of your screen' \
     'Buka pengaturan notch lirik' "$python \"$folder/susur.py\" --pengaturan" \
     'Categories=AudioVideo;Audio;'

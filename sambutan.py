@@ -1,7 +1,7 @@
 """Jendela sambutan: panduan singkat dan pilihan yang disarankan. Muncul sekali, setelah Susur baru dipasang."""
 from gi.repository import Gdk, Gtk
 
-import bahasa, panduan, pengaturan, romaji, sumber
+import bahasa, mulai, panduan, pengaturan, romaji, sumber
 from bahasa import tr
 from panduan import pilih
 from pengaturan import JUMLAH_BARIS, WINDOWS, berkelas
@@ -164,6 +164,12 @@ class Sambutan(Gtk.Window):
             'Disarankan di awal, supaya notch mudah ditemukan dan diatur walaupun belum ada lagu.',
             'Recommended at first, so that the notch is easy to find and arrange even with no music.'),
             self.saklar(kini['always_show'], lambda ya: self.set_('always_show', ya)))
+        if mulai.bisa():
+            self.kartu(box, tr('Buka otomatis saat masuk ke komputer'), pilih(
+                'Terserah Anda. Kalau dimatikan, buka Susur sendiri dari menu {}.',
+                'It is up to you. If you turn this off, open Susur yourself from the {} menu.').format(
+                    'Start' if WINDOWS else pilih('aplikasi', 'application')),
+                self.saklar(kini['autostart'], lambda ya: self.set_('autostart', ya)))
         self.kartu(box, tr('Jumlah baris lirik'), pilih(
             'Pilih sedikit kalau Anda suka tampilan yang ringkas.', 'Choose fewer lines for a simpler look.'),
             self.daftar(JUMLAH_BARIS, kini['lines'], lambda n: self.set_('lines', int(n))))

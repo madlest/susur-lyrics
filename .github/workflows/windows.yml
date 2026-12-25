@@ -91,6 +91,8 @@ jobs:
           foreach ($f in @((Get-ChildItem "$app\lib\unins*.exe").FullName) + "$app\unins000.exe") { Start-Process $f '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait }
           Start-Sleep 3
           if (Test-Path "$app\susur.exe") { throw 'susur.exe masih ada setelah dihapus' }
+          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\Susur.lnk") { throw 'pintasan startup masih ada setelah dihapus' }
+          if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder' -ErrorAction SilentlyContinue).'Susur.lnk') { throw 'catatan startup masih ada setelah dihapus' }
           Get-ChildItem $app -Recurse -ErrorAction SilentlyContinue
           exit $kode
       - name: Uji centang tambahan di pemasang

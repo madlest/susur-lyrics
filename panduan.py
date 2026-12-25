@@ -14,10 +14,6 @@ def pilih(id_, en):
     return id_ if bahasa.kode == 'id' else en
 
 
-def pilih_windows(teks):
-    return teks if WINDOWS else '.'
-
-
 def alamat():
     """Panduan lengkap di GitHub."""
     return LENGKAP + pilih('.id.md', '.md')
@@ -130,8 +126,8 @@ def bab(ctrl=True):
                   'the services that are on. Services you turn off are never contacted.')]),
         (pilih('Menyembunyikan, menutup, dan membuka lagi', 'Hiding, quitting, and opening again'), [
             pilih(f'"Sembunyikan notch" di menu ikon Susur menyisakan pegangan kecil di tepi layar. "Keluar dari Susur" '
-                  f'menghentikannya sepenuhnya; buka lagi dari {menu}. Susur juga terbuka sendiri setiap Anda masuk ke komputer' +
-                  pilih_windows(', kecuali kalau itu dimatikan saat memasang.'),
+                  f'menghentikannya sepenuhnya; buka lagi dari {menu}. Susur juga terbuka sendiri setiap Anda masuk ke komputer, '
+                  f'kecuali kalau "Buka otomatis saat masuk ke komputer" dimatikan di halaman "Tampilan".',
                   f'"Hide notch" in the Susur icon\'s menu leaves a small handle at the edge of the screen. "Quit Susur entirely" stops it '
-                  f'completely; open it again from {menu}. Susur also starts by itself when you sign in' +
-                  pilih_windows(', unless you turned that off during setup.'))])]
+                  f'completely; open it again from {menu}. Susur also starts by itself when you sign in, '
+                  f'unless you turn off "Start automatically when I sign in" on the "Appearance" page.')])]

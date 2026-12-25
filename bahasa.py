@@ -38,6 +38,8 @@ INGGRIS = {
     'Romanisasi (romaji, pinyin)': 'Romanization (romaji, pinyin)',
     'Hanya romanisasi, tanpa tulisan asli': 'Romanization only, no original text',
     'Pakai Sudachi untuk romaji': 'Use Sudachi for romaji',
+    'Buka otomatis saat masuk ke komputer': 'Start automatically when I sign in',
+    'Tidak bisa mengatur pembukaan otomatis:': 'Could not change automatic startup:',
     'Tambahan: {}': 'Add-on: {}',
     'Romaji untuk lagu Jepang dan pinyin untuk lagu Mandarin. Unduhannya sekitar 5 MB.':
         'Romaji for Japanese songs and pinyin for Mandarin songs. The download is about 5 MB.',

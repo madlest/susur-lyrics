@@ -106,6 +106,7 @@ Beberapa yang sering dicari:
 
 - **Jumlah baris lirik** (halaman "Lirik"): dari satu baris sampai sebanyak yang muat.
 - **Ukuran huruf judul** dan **tinggi panel judul** (halaman "Tampilan"): mengikuti ukuran huruf lirik sampai Anda mengubahnya.
+- **Buka otomatis saat masuk ke komputer** (halaman "Tampilan"): matikan kalau Anda ingin membuka Susur sendiri. Di Windows ini juga bisa dipilih saat memasang.
 - **Kelengkungan sudut** (halaman "Tampilan"): 0 untuk sudut siku.
 
 Jendela pengaturan mengikuti tema terang atau gelap di sistem. Untuk memilih sendiri, pakai "Tema jendela pengaturan" di halaman "Tampilan".

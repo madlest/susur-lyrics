@@ -46,6 +46,15 @@ Source: "..\build\licenses\*"; DestDir: "{app}\licenses"; Flags: recursesubdirs 
 [Icons]
 Name: "{userprograms}\Susur"; Filename: "{app}\susur.exe"; Parameters: "--pengaturan"; Comment: "Synced lyrics on the edge of your screen"
 Name: "{userstartup}\Susur"; Filename: "{app}\susur.exe"; Tasks: autostart
+; disalin mulai.py ke folder Startup kalau pengguna menyalakannya nanti di pengaturan
+Name: "{app}\Susur"; Filename: "{app}\susur.exe"
+
+[UninstallDelete]
+Type: files; Name: "{userstartup}\Susur.lnk"
+
+[Registry]
+; pilihan nyala atau mati dari mulai.py atau Task Manager; hanya dihapus saat Susur dihapus, tidak ditulis di sini
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"; ValueType: none; ValueName: "Susur.lnk"; Flags: uninsdeletevalue dontcreatekey
 
 [Run]
 Filename: "{tmp}\romaji.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"; StatusMsg: "Installing Susur romaji..."; Check: SudahDiunduh(0)

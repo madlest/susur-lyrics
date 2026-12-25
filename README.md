@@ -49,7 +49,7 @@ sudo apt update
 sudo apt install susur susur-romaji
 ```
 
-Then open "Susur" from the application menu. From your next login it starts by itself.
+Then open "Susur" from the application menu. From your next login it starts by itself; you can turn that off in the welcome window or in the settings.
 
 **Windows:** download `susur-…-setup.exe` from the [releases page](https://github.com/madlest/susur-lyrics/releases). You can tick the romaji add-ons during setup. The installer isn't signed yet, so Windows may warn you.
 

@@ -49,7 +49,7 @@ sudo apt update
 sudo apt install susur susur-romaji
 ```
 
-Lalu buka "Susur" dari menu aplikasi. Mulai login berikutnya, Susur terbuka sendiri.
+Lalu buka "Susur" dari menu aplikasi. Mulai login berikutnya, Susur terbuka sendiri; ini bisa dimatikan di jendela sambutan atau di pengaturan.
 
 **Windows:** unduh `susur-…-setup.exe` dari [halaman rilis](https://github.com/madlest/susur-lyrics/releases). Tambahan untuk romaji bisa dicentang saat memasang. Pemasangnya belum bertanda tangan digital, jadi Windows mungkin memperingatkan.
 
