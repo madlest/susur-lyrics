@@ -85,6 +85,7 @@ CATATAN = {     # menurut judul bagian atau nama isian
     'lines': 'Baris lainnya disembunyikan. Ukuran notch tidak ikut berubah.',
     'sudachi': 'Sudachi membaca kanji dengan lebih tepat. Kalau dimatikan, romaji dibuat oleh paket Susur romaji; '
                'tanpa paket itu, lirik Jepang tampil tanpa romaji.',
+    'no_lyrics': 'Tidak berlaku sekarang, karena "Selalu tampil, juga saat tidak ada lagu" menyala di halaman "Posisi dan ukuran".',
     'visualizer': 'Batangnya mengikuti semua suara yang keluar dari komputer ini, dengan warna lirik yang sudah '
                   'dinyanyikan. Suaranya tidak disimpan dan tidak dikirim ke mana pun.',
     'arrange': 'Cara cepat: arahkan kursor ke notch, lalu tahan tombol Ctrl. Bingkai dan tombolnya baru terlihat saat itu. '
@@ -789,6 +790,9 @@ class Pengaturan(Gtk.Window):
                             w.set_no_show_all(isi[0] in sembunyi)
                         if isi[0] == 'sudachi':
                             self.soal_sudachi = bagiannya
+                        elif isi[0] == 'no_lyrics':     # hanya tampil selama tidak berlaku, lihat sync()
+                            self.tak_berlaku = bagiannya[1]
+                            self.tak_berlaku.set_no_show_all(True)
                     if judul == 'Pembaruan':
                         self.kartu_pembaruan(box)
                     if judul in CATATAN:
@@ -1014,6 +1018,7 @@ class Pengaturan(Gtk.Window):
         for nama in ('title_size', 'title_height', 'title_font', 'title_align'):
             self.alat[nama].set_sensitive(kini['title'])
         self.alat['no_lyrics'].set_sensitive(not kini['always_show'])     # tetap tampil juga tanpa lirik
+        self.tak_berlaku.set_visible(kini['always_show'])
         # di sisi yang menempel, hanya letak di sepanjang sisi itu yang bisa diatur
         self.alat['x'].set_sensitive(kini['edge'] not in ('left', 'right'))
         self.alat['y'].set_sensitive(kini['edge'] in ('left', 'right', 'free'))

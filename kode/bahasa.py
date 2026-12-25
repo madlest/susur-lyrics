@@ -38,6 +38,8 @@ INGGRIS = {
     'Romanisasi (romaji, pinyin)': 'Romanization (romaji, pinyin)',
     'Hanya romanisasi, tanpa tulisan asli': 'Romanization only, no original text',
     'Pakai Sudachi untuk romaji': 'Use Sudachi for romaji',
+    'Tidak berlaku sekarang, karena "Selalu tampil, juga saat tidak ada lagu" menyala di halaman "Posisi dan ukuran".':
+        'Has no effect right now, because "Always visible, even with no music" is on under "Position and size".',
     'Buka otomatis saat masuk ke komputer': 'Start automatically when I sign in',
     'Tidak bisa mengatur pembukaan otomatis:': 'Could not change automatic startup:',
     'Tambahan: {}': 'Add-on: {}',
