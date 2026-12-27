@@ -1,6 +1,7 @@
-"""Pemutar tiruan untuk uji di Windows: melapor ke SMTC seperti pemutar musik sungguhan."""
-import ctypes, datetime, time
-ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Uji.Pemutar')
+"""Pemutar tiruan untuk uji di Windows: melapor ke SMTC seperti pemutar musik sungguhan. Argumen: nama pemutar, judul lagu."""
+import ctypes, datetime, sys, time
+nama, judul = sys.argv[1:] or ('Uji.Pemutar', 'Uji')
+ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(nama)
 from winrt.windows.media import MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControlsTimelineProperties
 from winrt.windows.media.playback import MediaPlayer
 
@@ -19,7 +20,7 @@ def tombol(_, e):
 s.add_button_pressed(tombol)
 u = s.display_updater
 u.type = MediaPlaybackType.MUSIC
-u.music_properties.title, u.music_properties.artist = 'Uji', 'Tes'
+u.music_properties.title, u.music_properties.artist = judul, 'Tes'
 u.update()
 s.playback_status = MediaPlaybackStatus.PLAYING
 awal = time.time()

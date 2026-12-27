@@ -363,6 +363,23 @@ finally:
             n = kotak(notch)
             klik(n.right - 26, n.top + 15)      # ikon centang
             cek('ikon centang mengakhiri mode atur', not user32.IsWindowVisible(notch))
+            # kunci pemutar: judul dari pemutar kedua baru ditanyakan ke server lirik setelah kuncinya dilepas
+            dua = [subprocess.Popen([sys.executable, 'uji/uji_pemutar.py'], stdout=subprocess.DEVNULL, stderr=log)]
+            time.sleep(5)
+            klik_tray(0x204)
+            klik(r.left + 60, r.top + 124)      # baris keenam: kunci ke pemutar yang sekarang
+            dua.append(subprocess.Popen([sys.executable, 'uji/uji_pemutar.py', 'Kedua.Musik', 'Lagukedua'],
+                                        stdout=subprocess.DEVNULL, stderr=log))
+            time.sleep(6)
+            cek('kunci pemutar: tidak berpindah', not any('Lagukedua' in p for p in Lrclib.diminta), Lrclib.diminta)
+            klik_tray(0x204)
+            foto('7-terkunci')
+            klik(r.left + 60, r.top + 124)
+            time.sleep(5)
+            cek('kunci pemutar dilepas: berpindah', any('Lagukedua' in p for p in Lrclib.diminta), Lrclib.diminta)
+            for p in dua:
+                p.kill()
+            time.sleep(2)
         klik_tray(0x201)
         cek('klik kiri tray membuka pengaturan', user32.FindWindowW(None, 'Pengaturan Susur'))
         if susur.poll() is None and nama == 'terpasang':      # tombol keluar: prosesnya harus benar-benar hilang
