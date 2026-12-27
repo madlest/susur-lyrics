@@ -119,6 +119,8 @@ The "Style presets" page has ready-made styles and three slots for your own. The
 
 The notch follows the player that started last. You can turn each player off in the settings. Other apps are added to the list the first time they play a song.
 
+**To keep the lyrics from switching** when another app plays something, check "Lock to …" in the tray menu or on the "Players to follow" page. While locked, other players are ignored, even when the song is paused. The lock is released when the player is closed or Susur restarts. Tabs in the same browser can't be told apart, so play your music in a music app or a separate browser.
+
 Tested: Limusic, Rhythmbox, VLC, Celluloid, and Brave. Not yet: Spotify and Firefox.
 
 **Browsers** are off by default, because the titles you play are sent to the lyrics services. While a browser is off, Susur doesn't read what it is playing.

@@ -124,6 +124,13 @@ INGGRIS = {
     'Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik yang menyala.':
         'Other apps appear here after they play a song, if they report to the system media controls. '
         'Browsers are off by default, because the titles you play are sent to the lyrics services that are on.',
+    'Kunci pemutar': 'Player lock',
+    'Kunci ke {}': 'Lock to {}',
+    'Kunci ke pemutar': 'Lock to player',
+    'Selama dikunci, lirik tidak berpindah ke pemutar lain, juga saat lagunya dijeda. Kuncinya lepas sendiri '
+    'kalau pemutarnya ditutup atau Susur dibuka ulang. Tab di browser yang sama dihitung satu pemutar.':
+        'While locked, the lyrics do not switch to another player, even when the song is paused. The lock is released when '
+        'the player is closed or Susur restarts. Tabs in the same browser count as one player.',
     'Layanan lirik': 'Lyrics services',
     'Ditanya dari atas kalau lirik tidak ada di Limusic atau di file .lrc. Judul, artis, '
     'album, dan durasi lagu dikirim ke layanan yang menyala. Liriknya milik pihak ketiga, bukan '

@@ -96,6 +96,15 @@ def bab(ctrl=True):
                   'them. Your choice is remembered for that song only.'),
             pilih('Kalau semua lagu telat, ubah "Geser waktu lirik" di halaman "Lirik".',
                   'If every song is late, change "Lyrics time offset" on the "Lyrics" page.')]),
+        (pilih('Lirik berpindah ke aplikasi lain', 'Lyrics jump to another app'), [
+            pilih('Notch mengikuti pemutar yang terakhir mulai. Supaya tidak berpindah, klik kanan ikon Susur di dekat jam lalu '
+                  'centang "Kunci ke" dengan nama pemutarnya. Kuncinya lepas sendiri kalau pemutar itu ditutup.',
+                  'The notch follows the player that started last. To keep it from switching, right-click the Susur icon near the '
+                  'clock and check "Lock to" with the name of the player. The lock is released when that player is closed.'),
+            pilih('Kunci ini tidak membedakan tab di browser yang sama. Kalau sering membuka video lain, putar musiknya di '
+                  'aplikasi musik atau di browser terpisah.',
+                  'The lock cannot tell tabs in the same browser apart. If you often open other videos, play your music in a '
+                  'music app or in a separate browser.')]),
         (pilih('YouTube dan musik di browser', 'YouTube and music in a browser'), [
             pilih('Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik. Untuk memakainya, putar satu '
                   'lagu di browser, lalu nyalakan browsernya di halaman "Pemutar yang diikuti".',

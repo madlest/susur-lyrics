@@ -72,6 +72,9 @@ ISIAN = dict([
         ('width', 'Lebar', 'angka', 120, 10000, 5, 0),
         ('height', 'Tinggi', 'angka', 20, 10000, 1, 0),
     ]),
+    ('Kunci pemutar', [
+        ('lock', 'Kunci ke pemutar', 'saklar'),     # tulisannya diganti dengan nama pemutarnya
+    ]),
     ('Lirik per kata', [
         ('word_timing', 'Utamakan lirik per kata', 'saklar'),
     ]),
@@ -96,6 +99,8 @@ CATATAN = {     # menurut judul bagian atau nama isian
                'Saklar ini menyalakannya tanpa Ctrl, sampai ikon centang di notch diklik.' if CTRL else
                'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran '
                'huruf. Kalau sudah selesai, klik ikon centang di notch.',
+    'Kunci pemutar': 'Selama dikunci, lirik tidak berpindah ke pemutar lain, juga saat lagunya dijeda. Kuncinya lepas sendiri '
+                     'kalau pemutarnya ditutup atau Susur dibuka ulang. Tab di browser yang sama dihitung satu pemutar.',
     'Lirik per kata': 'Warnanya mengikuti tiap kata yang dinyanyikan, bukan rata sepanjang baris. LyricsPlus ditanya lebih '
                       'dulu, di mana pun urutannya, dan hanya kalau ia menyala. Tidak semua lagu punya waktu per kata.',
     'Folder lirik': 'Beri nama filenya "Artis - Judul.lrc". Folder ini dicari sebelum layanan di internet, dan '
@@ -111,7 +116,7 @@ HALAMAN = [
     ('Preset gaya', 'starred-symbolic', ['Gaya siap pakai', 'Preset Anda']),
     ('Warna', 'applications-graphics-symbolic', ['Warna']),
     ('Posisi dan ukuran', 'view-fullscreen-symbolic', ['Posisi dan ukuran']),
-    ('Pemutar yang diikuti', 'media-playback-start-symbolic', ['Pemutar yang diikuti']),
+    ('Pemutar yang diikuti', 'media-playback-start-symbolic', ['Pemutar yang diikuti', 'Kunci pemutar']),
     ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik', 'Lirik per kata', 'Tambah server lirik', 'Folder lirik']),
 ]
 HALAMAN_PANDUAN = ('Panduan', 'help-browser-symbolic', ['Panduan'])
@@ -901,7 +906,11 @@ class Pengaturan(Gtk.Window):
         """Satu isian: tulisannya di kiri, alatnya di kanan."""
         tulisan = tr(tulisan)
         kartu = berkelas(Gtk.Box(spacing=24), 'kartu')
-        kartu.pack_start(Gtk.Label(label=tulisan, xalign=0), True, True, 0)
+        label = Gtk.Label(label=tulisan, xalign=0)
+        kartu.pack_start(label, True, True, 0)
+        if nama == 'lock':
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            self.isi['lock_player'] = lambda n: label.set_text(tr('Kunci ke {}').format(n) if n else tulisan)
         w = self.buat(nama, tulisan, jenis, *batas)
         w.set_valign(Gtk.Align.CENTER)
         if jenis in ('angka', 'otomatis', 'pilihan', 'geser'):      # roda mouse menggulir halaman, bukan mengubah isian
@@ -1018,6 +1027,7 @@ class Pengaturan(Gtk.Window):
                 windows.kepala_gelap(windows.jendela(self.get_title()))
             else:
                 tema_linux(self.tema)
+        self.alat['lock'].set_sensitive(bool(kini['lock_player']))
         self.alat['romaji_only'].set_sensitive(kini['romaji'])
         self.alat['sudachi'].set_sensitive(kini['romaji'])
         self.alat['word_timing'].set_sensitive('lyricsplus' in kini['sources'])

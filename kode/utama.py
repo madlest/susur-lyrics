@@ -372,6 +372,7 @@ LIMUSIC_DB = os.path.join(os.environ.get('APPDATA', '') if WINDOWS else os.path.
                           'com.limusic.desktop', 'limusic.sqlite')
 ROMAJI = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'romaji.py')
 st = dict(status='', name=None, key=None, track=None, artist='', title='', searching=False,
+          player=None, lock=None,           # pemutar yang sedang tampil; yang dikunci. Hanya diubah di utas utama
           loading=False, blank=0.0,         # lirik lagu ini belum selesai dicari; sejak kapan judulnya kosong
           shift=0.0,                        # geseran waktu untuk lagu ini saja
           missing='', missing_at=0.0,       # lirik tidak ada: 'none', 'failed' kalau layanannya tidak bisa dihubungi
@@ -725,6 +726,7 @@ def scout():
     """Utas terpisah: mencari pemutar yang harus diikuti, yaitu yang terakhir mulai memutar.
     Pemutar yang macet hanya menahan utas ini, bukan pembacaan posisi di watch()."""
     names, status, start, stop = {}, {}, {}, {}
+    lost = 0.0          # sejak kapan pemutar yang dikunci tidak terlihat
     while True:
         try:
             found = list(windows.pemutar) if WINDOWS else [
@@ -760,11 +762,51 @@ def scout():
             elif old == 'Playing' != new:
                 stop[n] = now
             status[n] = new
-        st['name'] = pick(st['name'], status, start, stop)
+        lock = st['lock']
+        mine = lock and locked(lock, status)
+        if not lock or mine:
+            lost = 0.0
+            if mine != lock:
+                GLib.idle_add(set_lock, mine, lock)
+        elif not enabled(player_id(lock), cfg.players) or lost and time.monotonic() - lost > RELEASE:
+            GLib.idle_add(set_lock, None, lock)
+            lock, lost = None, 0.0
+        else:
+            lost = lost or time.monotonic()
+        st['name'] = mine if lock else pick(st['name'], status, start, stop)
         now_running = {player_id(n): names.get(n, player_id(n)) for n in found}
         if now_running != running:
             GLib.idle_add(players_changed, now_running)
         time.sleep(0.4)
+
+
+RELEASE = 5     # pemutar yang dikunci dianggap ditutup setelah hilang selama ini (detik); browser bisa hilang di antara dua lagu
+
+
+def locked(lock, status):
+    """Pemutar yang dikunci di antara yang diikuti, atau None. Namanya bisa berganti setelah dibuka ulang."""
+    return lock if lock in status else next((n for n in status if player_id(n) == player_id(lock)), None)
+
+
+def set_lock(name, old=None):
+    """Hanya ikuti pemutar ini; None: lepas. old: hanya kalau yang dikunci masih ini."""
+    if (old is None or st['lock'] == old) and st['lock'] != name:
+        st['lock'] = name
+        lock_changed()
+    return False
+
+
+def lock_changed():
+    icon.sync()
+    if settings:
+        settings.sync()
+
+
+def lock_target():
+    """(pemutar yang dikunci atau bisa dikunci, namanya untuk ditampilkan), atau (None, '')."""
+    name = st['lock'] or st['player']
+    pid = name and player_id(name)
+    return name, running.get(pid) or pemutar.ingat.get(pid, (pid,))[0] if name else ''
 
 
 def pick(cur, status, start, stop):
@@ -851,6 +893,9 @@ def start_fetch(settle):
 def update(info, pos, when):
     old = st['track']
     status = info[1] if info else ''
+    if st['player'] != (info and info[0]):
+        st['player'] = info and info[0]
+        lock_changed()
     new = read_track(info[0], info[2]) if info else None
     if new and not new.title:       # belum ada lagu, misalnya sedang dimuat
         st['blank'] = st['blank'] or time.monotonic()
@@ -2021,8 +2066,7 @@ def players_changed(new):
     running.clear()
     running.update(new)
     pemutar.catat(new)
-    if settings:
-        settings.sync()
+    lock_changed()      # nama pemutarnya baru diketahui
     return False
 
 
@@ -2122,6 +2166,9 @@ def open_settings(when=0):
         if k == 'arrange':      # keadaan sesaat, tidak ikut disimpan
             win.set_arrange(v)
             return
+        if k == 'lock':
+            set_lock(lock_target()[0] if v else None)
+            return
         if k == 'autostart':
             set_autostart(v)
             return
@@ -2162,7 +2209,8 @@ def open_settings(when=0):
         put_all({k: v for k, v in style.items() if fits or k not in ('size', 'line_height')})
 
     if not settings:
-        settings = Pengaturan(lambda: {**vars(cfg), 'arrange': win.arrange, 'autostart': mulai.nyala()}, put, reset, take_style, use_style,
+        settings = Pengaturan(lambda: {**vars(cfg), 'arrange': win.arrange, 'autostart': mulai.nyala(),
+                                       'lock': bool(st['lock']), 'lock_player': lock_target()[1]}, put, reset, take_style, use_style,
                               load_presets(), save_presets, gaya.siap({k: v for k, (v, _) in SETTINGS.items()}), use_ready,
                               list_players,
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
@@ -2269,6 +2317,7 @@ def welcome():
 
 icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, open_song,
                  lambda: win.arrange, win.set_arrange, open_guide,
+                 lambda: (*lock_target(), bool(st['lock'])), set_lock,
                  check_update if DIPERBARUI else None)
 icon.tampil(cfg.tray)
 if WINDOWS:     # folder yang belum ada tidak bisa dipantau di sana

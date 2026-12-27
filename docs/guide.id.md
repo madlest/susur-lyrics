@@ -119,6 +119,8 @@ Halaman "Preset gaya" berisi gaya siap pakai dan tiga slot untuk gaya Anda sendi
 
 Notch mengikuti pemutar yang terakhir mulai. Tiap pemutar bisa dimatikan di pengaturan. Aplikasi lain masuk ke daftar saat pertama kali memutar lagu.
 
+**Supaya liriknya tidak berpindah** saat aplikasi lain memutar sesuatu, centang "Kunci ke …" di menu tray atau di halaman "Pemutar yang diikuti". Selama dikunci, pemutar lain diabaikan, juga saat lagunya dijeda. Kuncinya lepas sendiri kalau pemutarnya ditutup atau Susur dibuka ulang. Tab di browser yang sama tidak bisa dibedakan, jadi putar musiknya di aplikasi musik atau browser terpisah.
+
 Sudah diuji: Limusic, Rhythmbox, VLC, Celluloid, dan Brave. Belum: Spotify dan Firefox.
 
 **Browser** mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik. Selama mati, Susur tidak membaca apa yang diputar browser.

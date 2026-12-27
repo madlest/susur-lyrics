@@ -26,13 +26,15 @@ GAMBAR = os.path.join(getattr(sys, '_MEIPASS', ''), 'susur.png')      # dibuat p
 
 
 class Tray:
-    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, diatur, atur, panduan, periksa=None):
+    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, diatur, atur, panduan, terkunci, kunci, periksa=None):
         """buka(waktu): jendela pengaturan. tersembunyi() dan sembunyikan(ya): notch.
         salah(waktu): halaman untuk lirik yang salah. diatur() dan atur(ya): mode atur tanpa Ctrl.
+        terkunci(): (pemutar, namanya, dikunci). kunci(pemutar): hanya ikuti pemutar itu, None untuk melepasnya.
         panduan(waktu): halaman panduan. periksa(): cari pembaruan, kalau Susur bisa memperbarui dirinya."""
         self.buka, self.tersembunyi, self.sembunyikan = buka, tersembunyi, sembunyikan
         self.keluar, self.salah, self.periksa = keluar, salah, periksa
         self.diatur, self.atur, self.panduan = diatur, atur, panduan
+        self.terkunci, self.kunci = terkunci, kunci
         self.bahasa, self.busy = None, False
         self.terlihat = None
         if XApp:
@@ -55,12 +57,15 @@ class Tray:
             self.ikon.set_visible(ya)
 
     def butir(self):
-        """[(tulisan, yang dilakukan, keadaan)], None untuk garis pemisah.
+        """[(tulisan, yang dilakukan, keadaan)], None untuk garis pemisah. Tanpa yang dilakukan: tidak bisa dipilih.
         keadaan(): untuk yang bisa dicentang; yang dilakukan lalu menerima keadaan barunya."""
+        pemutar, nama, dikunci = self.terkunci()
         return [(tr('Pengaturan'), lambda: self.buka(Gtk.get_current_event_time()), None),
                 (tr('Lirik salah?'), lambda: self.salah(Gtk.get_current_event_time()), None),
                 (tr('Sembunyikan notch'), self.sembunyikan, self.tersembunyi),
                 (tr('Atur posisi notch'), self.atur, self.diatur),
+                (tr('Kunci ke {}').format(nama) if pemutar else tr('Kunci ke pemutar'),
+                 pemutar and (lambda ya: self.kunci(pemutar if ya else None)), lambda: dikunci),
                 *([(tr('Periksa pembaruan'), self.periksa, None)] if self.periksa else []),
                 (tr('Panduan'), lambda: self.panduan(Gtk.get_current_event_time()), None),
                 None, (tr('Keluar dari Susur'), self.keluar, None)]
@@ -72,7 +77,7 @@ class Tray:
         if self.bahasa != bahasa.kode:
             self.bahasa = bahasa.kode
             self.menu, self.saklar = Gtk.Menu(), []
-            for isi in self.butir():
+            for i, isi in enumerate(self.butir()):
                 if not isi:
                     w = Gtk.SeparatorMenuItem()
                 elif not isi[2]:
@@ -80,14 +85,17 @@ class Tray:
                     w.connect('activate', lambda _, lakukan=isi[1]: lakukan())
                 else:
                     w = Gtk.CheckMenuItem(label=isi[0])
-                    w.connect('toggled', lambda w, lakukan=isi[1]: self.busy or lakukan(w.get_active()))
-                    self.saklar.append((w, isi[2]))
+                    w.connect('toggled', lambda w, i=i: self.busy or self.kini[i][1](w.get_active()))
+                    self.saklar.append((w, i))
                 self.menu.append(w)
             self.menu.show_all()
             if XApp:
                 self.ikon.set_secondary_menu(self.menu)
-        self.busy = True
-        for w, keadaan in self.saklar:
+        self.busy, self.kini = True, self.butir()
+        for w, i in self.saklar:        # tulisannya bisa berubah, misalnya nama pemutar
+            tulisan, lakukan, keadaan = self.kini[i]
+            w.set_label(tulisan)
+            w.set_sensitive(bool(lakukan))
             w.set_active(keadaan())
         self.busy = False
 
@@ -103,7 +111,7 @@ class Tray:
     def menu_windows(self, butir, nyala):
         """Menu GTK terpotong di dekat taskbar, jadi dipakai menu Windows. Di utas sendiri, supaya liriknya tetap jalan."""
         try:
-            nomor = windows.menu([b and (b[0], n) for b, n in zip(butir, nyala)])
+            nomor = windows.menu([b and (b[0], n, bool(b[1])) for b, n in zip(butir, nyala)])
             if nomor is not None:
                 _, lakukan, keadaan = butir[nomor]
                 GLib.idle_add(lambda: (lakukan(not nyala[nomor]) if keadaan else lakukan()) and False)

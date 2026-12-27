@@ -272,12 +272,13 @@ def kepala_gelap(hwnd):
 
 # ---------- menu tray ----------
 def menu(isi):
-    """Menu asli Windows di atas kursor. isi: [(tulisan, dicentang) atau None untuk garis pemisah].
+    """Menu asli Windows di atas kursor. isi: [(tulisan, dicentang, bisa dipilih) atau None untuk garis pemisah].
     Hasil: nomor yang dipilih, atau None. Menahan utasnya sampai menunya tertutup."""
     hwnd = user32.CreateWindowExW(0, 'Static', '', 0, 0, 0, 0, 0, None, None, None, None)
     m, letak = user32.CreatePopupMenu(), wintypes.POINT()
     for i, butir in enumerate(isi, 1):
-        user32.AppendMenuW(m, 0x800 if not butir else 8 if butir[1] else 0, i, butir and butir[0])
+        user32.AppendMenuW(m, 0x800 if not butir else 8 * butir[1] | (not butir[2]), i,
+                           butir and butir[0].replace('&', '&&'))
     user32.GetCursorPos(ctypes.byref(letak))
     user32.SetForegroundWindow(hwnd)        # tanpa ini menunya tidak tertutup saat diklik di luarnya
     # 0x1a0: kembalikan nomornya, tanpa pesan ke jendela, tepi bawah menu di kursor
