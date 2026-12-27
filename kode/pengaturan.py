@@ -11,6 +11,8 @@ WAYLAND = not WINDOWS and bool(os.environ.get('WAYLAND_DISPLAY'))      # juga ka
 CTRL = not WAYLAND or 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '')
 TANPA_WAYLAND = () if 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '') else ('movable', 'hover_alpha')
 SEMBUNYI = ('visualizer',) if WINDOWS else TANPA_WAYLAND if WAYLAND else ()     # isian yang tidak berlaku di sini
+if WAYLAND and type(Gdk.Display.get_default()).__name__ != 'GdkWaylandDisplay':     # lewat XWayland
+    SEMBUNYI = *SEMBUNYI, 'hide_fullscreen'
 if not mulai.bisa():
     SEMBUNYI = *SEMBUNYI, 'autostart'
 if WINDOWS:
@@ -64,6 +66,7 @@ ISIAN = dict([
         ('edge', 'Menempel di', 'pilihan', [('top', 'Atas'), ('bottom', 'Bawah'), ('left', 'Kiri'),
                                             ('right', 'Kanan'), ('free', 'Bebas')]),
         ('collapsed', 'Sembunyikan notch', 'saklar'),
+        ('hide_fullscreen', 'Sembunyikan saat layar penuh', 'saklar'),
         ('pinned', 'Selalu paling atas', 'saklar'),
         ('always_show', 'Selalu tampil, juga saat tidak ada lagu', 'saklar'),
         ('movable', 'Bisa digeser (Ctrl + tarik)', 'saklar'),
@@ -94,6 +97,8 @@ CATATAN = {     # menurut judul bagian atau nama isian
     'no_lyrics': 'Tidak berlaku sekarang, karena "Selalu tampil, juga saat tidak ada lagu" menyala di halaman "Posisi dan ukuran".',
     'visualizer': 'Batangnya mengikuti semua suara yang keluar dari komputer ini, dengan warna lirik yang sudah '
                   'dinyanyikan. Suaranya tidak disimpan dan tidak dikirim ke mana pun.',
+    'hide_fullscreen': 'Notch menghilang selama ada aplikasi layar penuh di layar yang sama, misalnya film atau game, lalu '
+                       'muncul lagi sendiri.',
     'arrange': 'Cara cepat: arahkan kursor ke notch, lalu tahan tombol Ctrl. Bingkai dan tombolnya baru terlihat saat itu. '
                'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran huruf. '
                'Saklar ini menyalakannya tanpa Ctrl, sampai ikon centang di notch diklik.' if CTRL else
@@ -859,7 +864,7 @@ class Pengaturan(Gtk.Window):
 
     def isi_panduan(self, box):
         """Panduan per topik; yang pertama terbuka."""
-        for i, (judul, isi) in enumerate(panduan.bab(CTRL)):
+        for i, (judul, isi) in enumerate(panduan.bab(CTRL, 'hide_fullscreen' not in SEMBUNYI)):
             kartu = berkelas(Gtk.Box(), 'kartu')
             topik = Gtk.Expander(expanded=not i, label_widget=Gtk.Label(label=judul, xalign=0, margin_start=6), hexpand=True,
                                  valign=Gtk.Align.CENTER)

@@ -45,8 +45,8 @@ def cara(ctrl=True):
         (pilih('Butuh bantuan', 'Need help'), pilih('Pilih "Panduan" di menu yang sama.', 'Choose "Guide" in the same menu.'))]
 
 
-def bab(ctrl=True):
-    """[(judul, [paragraf])] untuk halaman Panduan."""
+def bab(ctrl=True, penuh=True):
+    """[(judul, [paragraf])] untuk halaman Panduan. penuh: bisa bersembunyi saat layar penuh."""
     menu = pilih('menu Start' if WINDOWS else 'menu aplikasi', 'the Start menu' if WINDOWS else 'the application menu')
     tahan = pilih('Tahan Ctrl dengan kursor di atas notch, atau pilih "Atur posisi notch" di menu ikon Susur. Lalu:',
                   'Hold Ctrl with the pointer over the notch, or choose "Arrange notch" in the Susur icon\'s menu. Then:') \
@@ -134,6 +134,9 @@ def bab(ctrl=True):
                   'Susur has no account, ads, or analytics. To find lyrics, it sends the song\'s title, artist, album, and duration to '
                   'the services that are on. Services you turn off are never contacted.')]),
         (pilih('Menyembunyikan, menutup, dan membuka lagi', 'Hiding, quitting, and opening again'), [
+            *([] if not penuh else [
+                pilih('Supaya notch tidak menutupi film atau game, centang "Sembunyikan saat layar penuh" di menu ikon Susur.',
+                      'To keep the notch off movies and games, check "Hide during full screen" in the Susur icon\'s menu.')]),
             pilih(f'"Sembunyikan notch" di menu ikon Susur menyisakan pegangan kecil di tepi layar. "Keluar dari Susur" '
                   f'menghentikannya sepenuhnya; buka lagi dari {menu}. Susur juga terbuka sendiri setiap Anda masuk ke komputer, '
                   f'kecuali kalau "Buka otomatis saat masuk ke komputer" dimatikan di halaman "Tampilan".',

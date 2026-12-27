@@ -26,15 +26,17 @@ GAMBAR = os.path.join(getattr(sys, '_MEIPASS', ''), 'susur.png')      # dibuat p
 
 
 class Tray:
-    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, diatur, atur, panduan, terkunci, kunci, periksa=None):
+    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, diatur, atur, panduan, terkunci, kunci, penuh,
+                 periksa=None):
         """buka(waktu): jendela pengaturan. tersembunyi() dan sembunyikan(ya): notch.
         salah(waktu): halaman untuk lirik yang salah. diatur() dan atur(ya): mode atur tanpa Ctrl.
         terkunci(): (pemutar, namanya, dikunci). kunci(pemutar): hanya ikuti pemutar itu, None untuk melepasnya.
+        penuh: (keadaan, atur(ya)) untuk bersembunyi saat layar penuh, atau None kalau tidak bisa di sini.
         panduan(waktu): halaman panduan. periksa(): cari pembaruan, kalau Susur bisa memperbarui dirinya."""
         self.buka, self.tersembunyi, self.sembunyikan = buka, tersembunyi, sembunyikan
         self.keluar, self.salah, self.periksa = keluar, salah, periksa
         self.diatur, self.atur, self.panduan = diatur, atur, panduan
-        self.terkunci, self.kunci = terkunci, kunci
+        self.terkunci, self.kunci, self.penuh = terkunci, kunci, penuh
         self.bahasa, self.busy = None, False
         self.terlihat = None
         if XApp:
@@ -63,6 +65,7 @@ class Tray:
         return [(tr('Pengaturan'), lambda: self.buka(Gtk.get_current_event_time()), None),
                 (tr('Lirik salah?'), lambda: self.salah(Gtk.get_current_event_time()), None),
                 (tr('Sembunyikan notch'), self.sembunyikan, self.tersembunyi),
+                *([(tr('Sembunyikan saat layar penuh'), self.penuh[1], self.penuh[0])] if self.penuh else []),
                 (tr('Atur posisi notch'), self.atur, self.diatur),
                 (tr('Kunci ke {}').format(nama) if pemutar else tr('Kunci ke pemutar'),
                  pemutar and (lambda ya: self.kunci(pemutar if ya else None)), lambda: dikunci),

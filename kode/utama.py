@@ -143,6 +143,7 @@ SETTINGS = {
     'movable': (True, saklar),              # bisa digeser dengan Ctrl + tarik
     'no_lyrics': ('brief', lambda v: v in ('brief', 'always', 'never')),    # kabar kalau lirik tidak ditemukan
     'collapsed': (False, saklar),           # disembunyikan: tinggal pegangan kecil di sisi layar
+    'hide_fullscreen': (False, saklar),     # menghilang selama ada aplikasi layar penuh di layar yang sama
     'pinned': (True, saklar),               # False: menghilang saat tertutup jendela lain
     'tray': (True, saklar),                 # ikon di tray
     'visualizer': (False, saklar),          # batang kecil di belakang lirik yang mengikuti suara; hanya Linux
@@ -953,17 +954,19 @@ def worth_showing():
 
 
 class Cinnamon:
-    """Letak kursor, tombol Ctrl, dan daerah layar tanpa panel di Cinnamon Wayland, ditanyakan lewat D-Bus.
+    """Letak kursor, tombol Ctrl, daerah layar tanpa panel, dan layar penuh di Cinnamon Wayland, ditanyakan lewat D-Bus.
     Di Wayland aplikasi biasa tidak diberi tahu."""
     POINTER = 'global.get_pointer()'
     SCREENS = ('Main.layoutManager.monitors.map((m, i) => { let a = global.workspace_manager'
                '.get_active_workspace().get_work_area_for_monitor(i);'
-               ' return [m.x, m.y, m.width, m.height, a.x, a.y, a.width, a.height]; })')
+               ' return [m.x, m.y, m.width, m.height, a.x, a.y, a.width, a.height,'
+               ' global.display.get_monitor_in_fullscreen(i)]; })')
 
     def __init__(self, changed):
         """changed(): dipanggil kalau letak panel atau layarnya berubah."""
         self.changed, self.waiting, self.screens_at = changed, False, 0.0
         self.pointer, self.areas = None, []     # (x, y, tombol yang ditekan), [(layar, daerah tanpa panel, layar menurut Cinnamon)]
+        self.filled = set()         # letak layar yang sedang dipakai aplikasi layar penuh
 
     def ask(self):
         if not self.waiting:        # jawaban sebelumnya ditunggu dulu
@@ -996,9 +999,11 @@ class Cinnamon:
         display = Gdk.Display.get_default()
         mine = sorted((display.get_monitor(i).get_geometry() for i in range(display.get_n_monitors())),
                       key=lambda g: (g.x, g.y))
-        areas = []
-        for full, (mx, my, mw, mh, ax, ay, aw, ah) in zip(mine, sorted(screens)):
+        areas, self.filled = [], set()
+        for full, (mx, my, mw, mh, ax, ay, aw, ah, filled) in zip(mine, sorted(screens)):
             k = full.width / mw
+            if filled:
+                self.filled.add((full.x, full.y))
             free = Gdk.Rectangle()
             free.x, free.y = round(full.x + (ax - mx) * k), round(full.y + (ay - my) * k)
             free.width, free.height = round(aw * k), round(ah * k)
@@ -1011,6 +1016,12 @@ class Cinnamon:
     def free(self, full):
         """Daerah tanpa panel di layar itu."""
         return next((free for g, free, _ in self.areas if (g.x, g.y) == (full.x, full.y)), full)
+
+
+def bersinggungan(a, b):
+    """Apakah dua kotak (x, y, lebar, tinggi) bertumpuk? Sedikit di tepi belum dihitung."""
+    return (min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]) > 8
+            and min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]) > 8)
 
 
 class Notch(Gtk.Window):
@@ -1053,8 +1064,8 @@ class Notch(Gtk.Window):
         self.connect('scroll-event', self.on_scroll)
         self.cur, self.alpha = 0.0, 1.0
         self.goal, self.fade_from, self.fade_at = 1.0, 1.0, 0.0
-        self.hidden = False         # pin dilepas dan ada jendela di atas notch
-        self.windows = None         # daftar jendela, baru dimuat kalau pin dilepas
+        self.hidden = False         # lihat blocked()
+        self.windows = None         # daftar jendela, baru dimuat kalau diperlukan
         self.edit, self.drag, self.cursor = False, None, None
         self.arrange = False        # mode atur tanpa Ctrl, lihat set_arrange()
         self.pressed = None         # tombol yang sedang ditekan: (tombol, x, y)
@@ -1148,8 +1159,16 @@ class Notch(Gtk.Window):
         # -1: menutupi panel. Di bawah notch menghindarinya, dan hanya desktopnya yang tahu letak panel
         GtkLayerShell.set_exclusive_zone(self, 0 if low and not self.wide else -1)
         # pin dilepas: di bawah semua jendela, jadi hilang sendiri saat tertutup
-        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY if cfg.pinned or self.edit
-                                else GtkLayerShell.Layer.BOTTOM)
+        # TOP: di bawah aplikasi layar penuh, tetapi di atas jendela lain; Cinnamon bisa ditanyai, lihat fullscreen()
+        layer = GtkLayerShell.Layer
+        layer = (layer.BOTTOM if not cfg.pinned and not self.edit else
+                 layer.TOP if cfg.hide_fullscreen and not self.desktop and not self.edit else layer.OVERLAY)
+        old_layer = GtkLayerShell.get_layer(self)
+        GtkLayerShell.set_layer(self, layer)
+        if layer > old_layer and self.get_visible() and not self.edit:
+            # yang tertutup tidak diberi giliran menggambar, jadi tidak akan naik sendiri; dipasang ulang
+            self.hide()
+            self.show()
         self.set_size_request(*(-1, -1) if self.wide else (w, h))
         self.resize(*(1, 1) if self.wide else (w, h))
         rect = (x - full.x, y - full.y, w, h) if self.wide else (0, 0, w, h)
@@ -1252,6 +1271,9 @@ class Notch(Gtk.Window):
             return      # mungkin hanya berganti lagu
         shown = playing or self.arrange
         if shown and not self.get_visible():
+            self.hidden = self.blocked()
+            if self.hidden:     # jangan sampai terlihat sekejap di atas film
+                self.goal = self.fade_from = self.alpha = 0.0
             self.show()
             self.place()
             if WINDOWS:     # GTK bisa mengatur ulang gaya jendela saat ditampilkan
@@ -1303,22 +1325,46 @@ class Notch(Gtk.Window):
             return False
         if WINDOWS:
             return windows.tertutup(windows.jendela(self.get_title()), self.box, self.get_scale_factor())
-        if not Wnck:
+        return any(bersinggungan(kotak, self.box) for _, kotak in self.others())
+
+    def fullscreen(self):
+        """Apakah ada aplikasi layar penuh di layar tempat notch berada, tanpa jendela biasa di atasnya?"""
+        if not cfg.hide_fullscreen or XWAYLAND:     # lewat XWayland, jendela aplikasi Wayland tidak terlihat
             return False
+        if WINDOWS:
+            return windows.layar_penuh(windows.jendela(self.get_title()), self.box, self.get_scale_factor())
+        full = self.area()[0]
+        if WAYLAND:     # selain di Cinnamon diatur desktopnya, lihat attach()
+            return bool(self.desktop) and (full.x, full.y) in self.desktop.filled
+        k = self.get_scale_factor()
+        layar = X, Y, W, H = full.x * k, full.y * k, full.width * k, full.height * k
+        for w, kotak in self.others():
+            if w.get_window_type() != Wnck.WindowType.NORMAL or not bersinggungan(kotak, layar):
+                continue
+            x, y, ww, wh = kotak
+            # sebagian game hanya memakai jendela tanpa bingkai sebesar layar
+            if w.is_fullscreen() or (x <= X and y <= Y and x + ww >= X + W and y + wh >= Y + H and not w.is_maximized()):
+                return True
+            if not w.is_above():
+                return False
+        return False
+
+    def blocked(self):
+        """Notch sedang tidak boleh terlihat: tertutup jendela, atau ada aplikasi layar penuh."""
+        return self.covered() or self.fullscreen()
+
+    def others(self):
+        """Jendela lain yang terlihat di X11, dari yang paling atas: (jendela, letaknya)."""
+        if not Wnck:
+            return
         if not self.windows:
             self.windows = Wnck.Screen.get_default()
         space = self.windows.get_active_workspace()
-        for w in self.windows.get_windows():
-            if (w.get_window_type() in (Wnck.WindowType.DESKTOP, Wnck.WindowType.DOCK)
+        for w in reversed(self.windows.get_windows_stacked()):
+            if not (w.get_window_type() in (Wnck.WindowType.DESKTOP, Wnck.WindowType.DOCK)
                     or w.is_minimized() or w.is_below()
                     or space and not w.is_visible_on_workspace(space)):
-                continue
-            x, y, ww, wh = w.get_geometry()
-            # bersinggungan sedikit di tepi belum dianggap menutupi
-            bx, by, bw, bh = self.box
-            if min(x + ww, bx + bw) - max(x, bx) > 8 and min(y + wh, by + bh) - max(y, by) > 8:
-                return True
-        return False
+                yield w, w.get_geometry()
 
     @property
     def button_scale(self):
@@ -1550,12 +1596,12 @@ class Notch(Gtk.Window):
             x, y, w, h = self.box
             self.inside = x <= px < x + w and y <= py < y + h
             ctrl = windows.ctrl() if WINDOWS else bool(mods & Gdk.ModifierType.CONTROL_MASK)
-            # yang sedang hilang tertutup tidak ikut mencegat klik
+            # yang sedang hilang tidak ikut mencegat klik
             used = bool(self.drag or self.pressed) or (
                 self.inside and (ctrl or cfg.collapsed or self.arrange) and (self.edit or not self.hidden))
             self.set_edit(used or self.arrange, used)
-        if cfg.pinned or self.due('tertutup', 0.19):
-            self.hidden = self.covered()
+        if self.due('tertutup', 0.19):
+            self.hidden = self.blocked()
         goal = 1.0 if self.edit else 0.0 if self.hidden else 0.7 if cfg.collapsed else cfg.hover_alpha if self.inside else 1.0
         if goal != self.goal:
             self.goal, self.fade_from, self.fade_at = goal, self.alpha, now
@@ -2257,6 +2303,11 @@ def hide_notch(on):
     win.save_later({'collapsed': on})
 
 
+def hide_on_fullscreen(on):
+    change(hide_fullscreen=on)
+    win.save_later({'hide_fullscreen': on})
+
+
 def check_update():
     """Dari menu tray: hasilnya terlihat di halaman Pembaruan."""
     open_settings()
@@ -2318,6 +2369,7 @@ def welcome():
 icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, open_song,
                  lambda: win.arrange, win.set_arrange, open_guide,
                  lambda: (*lock_target(), bool(st['lock'])), set_lock,
+                 None if XWAYLAND else (lambda: cfg.hide_fullscreen, hide_on_fullscreen),
                  check_update if DIPERBARUI else None)
 icon.tampil(cfg.tray)
 if WINDOWS:     # folder yang belum ada tidak bisa dipantau di sana

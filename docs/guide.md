@@ -85,6 +85,8 @@ Normal clicks pass through the notch. To control it, hold **Ctrl** with the poin
 
 Some icons don't fit on a small notch; everything is also in the settings. You can open the settings from the tray icon or the application menu.
 
+To keep the notch off movies and games, check "Hide during full screen" in the tray menu or on the "Position and size" page. The notch disappears while a full-screen app is on the same monitor, then comes back by itself. This option is not available on GNOME Wayland.
+
 At the top, the notch covers the panel; on the other sides it avoids it. Its size and position are remembered for each side. On a short notch, the title and then the romaji are left out so that the lyrics fit.
 
 ### When the lyrics are wrong

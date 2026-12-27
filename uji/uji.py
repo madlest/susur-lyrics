@@ -134,6 +134,25 @@ try:
     print('letak', r.left, r.top, r.right, r.bottom)
     tengah = wintypes.POINT((r.left + r.right) // 2, (r.top + r.bottom) // 2)
     cek('klik tembus', user32.WindowFromPoint(tengah) != notch)
+    # layar penuh: latar notch gelap, jendela di bawahnya putih
+    semula, tepi = config.read_text(encoding='utf-8'), (r.left + 6, tengah.y)
+    film = subprocess.Popen([sys.executable, '-c', 'import tkinter; t = tkinter.Tk(); t.configure(bg="white"); '
+                             't.attributes("-fullscreen", True); t.after(60000, t.destroy); t.mainloop()'])
+    time.sleep(4)
+    warna = ImageGrab.grab(include_layered_windows=True).getpixel(tepi)
+    cek('layar penuh: notch tetap tampil secara bawaan', max(warna) < 90, warna)
+    config.write_text(semula + 'hide_fullscreen = true\n', encoding='utf-8')
+    time.sleep(2)
+    foto('1-layar-penuh')
+    warna = ImageGrab.grab(include_layered_windows=True).getpixel(tepi)
+    cek('layar penuh: notch menghilang', min(warna) > 200, warna)
+    film.kill()
+    time.sleep(1.5)
+    warna = ImageGrab.grab(include_layered_windows=True).getpixel(tepi)
+    foto('1-layar-penuh-selesai')
+    cek('layar penuh selesai: notch kembali', max(warna) < 90, warna)
+    config.write_text(semula, encoding='utf-8')
+    time.sleep(1)
     user32.SetCursorPos(tengah.x, tengah.y)
     time.sleep(1)
     user32.keybd_event(0x11, 0, 0, 0)       # tahan Ctrl
@@ -322,7 +341,10 @@ finally:
             klik(r.left + 60, r.top + 58)
             cek('menu tray memunculkan notch', 'collapsed = false' in config.read_text(encoding='utf-8'))
             klik_tray(0x204)
-            klik(r.left + 60, r.top + 80)       # baris keempat: atur posisi, tanpa lagu dan tanpa Ctrl
+            klik(r.left + 60, r.top + 80)       # baris keempat: sembunyikan saat layar penuh
+            cek('menu tray: sembunyikan saat layar penuh', 'hide_fullscreen = true' in config.read_text(encoding='utf-8'))
+            klik_tray(0x204)
+            klik(r.left + 60, r.top + 102)      # baris kelima: atur posisi, tanpa lagu dan tanpa Ctrl
             notch = user32.FindWindowW(None, 'susur')
             foto('7-atur-posisi')
             cek('mode atur menampilkan notch tanpa lagu', user32.IsWindowVisible(notch))

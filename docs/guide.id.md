@@ -85,6 +85,8 @@ Klik biasa menembus notch. Untuk mengaturnya, tahan **Ctrl** dengan kursor di at
 
 Pada notch yang kecil, sebagian ikon tidak muat; semuanya juga ada di pengaturan. Pengaturan bisa dibuka dari ikon tray atau menu aplikasi.
 
+Supaya notch tidak menutupi film atau game, centang "Sembunyikan saat layar penuh" di menu tray atau di halaman "Posisi dan ukuran". Notch menghilang selama ada aplikasi layar penuh di layar yang sama, lalu muncul lagi sendiri. Di GNOME Wayland pilihan ini tidak ada.
+
 Di atas, notch menutupi panel; di sisi lain ia menghindarinya. Ukuran dan posisi diingat untuk tiap sisi. Pada notch yang pendek, judul lalu romaji tidak ditampilkan supaya liriknya muat.
 
 ### Kalau liriknya salah

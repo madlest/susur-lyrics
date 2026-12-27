@@ -69,6 +69,11 @@ INGGRIS = {
     'Kabarkan sebentar': 'Tell me briefly',
     'Tampilkan terus': 'Keep showing',
     'Sembunyikan notch': 'Hide notch',
+    'Sembunyikan saat layar penuh': 'Hide during full screen',
+    'Notch menghilang selama ada aplikasi layar penuh di layar yang sama, misalnya film atau game, lalu '
+    'muncul lagi sendiri.':
+        'The notch disappears while a full-screen app, such as a movie or a game, is on the same monitor, then comes back '
+        'by itself.',
     'Geser waktu lirik (detik)': 'Lyrics time offset (seconds)',
     'Huruf': 'Font',
     'Jenis huruf lirik': 'Lyrics font',

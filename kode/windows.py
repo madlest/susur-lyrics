@@ -160,6 +160,9 @@ for f, hasil, *isi in (
         (user32.GetWindowRect, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.RECT)),
         (user32.IsWindowVisible, wintypes.BOOL, wintypes.HWND),
         (user32.IsIconic, wintypes.BOOL, wintypes.HWND),
+        (user32.IsZoomed, wintypes.BOOL, wintypes.HWND),
+        (user32.MonitorFromPoint, wintypes.HMONITOR, wintypes.POINT, wintypes.DWORD),
+        (user32.GetMonitorInfoW, wintypes.BOOL, wintypes.HMONITOR, ctypes.c_void_p),
         (user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int),
         (user32.AllowSetForegroundWindow, wintypes.BOOL, wintypes.DWORD),
         (dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD),
@@ -218,11 +221,8 @@ def ctrl():
     return bool(user32.GetAsyncKeyState(0x11) & 0x8000)
 
 
-def tertutup(sendiri, box, skala):
-    """Apakah ada jendela yang menempati daerah box?"""
-    bx, by, bw, bh = (v * skala for v in box)
-    kena = []
-
+def telusuri(sendiri, lihat):
+    """Panggil lihat(hwnd, letak) untuk tiap jendela lain yang terlihat, dari yang paling atas, sampai hasilnya False."""
     def periksa(hwnd, _):
         if hwnd == sendiri or not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
             return True
@@ -233,11 +233,55 @@ def tertutup(sendiri, box, skala):
             return True
         r = wintypes.RECT()
         user32.GetWindowRect(hwnd, ctypes.byref(r))
-        if min(r.right, bx + bw) - max(r.left, bx) > 8 and min(r.bottom, by + bh) - max(r.top, by) > 8:
+        return lihat(hwnd, r)
+
+    user32.EnumWindows(PERIKSA(periksa), 0)
+
+
+def bersinggungan(r, kiri, atas, kanan, bawah):
+    return min(r.right, kanan) - max(r.left, kiri) > 8 and min(r.bottom, bawah) - max(r.top, atas) > 8
+
+
+def tertutup(sendiri, box, skala):
+    """Apakah ada jendela yang menempati daerah box?"""
+    bx, by, bw, bh = (v * skala for v in box)
+    kena = []
+
+    def lihat(hwnd, r):
+        if bersinggungan(r, bx, by, bx + bw, by + bh):
             kena.append(hwnd)
         return not kena
 
-    user32.EnumWindows(PERIKSA(periksa), 0)
+    telusuri(sendiri, lihat)
+    return bool(kena)
+
+
+class Monitor(ctypes.Structure):        # MONITORINFO
+    _fields_ = [('ukuran', wintypes.DWORD), ('layar', wintypes.RECT), ('kerja', wintypes.RECT), ('tanda', wintypes.DWORD)]
+
+
+def layar_penuh(sendiri, box, skala):
+    """Apakah ada aplikasi layar penuh di layar tempat box berada, tanpa jendela biasa di atasnya?"""
+    x, y, w, h = box
+    monitor = Monitor(ctypes.sizeof(Monitor))
+    titik = wintypes.POINT(round((x + w / 2) * skala), round((y + h / 2) * skala))
+    if not user32.GetMonitorInfoW(user32.MonitorFromPoint(titik, 2), ctypes.byref(monitor)):    # 2: yang terdekat
+        return False
+    m, kena = monitor.layar, []
+
+    def lihat(hwnd, r):
+        gaya = user32.GetWindowLongPtrW(hwnd, EXSTYLE)
+        # 0x80: jendela alat. Keduanya dipakai lapisan sebesar layar yang tidak terlihat, misalnya dari kartu grafis
+        if gaya & (NOACTIVATE | 0x80) or not bersinggungan(r, m.left, m.top, m.right, m.bottom):
+            return True
+        # kalau taskbar disembunyikan otomatis, jendela yang dimaksimalkan juga sebesar layar, tetapi masih punya bingkai
+        dimaksimalkan = user32.IsZoomed(hwnd) and user32.GetWindowLongPtrW(hwnd, -16) & 0x40000
+        if r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom and not dimaksimalkan:
+            kena.append(hwnd)
+            return False
+        return bool(gaya & 8)       # yang selalu di atas, misalnya video kecil, tidak dihitung
+
+    telusuri(sendiri, lihat)
     return bool(kena)
 
 
