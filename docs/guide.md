@@ -85,7 +85,7 @@ Normal clicks pass through the notch. To control it, hold **Ctrl** with the poin
 
 Some icons don't fit on a small notch; everything is also in the settings. You can open the settings from the tray icon or the application menu.
 
-To keep the notch off movies and games, check "Hide during full screen" in the tray menu or on the "Position and size" page. The notch disappears while a full-screen app is on the same monitor, then comes back by itself. This option is not available on GNOME Wayland.
+To keep the notch off movies and games, check "Hide during full screen" in the tray menu, or under "Position and size" in the settings. The notch disappears while a full-screen app is on the same monitor, then comes back by itself. This option is not available on GNOME Wayland.
 
 At the top, the notch covers the panel; on the other sides it avoids it. Its size and position are remembered for each side. On a short notch, the title and then the romaji are left out so that the lyrics fit.
 
@@ -122,7 +122,7 @@ The "Style presets" page has ready-made styles and three slots for your own. The
 
 The notch follows the player that started last. You can turn each player off in the settings. Other apps are added to the list the first time they play a song.
 
-**To keep the lyrics from switching** when another app plays something, check "Lock to …" in the tray menu or on the "Players to follow" page. While locked, other players are ignored, even when the song is paused. The lock is released when the player is closed or Susur restarts. Tabs in the same browser can't be told apart, so play your music in a music app or a separate browser.
+**To keep the lyrics from switching** when another app plays something, check "Lock to …" in the tray menu, or under "Players to follow" in the settings. While locked, other players are ignored, even when the song is paused. The lock is released when the player is closed or Susur restarts. Tabs in the same browser can't be told apart, so play your music in a music app or a separate browser.
 
 Tested: Limusic, Rhythmbox, VLC, Celluloid, and Brave. Not yet: Spotify and Firefox.
 

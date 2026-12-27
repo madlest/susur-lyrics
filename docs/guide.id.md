@@ -85,7 +85,7 @@ Klik biasa menembus notch. Untuk mengaturnya, tahan **Ctrl** dengan kursor di at
 
 Pada notch yang kecil, sebagian ikon tidak muat; semuanya juga ada di pengaturan. Pengaturan bisa dibuka dari ikon tray atau menu aplikasi.
 
-Supaya notch tidak menutupi film atau game, centang "Sembunyikan saat layar penuh" di menu tray atau di halaman "Posisi dan ukuran". Notch menghilang selama ada aplikasi layar penuh di layar yang sama, lalu muncul lagi sendiri. Di GNOME Wayland pilihan ini tidak ada.
+Supaya notch tidak menutupi film atau game, centang "Sembunyikan saat layar penuh" di menu tray, atau di pengaturan bagian "Posisi dan ukuran". Notch menghilang selama ada aplikasi layar penuh di layar yang sama, lalu muncul lagi sendiri. Di GNOME Wayland pilihan ini tidak ada.
 
 Di atas, notch menutupi panel; di sisi lain ia menghindarinya. Ukuran dan posisi diingat untuk tiap sisi. Pada notch yang pendek, judul lalu romaji tidak ditampilkan supaya liriknya muat.
 
@@ -122,7 +122,7 @@ Halaman "Preset gaya" berisi gaya siap pakai dan tiga slot untuk gaya Anda sendi
 
 Notch mengikuti pemutar yang terakhir mulai. Tiap pemutar bisa dimatikan di pengaturan. Aplikasi lain masuk ke daftar saat pertama kali memutar lagu.
 
-**Supaya liriknya tidak berpindah** saat aplikasi lain memutar sesuatu, centang "Kunci ke …" di menu tray atau di halaman "Pemutar yang diikuti". Selama dikunci, pemutar lain diabaikan, juga saat lagunya dijeda. Kuncinya lepas sendiri kalau pemutarnya ditutup atau Susur dibuka ulang. Tab di browser yang sama tidak bisa dibedakan, jadi putar musiknya di aplikasi musik atau browser terpisah.
+**Supaya liriknya tidak berpindah** saat aplikasi lain memutar sesuatu, centang "Kunci ke …" di menu tray, atau di pengaturan bagian "Pemutar yang diikuti". Selama dikunci, pemutar lain diabaikan, juga saat lagunya dijeda. Kuncinya lepas sendiri kalau pemutarnya ditutup atau Susur dibuka ulang. Tab di browser yang sama tidak bisa dibedakan, jadi putar musiknya di aplikasi musik atau browser terpisah.
 
 Sudah diuji: Limusic, Rhythmbox, VLC, Celluloid, dan Brave. Belum: Spotify dan Firefox.
 
