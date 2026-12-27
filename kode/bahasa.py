@@ -188,6 +188,15 @@ INGGRIS = {
     'Cari lirik lain untuk lagu ini': 'Look for other lyrics for this song',
     'Mencari lirik…': 'Looking for lyrics…',
     'Pilih lirik yang benar.': 'Choose the right lyrics.',
+    'Pakai file .lrc dari komputer ini': 'Use an .lrc file from this computer',
+    'Pilih file…': 'Choose a file…',
+    'Pilih file .lrc untuk "{}"': 'Choose an .lrc file for "{}"',
+    'Lirik (.lrc)': 'Lyrics (.lrc)',
+    'Semua file': 'All files',
+    'Hanya untuk lagu ini. Isinya disalin dan tidak dikirim ke mana pun. Kalau filenya diubah, pilih lagi.':
+        'Only for this song. Its content is copied and never sent anywhere. If you edit the file, choose it again.',
+    '{} tidak bisa dipakai: tidak ada baris yang punya waktu, misalnya [00:12.50].':
+        '{} cannot be used: none of its lines have a time, such as [00:12.50].',
     'Tidak ada lirik lain yang ditemukan.': 'No other lyrics found.',
     'Tidak bisa dihubungi: {}': "Can't reach: {}",
     'Dipakai': 'In use',

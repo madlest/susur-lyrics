@@ -567,6 +567,7 @@ class Song:
     def __init__(self):
         self.turn, self.searching = 0, False
         self.found, self.failed, self.asked = [], [], False     # calon lirik, layanan yang gagal, sudah pernah dicari
+        self.unusable = ''      # nama file .lrc yang tadi dipilih tetapi tidak bisa dipakai
 
     def changed(self):
         if settings:
@@ -575,7 +576,7 @@ class Song:
     def forget(self):
         """Lagunya berganti: hentikan pencarian dan buang hasilnya."""
         self.turn += 1
-        self.searching, self.found, self.failed, self.asked = False, [], [], False
+        self.searching, self.found, self.failed, self.asked, self.unusable = False, [], [], False, ''
         self.changed()
 
     def state(self):
@@ -589,6 +590,7 @@ class Song:
                 'ada': bool(st['texts']), 'kosong': st['missing'],
                 'layanan': [sumber.layanan(k)[0] for k, on in sumber.urutan(cfg.sources) if on],
                 'mencari': self.searching, 'sudah': self.asked, 'gagal': self.failed, 'calon': self.found,
+                'salah_file': self.unusable, 'folder': self.folder(t),
                 'dipakai': [list(c.lirik[0]) == list(st['times']) and list(c.lirik[1]) == list(st['texts'])
                             for c in self.found]}
 
@@ -624,21 +626,48 @@ class Song:
         threading.Thread(target=run, daemon=True).start()
         self.changed()
 
-    def set(self, again=True, **new):
-        """Simpan pilihan, lalu pakai sekarang juga. again: liriknya ikut berubah, bukan hanya waktunya."""
-        t = st['track']
+    def set(self, again=True, track=None, **new):
+        """Simpan pilihan, lalu pakai sekarang juga. again: liriknya ikut berubah, bukan hanya waktunya.
+        track: untuk lagu itu, yang mungkin sudah tidak diputar."""
+        t = track or st['track']
         if t:
             lagu.ubah(t.artist, t.title, t.dur, **new)
-            if again:
+            if t != st['track']:
+                pass
+            elif again:
                 start_fetch(False)
             else:
                 st['shift'] = lagu.pilihan(t.artist, t.title, t.dur)['geser']
             self.changed()
 
     def use(self, c):
-        same = list(c.lirik[0]) == list(st['times']) and list(c.lirik[1]) == list(st['texts'])
+        self.unusable = ''
+        self.replace(c.lirik, c.dari)
+
+    def replace(self, lirik, dari, track=None):
+        same = track in (None, st['track']) and list(lirik[0]) == list(st['times']) and list(lirik[1]) == list(st['texts'])
         # geseran yang lama untuk lirik yang lama
-        self.set(lirik=[list(x) for x in c.lirik], dari=c.dari, sembunyi=False, **({} if same else {'geser': 0.0}))
+        self.set(track=track, lirik=[list(x) for x in lirik], dari=dari, sembunyi=False, **({} if same else {'geser': 0.0}))
+
+    def folder(self, t):
+        """Tempat mulai mencari file .lrc: folder lagunya, kalau bukan folder lirik."""
+        path = sumber.berkas(t.url)
+        return next((f for f in (path and os.path.dirname(path), os.path.expanduser(cfg.lyrics_folder))
+                     if f and os.path.isdir(f)), None)
+
+    def playing(self):
+        """Lagu yang sekarang, untuk load(): lagunya bisa berganti selama file dipilih."""
+        return st['track']
+
+    def load(self, path, track):
+        """Pakai file .lrc ini untuk lagu itu. Isinya disalin, jadi filenya boleh dipindah atau dihapus."""
+        lirik = sumber.berwaktu(sumber.baca_lrc(path))
+        if track == st['track']:
+            self.unusable = '' if lirik else os.path.basename(path)
+        if lirik:
+            self.replace(lirik, os.path.basename(path), track)
+        else:
+            self.changed()
 
     def nudge(self, step):
         old = self.state()

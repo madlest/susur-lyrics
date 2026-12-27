@@ -94,6 +94,7 @@ Di atas, notch menutupi panel; di sisi lain ia menghindarinya. Ukuran dan posisi
 Pilih "Lirik salah?" di menu tray, atau buka halaman "Lagu ini" di pengaturan:
 
 - **Ganti lirik:** tekan "Cari lirik", lalu pilih yang benar.
+- **Pakai file `.lrc`** dari komputer Anda, untuk lagu yang liriknya tidak ada di mana pun. Isinya disalin, jadi filenya boleh dipindah; kalau filenya diubah, pilih lagi.
 - **Geser waktu** per setengah detik. Geseran di halaman "Lirik" berlaku untuk semua lagu.
 - **Jangan tampilkan lirik**, misalnya untuk musik instrumental.
 - **Kembalikan ke otomatis** menghapus pilihan di atas.

@@ -94,6 +94,7 @@ At the top, the notch covers the panel; on the other sides it avoids it. Its siz
 Choose "Wrong lyrics?" in the tray menu, or open the "This song" page in the settings:
 
 - **Change the lyrics:** press "Search", then choose the right ones.
+- **Use an `.lrc` file** from your computer, for songs whose lyrics are nowhere to be found. Its content is copied, so you can move the file; if you edit it, choose it again.
 - **Shift the timing** in steps of half a second. The offset on the "Lyrics" page applies to every song.
 - **Don't show lyrics**, for example for instrumental music.
 - **Back to automatic** clears the choices above.

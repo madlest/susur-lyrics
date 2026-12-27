@@ -594,10 +594,34 @@ class LaguIni(Gtk.Box):
         self.isi.pack_start(self.daftar, False, False, 0)
         self.catatan = label('redup', margin_top=8)
         self.isi.pack_start(self.catatan, False, False, 0)
+        dari_file = Gtk.Box(orientation=tegak, spacing=2, margin_top=2)
+        self.file = label('redup')
+        for w in (label(label=tr('Pakai file .lrc dari komputer ini')), self.file):
+            dari_file.pack_start(w, False, False, 0)
+        self.t_file = tombol(tr('Pilih file…'), self.pilih_file)
+        kartu(dari_file, self.t_file)
         for w in (self.tanpa_lagu, self.isi):
             w.show_all()
             w.set_no_show_all(True)     # yang tampil hanya salah satunya
             self.pack_start(w, False, False, 0)
+
+    def pilih_file(self):
+        k, untuk = self.lagu.state(), self.lagu.playing()
+        if not k:
+            return
+        d = Gtk.FileChooserNative.new(tr('Pilih file .lrc untuk "{}"').format(k['judul']), self.get_toplevel(),
+                                      Gtk.FileChooserAction.OPEN, None, None)
+        for nama, *pola in ((tr('Lirik (.lrc)'), '*.lrc', '*.LRC'), (tr('Semua file'), '*')):
+            saring = Gtk.FileFilter()
+            saring.set_name(nama)
+            for p in pola:
+                saring.add_pattern(p)
+            d.add_filter(saring)
+        if k['folder']:
+            d.set_current_folder(k['folder'])
+        if d.run() == Gtk.ResponseType.ACCEPT and d.get_filename():
+            self.lagu.load(d.get_filename(), untuk)
+        d.destroy()
 
     @staticmethod
     def angka(detik):
@@ -631,6 +655,11 @@ class LaguIni(Gtk.Box):
         if k['gagal']:
             hasil += '\n' + tr('Tidak bisa dihubungi: {}').format(', '.join(k['gagal']))
         self.hasil.set_text(hasil)
+        self.t_file.set_sensitive(not k['radio'])
+        self.file.set_text(
+            tr('{} tidak bisa dipakai: tidak ada baris yang punya waktu, misalnya [00:12.50].').format(k['salah_file'])
+            if k['salah_file'] else
+            tr('Hanya untuk lagu ini. Isinya disalin dan tidak dikirim ke mana pun. Kalau filenya diubah, pilih lagi.'))
         self.catatan.set_text(
             tr('Siaran radio tidak melaporkan waktu lagunya, jadi liriknya tidak bisa diikuti.') if k['radio'] else
             tr('Tidak ada layanan lirik yang menyala. Nyalakan di halaman "Layanan lirik".') if not k['layanan'] else

@@ -83,11 +83,11 @@ def bab(ctrl=True, penuh=True):
         (pilih('Lirik tidak muncul', 'No lyrics appear'), [
             pilih('•  Pastikan pemutarnya menyala di halaman "Pemutar yang diikuti". Pemutar baru muncul di sana setelah '
                   'memutar lagu.\n•  Pastikan ada layanan yang menyala di halaman "Layanan lirik".\n•  Tidak semua lagu punya '
-                  'lirik berwaktu. Coba "Cari lirik" di halaman "Lagu ini".\n•  Siaran radio, rekaman lebih dari satu jam, dan '
+                  'lirik berwaktu. Coba "Cari lirik" di halaman "Lagu ini", atau pilih file .lrc Anda sendiri di sana.\n•  Siaran radio, rekaman lebih dari satu jam, dan '
                   'video tanpa nama artis tidak dicari otomatis.',
                   '•  Check that the player is on under "Players to follow". New players appear there after they play a song.\n'
                   '•  Check that a service is on under "Lyrics services".\n•  Not every song has timed lyrics. Try "Search" on '
-                  'the "This song" page.\n•  Radio streams, recordings longer than an hour, and videos without an artist name '
+                  'the "This song" page, or choose your own .lrc file there.\n•  Radio streams, recordings longer than an hour, and videos without an artist name '
                   'are not looked up automatically.')]),
         (pilih('Lirik salah, telat, atau terlalu cepat', 'Lyrics are wrong, late, or early'), [
             pilih('Buka halaman "Lagu ini" saat lagunya diputar. Di sana Anda bisa memilih lirik lain, menggeser waktunya, atau '
