@@ -68,6 +68,7 @@ ISIAN = dict([
                                             ('right', 'Kanan'), ('free', 'Bebas')]),
         ('collapsed', 'Sembunyikan notch', 'saklar'),
         ('hide_fullscreen', 'Sembunyikan saat layar penuh', 'saklar'),
+        ('over_panel', 'Tutupi taskbar' if WINDOWS else 'Tutupi panel', 'saklar'),
         ('pinned', 'Selalu paling atas', 'saklar'),
         ('always_show', 'Selalu tampil, juga saat tidak ada lagu', 'saklar'),
         ('movable', 'Bisa digeser (Ctrl + tarik)', 'saklar'),
@@ -101,6 +102,9 @@ CATATAN = {     # menurut judul bagian atau nama isian
                   'dinyanyikan. Suaranya tidak disimpan dan tidak dikirim ke mana pun.',
     'hide_fullscreen': 'Notch menghilang selama ada aplikasi layar penuh di layar yang sama, misalnya film atau game, lalu '
                        'muncul lagi sendiri.',
+    'over_panel': 'Notch menempel tepat di batas layar di semua sisi, di atas taskbar. Klik biasa tetap sampai ke taskbar.'
+                  if WINDOWS else 'Notch menempel tepat di batas layar di semua sisi, di atas panel. Di sisi atas ini selalu '
+                  'berlaku. Klik biasa tetap sampai ke panel.',
     'arrange': 'Cara cepat: arahkan kursor ke notch, lalu tahan tombol Ctrl. Bingkai dan tombolnya baru terlihat saat itu. '
                'Tarik notch untuk memindahkannya, tarik tepinya untuk mengubah ukuran, dan gulir untuk ukuran huruf. '
                'Saklar ini menyalakannya tanpa Ctrl, sampai ikon centang di notch diklik.' if CTRL else

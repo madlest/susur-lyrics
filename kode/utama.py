@@ -146,6 +146,7 @@ SETTINGS = {
     'no_lyrics': ('brief', lambda v: v in ('brief', 'always', 'never')),    # kabar kalau lirik tidak ditemukan
     'collapsed': (False, saklar),           # disembunyikan: tinggal pegangan kecil di sisi layar
     'hide_fullscreen': (False, saklar),     # menghilang selama ada aplikasi layar penuh di layar yang sama
+    'over_panel': (False, saklar),          # menempel tepat di batas layar di semua sisi, di atas taskbar atau panel
     'pinned': (True, saklar),               # False: menghilang saat tertutup jendela lain
     'tray': (True, saklar),                 # ikon di tray
     'visualizer': (False, saklar),          # batang kecil di belakang lirik yang mengikuti suara
@@ -1214,10 +1215,12 @@ class Notch(Gtk.Window):
         m = self.monitor if WAYLAND and self.drag else Gdk.Display.get_default().get_monitor_at_point(
             cfg.x + cfg.width // 2, cfg.y + cfg.height // 2)
         full = m.get_geometry()
+        if cfg.over_panel:
+            return full, full
         return full, self.desktop.free(full) if self.desktop else m.get_workarea()
 
     def place(self):
-        """Tempatkan notch. Di sisi atas ia menutupi panel, di sisi lain ia menghindarinya."""
+        """Tempatkan notch. Di sisi atas ia menutupi panel; di sisi lain ia menghindarinya, kecuali cfg.over_panel."""
         self.x, self.y = cfg.x, cfg.y
         if cfg.edge != 'free':
             full, free = self.area()
@@ -1261,7 +1264,7 @@ class Notch(Gtk.Window):
             GtkLayerShell.set_anchor(self, edge, on)
             GtkLayerShell.set_margin(self, edge, 0 if self.wide else gap)
         # -1: menutupi panel. Di bawah notch menghindarinya, dan hanya desktopnya yang tahu letak panel
-        GtkLayerShell.set_exclusive_zone(self, 0 if low and not self.wide else -1)
+        GtkLayerShell.set_exclusive_zone(self, 0 if low and not self.wide and not cfg.over_panel else -1)
         # pin dilepas: di bawah semua jendela, jadi hilang sendiri saat tertutup
         # TOP: di bawah aplikasi layar penuh, tetapi di atas jendela lain; Cinnamon bisa ditanyai, lihat fullscreen()
         layer = GtkLayerShell.Layer
@@ -1706,6 +1709,8 @@ class Notch(Gtk.Window):
             self.set_edit(used or self.arrange, used)
         if self.due('tertutup', 0.19):
             self.hidden = self.blocked()
+            if WINDOWS and cfg.over_panel and cfg.pinned:
+                windows.atasi_taskbar(windows.jendela(self.get_title()))
         goal = 1.0 if self.edit else 0.0 if self.hidden else 0.7 if cfg.collapsed else cfg.hover_alpha if self.inside else 1.0
         if goal != self.goal:
             self.goal, self.fade_from, self.fade_at = goal, self.alpha, now

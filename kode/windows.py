@@ -172,6 +172,7 @@ for f, hasil, *isi in (
         (user32.SetWindowPos, wintypes.BOOL, wintypes.HWND, wintypes.HWND, *[ctypes.c_int] * 4, wintypes.UINT),
         (user32.GetWindowRect, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.RECT)),
         (user32.IsWindowVisible, wintypes.BOOL, wintypes.HWND),
+        (user32.GetWindow, wintypes.HWND, wintypes.HWND, wintypes.UINT),
         (user32.IsIconic, wintypes.BOOL, wintypes.HWND),
         (user32.IsZoomed, wintypes.BOOL, wintypes.HWND),
         (user32.MonitorFromPoint, wintypes.HMONITOR, wintypes.POINT, wintypes.DWORD),
@@ -197,7 +198,8 @@ for f, hasil, *isi in (
         (kernel32.WaitForSingleObject, wintypes.DWORD, wintypes.HANDLE, wintypes.DWORD)):
     f.restype, f.argtypes = hasil, isi
 EXSTYLE, TRANSPARENT, LAYERED, NOACTIVATE = -20, 0x20, 0x80000, 0x8000000
-LATAR = {'Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd'}      # desktop dan taskbar
+TASKBAR = {'Shell_TrayWnd', 'Shell_SecondaryTrayWnd'}
+LATAR = {'Progman', 'WorkerW', *TASKBAR}      # desktop dan taskbar
 
 
 def tulisan(ambil, hwnd):
@@ -227,6 +229,17 @@ def tembus(hwnd, ya):
         user32.SetWindowLongPtrW(hwnd, EXSTYLE, baru)
     # -1: paling atas; 0x13: ukuran, letak, dan jendela aktif tidak berubah
     user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x13)
+
+
+def atasi_taskbar(hwnd):
+    """Naikkan notch lagi kalau taskbar ada di atasnya, misalnya setelah diklik. Selain itu urutannya dibiarkan, supaya
+    notch tidak menutupi menu."""
+    lain = user32.GetWindow(hwnd, 3)        # 3: jendela tepat di atasnya
+    while lain:
+        if tulisan(user32.GetClassNameW, lain) in TASKBAR and user32.IsWindowVisible(lain):
+            user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x13)
+            return
+        lain = user32.GetWindow(lain, 3)
 
 
 def ctrl():

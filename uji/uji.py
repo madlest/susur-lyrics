@@ -161,6 +161,28 @@ try:
     warna = ImageGrab.grab(include_layered_windows=True).getpixel(tepi)
     foto('1-layar-penuh-selesai')
     cek('layar penuh selesai: notch kembali', max(warna) < 90, warna)
+    # taskbar: dihindari secara bawaan, ditutupi kalau diminta, juga setelah taskbarnya naik lagi
+    taskbar = user32.FindWindowW('Shell_TrayWnd', None)
+    user32.GetWindow.argtypes, user32.GetWindow.restype = [wintypes.HWND, wintypes.UINT], wintypes.HWND
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, *[ctypes.c_int] * 4, wintypes.UINT]
+
+    def di_atas(atas, bawah):
+        while bawah := user32.GetWindow(bawah, 3):
+            if bawah == atas:
+                return True
+        return False
+
+    dasar, t = user32.GetSystemMetrics(1), kotak(taskbar)
+    for tutupi in (False, True):
+        config.write_text(semula + f'edge = "bottom"\nover_panel = {str(tutupi).lower()}\n', encoding='utf-8')
+        time.sleep(2)
+        foto(f'1-taskbar-{tutupi}')
+        cek(f'taskbar {"ditutupi" if tutupi else "dihindari"}', abs(kotak(notch).bottom - (dasar if tutupi else t.top)) <= 1,
+            (kotak(notch).bottom, t.top, dasar))
+    user32.SetWindowPos(taskbar, -1, 0, 0, 0, 0, 0x13)
+    naik = di_atas(taskbar, notch)
+    time.sleep(1)
+    cek('notch kembali ke atas taskbar', di_atas(notch, taskbar), f'taskbar sempat di atas: {naik}')
     config.write_text(semula, encoding='utf-8')
     time.sleep(1)
     user32.SetCursorPos(tengah.x, tengah.y)
