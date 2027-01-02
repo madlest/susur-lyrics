@@ -8,6 +8,8 @@
 
 English · [Bahasa Indonesia](README.id.md)
 
+**The only official website is [susur.madlest.my.id](https://susur.madlest.my.id).** Other sites claiming to be Susur are not from this project.
+
 <a href="https://github.com/madlest/susur-lyrics/releases"><img src="https://img.shields.io/github/v/release/madlest/susur-lyrics?label=version&color=5b6bc0" alt="version"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5b6bc0" alt="license: MIT"></a>
 <a href="https://trakteer.id/madlest"><img src="https://img.shields.io/badge/Trakteer-buy%20me%20a%20treat-e50027?labelColor=b8001f&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABEAAAAcCAQAAAAt%2BpyvAAABNUlEQVQoz3VTK3bDMBCc9fMR5ENERwgK6wGCy4z6XoAvUVpWFhRRg8CyoLIa1jzYXExToL%2Ba7IBdr%2BZp9iOD4uEGGlpajjETgRR6gqV1uqZ0AABQ4egjzAAVSksy%2Fg7jNA0tjRueCDnNJZDHRgjghBkrgF1IHOJJHwPZ8EoFYIYGANzSCQWgwpAS%2B3Tvt6y53DE2XMO33wf%2BXLXppX6LWmRfajcxhEIl9%2FC1Bh%2B7mjnJ1lPJF4ATr2hMPnAUcALN%2F60kjLQc8Wi3BQyXrtqXqr23vIAdLnLHJflMS0KmGdzYCFGFcWU7NEKy4bNm8D3OKNdyRbmEk8Qxrl1%2BDJwS6YTzg44K0lxPuq9GvnGSG6%2ByPaUAsuEs7bK4cMmvvYbTtDTitPxgbVsO9gbwBZTix2hhnKb8AQuJNSK%2BLBWUAAAAAElFTkSuQmCC" alt="Buy me a treat on Trakteer"></a>
@@ -82,7 +84,7 @@ Lyrics come from third parties, belong to their respective owners, and can be wr
 
 ## Code signing policy
 
-The Windows installers are not signed yet. They are built by GitHub Actions from this repository. The only official website is [susur.madlest.my.id](https://susur.madlest.my.id). Official files are only on the [releases page](https://github.com/madlest/susur-lyrics/releases) and in the Susur apt repository. [Details](docs/guide.md#code-signing-policy)
+The Windows installers are not signed yet. They are built by GitHub Actions from this repository. Official files are only on the [releases page](https://github.com/madlest/susur-lyrics/releases) and in the Susur apt repository. [Details](docs/guide.md#code-signing-policy)
 
 ## About this project
 

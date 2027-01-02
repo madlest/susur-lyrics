@@ -8,6 +8,8 @@
 
 [English](README.md) · Bahasa Indonesia
 
+**Situs resmi Susur hanya [susur.madlest.my.id](https://susur.madlest.my.id).** Situs lain yang mengaku sebagai Susur bukan dari proyek ini.
+
 <a href="https://github.com/madlest/susur-lyrics/releases"><img src="https://img.shields.io/github/v/release/madlest/susur-lyrics?label=versi&color=5b6bc0" alt="versi"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/lisensi-MIT-5b6bc0" alt="lisensi: MIT"></a>
 <a href="https://trakteer.id/madlest"><img src="https://img.shields.io/badge/Trakteer-traktir%20saya-e50027?labelColor=b8001f&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABEAAAAcCAQAAAAt%2BpyvAAABNUlEQVQoz3VTK3bDMBCc9fMR5ENERwgK6wGCy4z6XoAvUVpWFhRRg8CyoLIa1jzYXExToL%2Ba7IBdr%2BZp9iOD4uEGGlpajjETgRR6gqV1uqZ0AABQ4egjzAAVSksy%2Fg7jNA0tjRueCDnNJZDHRgjghBkrgF1IHOJJHwPZ8EoFYIYGANzSCQWgwpAS%2B3Tvt6y53DE2XMO33wf%2BXLXppX6LWmRfajcxhEIl9%2FC1Bh%2B7mjnJ1lPJF4ATr2hMPnAUcALN%2F60kjLQc8Wi3BQyXrtqXqr23vIAdLnLHJflMS0KmGdzYCFGFcWU7NEKy4bNm8D3OKNdyRbmEk8Qxrl1%2BDJwS6YTzg44K0lxPuq9GvnGSG6%2ByPaUAsuEs7bK4cMmvvYbTtDTitPxgbVsO9gbwBZTix2hhnKb8AQuJNSK%2BLBWUAAAAAElFTkSuQmCC" alt="Traktir saya di Trakteer"></a>
@@ -82,7 +84,7 @@ Liriknya berasal dari pihak ketiga, milik pemegang haknya masing-masing, dan bis
 
 ## Kebijakan tanda tangan kode
 
-Pemasang Windows belum bertanda tangan digital. Pemasang itu dibuat oleh GitHub Actions dari repositori ini. Situs resminya hanya [susur.madlest.my.id](https://susur.madlest.my.id). File resmi hanya ada di [halaman rilis](https://github.com/madlest/susur-lyrics/releases) dan di repositori apt Susur. [Selengkapnya](docs/guide.id.md#kebijakan-tanda-tangan-kode)
+Pemasang Windows belum bertanda tangan digital. Pemasang itu dibuat oleh GitHub Actions dari repositori ini. File resmi hanya ada di [halaman rilis](https://github.com/madlest/susur-lyrics/releases) dan di repositori apt Susur. [Selengkapnya](docs/guide.id.md#kebijakan-tanda-tangan-kode)
 
 ## Tentang proyek ini
 
