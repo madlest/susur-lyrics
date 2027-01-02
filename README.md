@@ -25,7 +25,8 @@ Synced lyrics on the edge of your screen, following the song that is playing. Th
 - Romaji, pinyin, and Korean romanization below the original lyrics
 - Ready-made styles, or set your own colors, fonts, and size
 - As many or as few lines as you like, down to a single one
-- An optional small visualizer behind the lyrics (Linux only)
+- A window with the full lyrics; click a line to jump to it, if the player allows it
+- A countdown during long breaks, and an optional small visualizer behind the lyrics
 - Wrong lyrics can be replaced or shifted in time, song by song
 
 **Runs on** Linux (made and tested on Linux Mint; other distributions should work) and Windows 10/11 (experimental). [Wayland](docs/guide.md#on-wayland-experimental) support is experimental.

@@ -17,7 +17,14 @@ def tombol(_, e):
                          else MediaPlaybackStatus.PLAYING)
 
 
+def pindah(_, e):
+    global awal
+    awal = time.time() - e.requested_playback_position.total_seconds()
+    print('posisi', e.requested_playback_position.total_seconds(), flush=True)
+
+
 s.add_button_pressed(tombol)
+s.add_playback_position_change_requested(pindah)
 u = s.display_updater
 u.type = MediaPlaybackType.MUSIC
 u.music_properties.title, u.music_properties.artist = judul, 'Tes'

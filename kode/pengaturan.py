@@ -30,6 +30,7 @@ ISIAN = dict([
         ('romaji', 'Romanisasi (romaji, pinyin)', 'saklar'),
         ('romaji_only', 'Hanya romanisasi, tanpa tulisan asli', 'saklar'),
         ('sudachi', 'Pakai Sudachi untuk romaji', 'saklar'),
+        ('countdown', 'Hitung mundur saat jeda panjang', 'saklar'),
         ('scroll', 'Judul dan baris panjang bergeser', 'saklar'),
         ('no_lyrics', 'Kalau lirik tidak ditemukan', 'pilihan', [
             ('brief', 'Kabarkan sebentar'), ('always', 'Tampilkan terus'), ('never', 'Sembunyikan notch')]),
@@ -92,6 +93,7 @@ ISIAN = dict([
 
 CATATAN = {     # menurut judul bagian atau nama isian
     'lines': 'Baris lainnya disembunyikan. Ukuran notch tidak ikut berubah.',
+    'countdown': 'Tiga titik terisi pelan-pelan selama tidak ada yang dinyanyikan, sampai lirik berikutnya mulai.',
     'sudachi': 'Sudachi membaca kanji dengan lebih tepat. Kalau dimatikan, romaji dibuat oleh paket Susur romaji; '
                'tanpa paket itu, lirik Jepang tampil tanpa romaji.',
     'no_lyrics': 'Tidak berlaku sekarang, karena "Selalu tampil, juga saat tidak ada lagu" menyala di halaman "Posisi dan ukuran".',
@@ -255,6 +257,16 @@ def tanya(induk, judul, penjelasan, tombol, lanjut, merusak=True):
     d.show_all()
     batal.grab_focus()      # Enter yang tidak sengaja berarti batal
     return d
+
+
+def tersalin(tombol):
+    """Kabarkan di tombolnya sebentar bahwa liriknya sudah disalin."""
+    tulisan = tombol.get_label()
+    if tulisan == tr('Disalin'):
+        return
+    tombol.set_label(tr('Disalin'))
+    nomor = GLib.timeout_add(1500, lambda: tombol.disconnect(batal) or tombol.set_label(tulisan) and False)
+    batal = tombol.connect('destroy', lambda _: GLib.source_remove(nomor))
 
 
 def contoh_gaya(w, cr, gaya):
@@ -601,6 +613,12 @@ class LaguIni(Gtk.Box):
             dari_file.pack_start(w, False, False, 0)
         self.t_file = tombol(tr('Pilih file…'), self.pilih_file)
         kartu(dari_file, self.t_file)
+        self.isi.pack_start(label('bagian', margin_top=14, margin_bottom=4, label=tr('Lirik lagu ini')), False, False, 0)
+        self.t_lengkap = tombol(tr('Buka'), lagu.full)
+        kartu(label(label=tr('Lihat seluruh liriknya di satu jendela')), self.t_lengkap)
+        self.t_salin = tombol(tr('Lirik saja'), lambda: self.salin(self.t_salin, False))
+        self.t_salin_romaji = tombol(tr('Dengan romanisasi'), lambda: self.salin(self.t_salin_romaji, True))
+        kartu(label(label=tr('Salin lirik')), self.t_salin, self.t_salin_romaji)
         for w in (self.tanpa_lagu, self.isi):
             w.show_all()
             w.set_no_show_all(True)     # yang tampil hanya salah satunya
@@ -623,6 +641,10 @@ class LaguIni(Gtk.Box):
         if d.run() == Gtk.ResponseType.ACCEPT and d.get_filename():
             self.lagu.load(d.get_filename(), untuk)
         d.destroy()
+
+    def salin(self, tombol, romaji):
+        self.lagu.copy(romaji)
+        tersalin(tombol)
 
     @staticmethod
     def angka(detik):
@@ -647,6 +669,8 @@ class LaguIni(Gtk.Box):
             tr('Layanan lirik tidak bisa dihubungi') if k['kosong'] == 'failed' else
             tr('Lirik tidak ditemukan') if k['kosong'] else tr('Mencari lirik…'))
         self.t_otomatis.set_sensitive(k['diubah'])
+        self.t_salin.set_sensitive(k['ada'])
+        self.t_salin_romaji.set_sensitive(k['ada'] and k['romaji'])
         self.geseran.set_text(tr('{} detik').format(self.angka(k['geser'])))
         self.sembunyi.set_active(k['sembunyi'])
         self.t_cari.set_sensitive(bool(k['layanan']) and not k['radio'])

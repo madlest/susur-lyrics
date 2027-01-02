@@ -20,6 +20,7 @@ KANA = re.compile('[\u3041-\u3096\u30a1-\u30fa]')     # pembeda lagu Jepang dari
 BUKAN_LATIN = re.compile('[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3]')     # Jepang, Mandarin, Korea
 HAN = re.compile('[\u3400-\u4dbf\u4e00-\u9fff]')
 FILE_SIMPANAN = re.compile(r'[0-9a-f]{32}\.(?:lrc|\w+\.json)')       # lihat simpanan()
+JEDA = 5                # detik; jeda yang lebih singkat tidak dihitung mundur
 TERPANJANG = 3600       # detik; yang lebih panjang pasti bukan lagu, dan ditolak lrclib
 VIDEO = re.compile(r'\.(?:mp4|m4v|mkv|webm|avi|mov|wmv|flv|mpe?g|m2ts|mts|ts|vob|ogv|3gp)(?:[?#]|$)', re.I)
 SELISIH = 3             # beda durasi yang masih dianggap rekaman yang sama
@@ -345,6 +346,25 @@ def satu_jawaban(tanya):
         return None
 
     return otomatis, lambda lagu, masih: ([c] for _, _, c in jawaban(lagu, masih))
+
+
+def sisipkan_jeda(waktu, teks, romaji, kata=()):
+    """Tandai jeda panjang di tengah lagu dengan baris ♪, karena kebanyakan lirik tidak menandainya. Selesainya satu baris
+    diketahui dari waktu per katanya; tanpa itu dianggap 7 detik, dan hanya untuk jeda yang jelas panjang."""
+    out = []
+    for i, (w, t, r) in enumerate(zip(waktu, teks, romaji)):
+        k = kata[i] if kata else (None, None)
+        if t == '♪' and out and out[-1][1] == '♪':      # jeda yang sama, ditandai dua kali
+            continue
+        out.append((w, t, r, k))
+        if i + 1 == len(waktu) or t == '♪' or teks[i + 1] == '♪':
+            continue
+        habis = max((b for bagian in k if bagian for _, b, _ in bagian), default=None)
+        mulai = max(w, habis) + 0.5 if habis is not None else w + 7
+        if waktu[i + 1] - mulai >= JEDA:
+            out.append((mulai, '♪', '', (None, None)))
+    w, t, r, k = map(list, zip(*out)) if out else ([], [], [], [])
+    return w, t, r, *([k] if kata else [])
 
 
 def tanpa_kredit_awal(baris, suara, artis, judul):

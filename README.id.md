@@ -25,7 +25,8 @@ Namanya dari kata *susur*, bergerak di sepanjang tepi, karena notch-nya bisa dig
 - Romaji, pinyin, dan romanisasi Korea di bawah lirik aslinya
 - Gaya siap pakai, atau atur sendiri warna, huruf, dan ukurannya
 - Jumlah baris lirik bisa diatur, sampai satu baris saja
-- Visualizer kecil di belakang lirik, kalau dinyalakan (hanya di Linux)
+- Jendela berisi lirik lengkap; klik satu baris untuk melompat ke sana, kalau pemutarnya mengizinkan
+- Hitung mundur saat jeda panjang, dan visualizer kecil di belakang lirik kalau dinyalakan
 - Lirik yang salah bisa diganti atau digeser waktunya untuk tiap lagu
 
 **Berjalan di** Linux (dibuat dan diuji di Linux Mint; distro lain seharusnya bisa) dan Windows 10/11 (percobaan). Dukungan [Wayland](docs/guide.id.md#di-wayland-percobaan) masih percobaan.

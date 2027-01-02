@@ -54,7 +54,7 @@ bungkus() {   # bungkus PAKET VERSI [ARSITEKTUR]
 # --- susur ---
 a=$kerja/susur
 install -Dm644 -t "$a/usr/share/susur" "$folder"/susur.py
-install -Dm644 -t "$a/usr/share/susur/kode" "$folder"/kode/{utama,sumber,lagu,gaya,pemutar,pengaturan,sambutan,panduan,mulai,bahasa,romaji,suara,tray}.py
+install -Dm644 -t "$a/usr/share/susur/kode" "$folder"/kode/{utama,sumber,lagu,gaya,pemutar,pengaturan,sambutan,panduan,mulai,bahasa,romaji,suara,tray,lengkap}.py
 install -Dm644 -t "$a/usr/share/doc/susur" "$folder"/README.md "$folder"/README.id.md
 install -Dm644 -t "$a/usr/share/doc/susur/docs" "$folder"/docs/guide.md "$folder"/docs/guide.id.md
 install -Dm644 -t "$a/usr/share/icons/hicolor/scalable/apps" "$folder"/ikon/susur.svg

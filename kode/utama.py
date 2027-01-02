@@ -54,6 +54,7 @@ import suara
 if WINDOWS:
     import pembaruan, windows
 from bahasa import tr
+from lengkap import LirikLengkap
 from pengaturan import Pengaturan
 from romaji import HANGUL
 from sambutan import Sambutan
@@ -139,6 +140,7 @@ SETTINGS = {
     'romaji': (True, saklar),               # romaji, romanisasi Korea, atau pinyin di bawah baris aktif
     'romaji_only': (False, saklar),         # hanya itu yang tampil, tanpa tulisan aslinya
     'sudachi': (True, saklar),              # Sudachi, kalau terpasang, menggantikan pykakasi
+    'countdown': (True, saklar),            # titik yang terisi selama jeda panjang, sampai lirik berikutnya
     'scroll': (True, saklar),               # judul dan baris panjang bergeser; False: dipotong atau mengecil agar muat
     'movable': (True, saklar),              # bisa digeser dengan Ctrl + tarik
     'no_lyrics': ('brief', lambda v: v in ('brief', 'always', 'never')),    # kabar kalau lirik tidak ditemukan
@@ -377,6 +379,8 @@ st = dict(status='', name=None, key=None, track=None, artist='', title='', searc
           loading=False, blank=0.0,         # lirik lagu ini belum selesai dicari; sejak kapan judulnya kosong
           shift=0.0,                        # geseran waktu untuk lagu ini saja
           missing='', missing_at=0.0,       # lirik tidak ada: 'none', 'failed' kalau layanannya tidak bisa dihubungi
+          got=None,                         # lirik lagu ini sebelum jeda panjangnya ditandai, lihat apply()
+          can_seek=False,                   # pemutarnya bisa dilompati; hanya dibaca selama jendela lirik lengkap terbuka
           times=[], texts=[], romaji=[], words=[], idx=-1, anim=0.0, turn=0)
 running = {}        # pemutar yang sedang berjalan: {id: nama}
 Track = collections.namedtuple('Track', 'pid artist title album dur url video')
@@ -546,7 +550,8 @@ def make_romaji(texts, suku=None):
 
 def apply(turn, got):
     if st['turn'] == turn:
-        st['times'], st['texts'], st['romaji'], *words = got
+        st['got'] = got
+        st['times'], st['texts'], st['romaji'], *words = sumber.sisipkan_jeda(*got) if cfg.countdown else got
         st['words'] = words[0] if words else []     # hanya sebagian sumber yang punya
         win.marks.clear()
         st['missing'] = ''
@@ -567,7 +572,7 @@ def searched(turn, found):
     if st['turn'] == turn:
         st['searching'] = st['loading'] = False
         if not found:
-            st.update(times=[], texts=[], romaji=[])
+            st.update(times=[], texts=[], romaji=[], got=None)
         song.changed()
     return False
 
@@ -601,8 +606,29 @@ class Song:
                 'layanan': [sumber.layanan(k)[0] for k, on in sumber.urutan(cfg.sources) if on],
                 'mencari': self.searching, 'sudah': self.asked, 'gagal': self.failed, 'calon': self.found,
                 'salah_file': self.unusable, 'folder': self.folder(t),
-                'dipakai': [list(c.lirik[0]) == list(st['times']) and list(c.lirik[1]) == list(st['texts'])
-                            for c in self.found]}
+                'dipakai': [self.same(c.lirik) for c in self.found], 'romaji': any(st['romaji'])}
+
+    def same(self, lirik):
+        """Apakah lirik ini yang sedang dipakai?"""
+        return bool(st['got']) and [list(x) for x in lirik[:2]] == [list(x) for x in st['got'][:2]]
+
+    def copy(self, romaji):
+        """Salin lirik lagu ini ke papan klip; jeda menjadi baris kosong."""
+        if not st['got']:
+            return
+        _, texts, roman = st['got'][:3]
+        lines = []
+        for t, r in zip(texts, roman):
+            if t == '♪':
+                lines += [''] * bool(lines and lines[-1])
+            else:
+                lines += [t, r] if romaji and r else [t]
+        board = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        board.set_text('\n'.join(lines).strip() + '\n', -1)
+        board.store()       # tetap ada setelah Susur ditutup
+
+    def full(self):
+        open_lyrics(Gtk.get_current_event_time())
 
     def search(self):
         t = st['track']
@@ -655,7 +681,7 @@ class Song:
         self.replace(c.lirik, c.dari)
 
     def replace(self, lirik, dari, track=None):
-        same = track in (None, st['track']) and list(lirik[0]) == list(st['times']) and list(lirik[1]) == list(st['texts'])
+        same = track in (None, st['track']) and self.same(lirik)
         # geseran yang lama untuk lirik yang lama
         self.set(track=track, lirik=[list(x) for x in lirik], dari=dari, sembunyi=False, **({} if same else {'geser': 0.0}))
 
@@ -727,6 +753,10 @@ class Clock:
         # laporan hanya bisa telat, jadi yang paling maju dalam 4 detik paling tepat
         self.samples = [x for x in self.samples if now - x[0] < 4] + [(now, d)]
         self.base += (max(x[1] for x in self.samples) - self.base) * (1 if gap > 0.8 else 0.3)
+
+    def jump(self, pos, now):
+        """Lagunya baru dipindahkan dari sini. Laporan lama yang belum berubah tetap diabaikan, karena self.last tidak dibuang."""
+        self.samples, self.base, self.seen, self.paused = [(now, pos - now)], pos - now, now, None
 
     def now(self, now):
         if self.base is None:
@@ -871,6 +901,11 @@ def watch():
                 name = st['name']
                 info = (name, prop(name, 'PlaybackStatus'), prop(name, 'Metadata')) if name else None
                 last = time.monotonic()
+                if lyrics and name:
+                    try:
+                        st['can_seek'] = bool(prop(name, 'CanSeek'))
+                    except (GLib.Error, KeyError):
+                        st['can_seek'] = False
             pos = when = None
             if info and info[1] == 'Playing':
                 a = time.monotonic()
@@ -901,6 +936,36 @@ def control(method):
     elif st['name']:
         bus.call(st['name'], '/org/mpris/MediaPlayer2', 'org.mpris.MediaPlayer2.Player', method,
                  None, None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, None)
+
+
+def seek(k):
+    """Lompat ke baris k di lagu yang sedang diputar."""
+    name, now = st['name'], time.monotonic()
+    if not name or not 0 <= k < len(st['times']):
+        return
+    target = max(0.0, st['times'][k] - cfg.offset - st['shift'])
+    if st['status'] == 'Playing':
+        clock.jump(target, now)
+    else:       # posisi yang diingat saat dijeda tidak berlaku lagi
+        clock.paused = None
+    win.cur = st['times'][k]
+    win.refresh()
+    if WINDOWS:
+        windows.lompat(name, target)
+        return
+
+    def run():
+        try:
+            path = str(prop(name, 'Metadata').get('mpris:trackid') or '')
+            if GLib.Variant.is_object_path(path) and not path.endswith('/NoTrack'):
+                args = 'SetPosition', GLib.Variant('(ox)', (path, round(target * 1e6)))
+            else:       # tanpa id lagu hanya bisa maju atau mundur dari posisi sekarang
+                args = 'Seek', GLib.Variant('(x)', (round(target * 1e6) - prop(name, 'Position'),))
+            call(name, '/org/mpris/MediaPlayer2', 'org.mpris.MediaPlayer2.Player', *args, '()')
+        except GLib.Error as e:
+            print('MPRIS:', e.message, file=sys.stderr)
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def read_track(name, md):
@@ -960,7 +1025,7 @@ def update(info, pos, when):
     if new != old:
         key = new and hashlib.md5(f'{new.artist}|{new.title}|{new.dur}'.encode()).hexdigest()
         st.update(key=key, track=new, artist=new.artist if new else '', title=new.title if new else '',
-                  times=[], texts=[], romaji=[], words=[], idx=-1, missing='', loading=bool(new),
+                  times=[], texts=[], romaji=[], words=[], got=None, idx=-1, missing='', loading=bool(new),
                   # di antara dua lagu dari pemutar yang sama notch tidak perlu hilang dulu
                   searching=bool(new and old and new.pid == old.pid and win.get_visible()))
         if new:
@@ -1740,6 +1805,14 @@ class Notch(Gtk.Window):
         up = 0 if cfg.lines % 2 or not cfg.lines else max(0, min(cfg.line_height, space - cfg.size * 1.5) / 2)
         return top, gap, (top + cfg.height - gap) / 2 - up
 
+    def pause(self, k):
+        """(mulai, selesai) kalau baris k adalah jeda panjang sebelum lirik berikutnya, selain itu None. -1: sebelum lirik pertama."""
+        times = st['times']
+        if not cfg.countdown or not -1 <= k < len(times) - 1 or (st['texts'][k] != '♪' if k >= 0 else not self.rows()[0]):
+            return None
+        a, b = times[k] if k >= 0 else 0.0, times[k + 1]
+        return (a, b) if b - a >= sumber.JEDA else None
+
     def only_romaji(self, k):
         """Baris k tampil sebagai romaji saja, tanpa tulisan aslinya."""
         return bool(k >= 0 and cfg.romaji and cfg.romaji_only and st['romaji'][k])
@@ -1753,6 +1826,9 @@ class Notch(Gtk.Window):
         times = st['times']
         if not times:
             return 0.0
+        pause = self.pause(k)
+        if pause:       # dibulatkan, supaya notch tidak digambar ulang terus selama jeda
+            return round(60 * max(0.0, min(1.0, (self.cur - pause[0]) / (pause[1] - pause[0])))) / 60
         if roman is None:
             roman = self.only_romaji(k)
         if not self.timed(k, roman):      # romaji buatan sendiri tidak punya waktu per kata, jadi ikut tulisan aslinya
@@ -1818,6 +1894,8 @@ class Notch(Gtk.Window):
         return item[3]
 
     def line(self, k):
+        if self.pause(k):
+            return '●  ●  ●'
         if self.only_romaji(k):
             return st['romaji'][k]
         return st['texts'][k] if k >= 0 else '♪' if self.rows()[0] else '♪ ' + st['title']
@@ -2119,8 +2197,11 @@ def change(**new):
 
 
 def reconfigure():
-    global asked, sudachi_lama
+    global asked, sudachi_lama, countdown_lama
     win.reconfigure()
+    if cfg.countdown != countdown_lama and st['got']:
+        apply(st['turn'], st['got'])
+    countdown_lama = cfg.countdown
     if (cfg.sources, cfg.word_timing, cfg.lyrics_folder) != asked:       # cari ulang lagu yang sekarang dengan sumber yang baru
         asked = cfg.sources, cfg.word_timing, cfg.lyrics_folder
         if st['track']:
@@ -2134,6 +2215,9 @@ def reconfigure():
         settings.sync()
         if settings.bahasa != bahasa.kode:
             GLib.idle_add(retranslate)      # nanti, karena isian bahasanya sendiri ikut dibuang
+    if lyrics and lyrics.bahasa != bahasa.kode:
+        lyrics.destroy()
+        open_lyrics()
 
 
 def retranslate():
@@ -2332,7 +2416,7 @@ sys.setswitchinterval(0.001)     # utas lain cepat memberi giliran ke animasi
 signal.signal(signal.SIGINT, signal.SIG_DFL)
 Gtk.init(None)
 settings, sambutan, asked, updater, addons = None, None, (cfg.sources, cfg.word_timing, cfg.lyrics_folder), None, None
-sudachi_lama = cfg.sudachi
+sudachi_lama, countdown_lama, lyrics = cfg.sudachi, cfg.countdown, None
 win = Notch()
 pending = 0
 
@@ -2356,6 +2440,50 @@ def check_update():
 def open_song(when=0):
     open_settings(when)
     settings.buka('Lagu ini')
+
+
+def open_lyrics(when=0):
+    """Jendela berisi seluruh lirik lagu yang sedang diputar."""
+    global lyrics
+
+    def closed(w):
+        global lyrics
+        if lyrics is w:
+            lyrics = None
+
+    def state():
+        found = bool(st['texts'])
+        roman = st['romaji'] if cfg.romaji else nothing
+        if cfg.romaji_only and any(roman):
+            if only[:2] != [st['texts'], roman]:        # dibuat sekali saja, karena jendelanya disusun ulang kalau daftarnya baru
+                only[:] = st['texts'], roman, [r or t for t, r in zip(st['texts'], roman)]
+            texts, roman = only[2], nothing
+        else:
+            texts = st['texts']
+        return {'judul': st['title'] or tr('Tidak ada lagu yang diputar'), 'artis': st['artist'], 'teks': texts, 'romaji': roman,
+                'baris': line_now(), 'bisa': st['can_seek'],
+                'pesan': '' if found or not st['track'] else tr('Lirik tidak ditemukan') if st['missing'] == 'none' else
+                tr('Layanan lirik tidak bisa dihubungi') if st['missing'] else
+                tr('Lirik lagu ini tidak dicari otomatis.') if skipped(st['track']) else
+                tr('Liriknya tidak ditampilkan.') if lagu.pilihan(st['artist'], st['title'], st['track'].dur)['sembunyi'] else
+                tr('Mencari lirik…')}
+
+    nothing, only = [], [None, None, None]
+    if not lyrics:
+        lyrics = LirikLengkap(state, seek, song.copy, cfg.theme)
+        lyrics.connect('destroy', closed)
+    lyrics.realize()
+    if WINDOWS or WAYLAND or not when:
+        lyrics.present()
+    else:
+        lyrics.present_with_time(when)
+
+
+def line_now():
+    """Baris yang sedang dinyanyikan, juga selama notch disembunyikan. -1: belum ada."""
+    if st['status'] == 'Playing' and clock.base is not None:
+        return bisect.bisect_right(st['times'], clock.now(time.monotonic()) + cfg.offset + st['shift']) - 1
+    return bisect.bisect_right(st['times'], win.cur) - 1
 
 
 def open_guide(when=0):
@@ -2405,7 +2533,7 @@ def welcome():
     sambutan.present()
 
 
-icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, open_song,
+icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, open_song, open_lyrics,
                  lambda: win.arrange, win.set_arrange, open_guide,
                  lambda: (*lock_target(), bool(st['lock'])), set_lock,
                  None if XWAYLAND else (lambda: cfg.hide_fullscreen, hide_on_fullscreen),
@@ -2422,7 +2550,7 @@ if WINDOWS:
     GLib.timeout_add(300, lambda: windows.diminta() and open_settings() or True)
     if DIPERBARUI:      # dipasang saat tidak ada lagu, supaya liriknya tidak mendadak hilang
         updater = pembaruan.Pembaruan(lambda: cfg.auto_update,
-                                      lambda: st['status'] != 'Playing' and not settings and not sambutan and not win.edit,
+                                      lambda: st['status'] != 'Playing' and not settings and not sambutan and not lyrics and not win.edit,
                                       lambda: GLib.idle_add(close_notch))
         updater.start()
         addons = pembaruan.Tambahan(lambda: GLib.idle_add(addon_installed))

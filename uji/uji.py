@@ -345,17 +345,17 @@ finally:
             user32.PostMessageW(atur, 0x10, 0, 0)
             time.sleep(1)
             klik_tray(0x204)
-            klik(r.left + 60, r.top + 58)       # baris ketiga: sembunyikan notch
+            klik(r.left + 60, r.top + 80)       # baris keempat: sembunyikan notch
             cek('menu tray menyembunyikan notch', 'collapsed = true' in config.read_text(encoding='utf-8'))
             klik_tray(0x204)
             foto('7-tray-tercentang')
-            klik(r.left + 60, r.top + 58)
+            klik(r.left + 60, r.top + 80)
             cek('menu tray memunculkan notch', 'collapsed = false' in config.read_text(encoding='utf-8'))
             klik_tray(0x204)
-            klik(r.left + 60, r.top + 80)       # baris keempat: sembunyikan saat layar penuh
+            klik(r.left + 60, r.top + 102)      # baris kelima: sembunyikan saat layar penuh
             cek('menu tray: sembunyikan saat layar penuh', 'hide_fullscreen = true' in config.read_text(encoding='utf-8'))
             klik_tray(0x204)
-            klik(r.left + 60, r.top + 102)      # baris kelima: atur posisi, tanpa lagu dan tanpa Ctrl
+            klik(r.left + 60, r.top + 124)      # baris keenam: atur posisi, tanpa lagu dan tanpa Ctrl
             notch = user32.FindWindowW(None, 'susur')
             foto('7-atur-posisi')
             cek('mode atur menampilkan notch tanpa lagu', user32.IsWindowVisible(notch))
@@ -375,17 +375,30 @@ finally:
             klik(n.right - 26, n.top + 15)      # ikon centang
             cek('ikon centang mengakhiri mode atur', not user32.IsWindowVisible(notch))
             # kunci pemutar: judul dari pemutar kedua baru ditanyakan ke server lirik setelah kuncinya dilepas
-            dua = [subprocess.Popen([sys.executable, 'uji/uji_pemutar.py'], stdout=subprocess.DEVNULL, stderr=log)]
+            catat = open(hasil / f'{nama}-pemutar.txt', 'w+', encoding='utf-8')
+            dua = [subprocess.Popen([sys.executable, 'uji/uji_pemutar.py'], stdout=catat, stderr=log)]
             time.sleep(5)
             klik_tray(0x204)
-            klik(r.left + 60, r.top + 124)      # baris keenam: kunci ke pemutar yang sekarang
+            klik(r.left + 60, r.top + 58)       # baris ketiga: lirik lengkap
+            penuh = user32.FindWindowW(None, 'Lirik lengkap')
+            foto('7-lirik-lengkap')
+            cek('jendela lirik lengkap', penuh)
+            if penuh:
+                w = kotak(penuh)
+                klik(w.left + 100, w.top + 200)     # salah satu barisnya
+                foto('7-lirik-lengkap-lompat')
+                cek('klik baris: pemutar berpindah', 'posisi' in (hasil / f'{nama}-pemutar.txt').read_text(encoding='utf-8'))
+                user32.PostMessageW(penuh, 0x10, 0, 0)
+                time.sleep(1)
+            klik_tray(0x204)
+            klik(r.left + 60, r.top + 146)      # baris ketujuh: kunci ke pemutar yang sekarang
             dua.append(subprocess.Popen([sys.executable, 'uji/uji_pemutar.py', 'Kedua.Musik', 'Lagukedua'],
                                         stdout=subprocess.DEVNULL, stderr=log))
             time.sleep(6)
             cek('kunci pemutar: tidak berpindah', not any('Lagukedua' in p for p in Lrclib.diminta), Lrclib.diminta)
             klik_tray(0x204)
             foto('7-terkunci')
-            klik(r.left + 60, r.top + 124)
+            klik(r.left + 60, r.top + 146)
             time.sleep(5)
             cek('kunci pemutar dilepas: berpindah', any('Lagukedua' in p for p in Lrclib.diminta), Lrclib.diminta)
             for p in dua:

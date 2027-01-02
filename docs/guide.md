@@ -87,7 +87,13 @@ Some icons don't fit on a small notch; everything is also in the settings. You c
 
 To keep the notch off movies and games, check "Hide during full screen" in the tray menu, or under "Position and size" in the settings. The notch disappears while a full-screen app is on the same monitor, then comes back by itself. This option is not available on GNOME Wayland.
 
-At the top, the notch covers the panel; on the other sides it avoids it. Its size and position are remembered for each side. On a short notch, the title and then the romaji are left out so that the lyrics fit.
+At the top, the notch covers the panel; on the other sides it avoids it. To keep the notch right at the edge of the screen on every side, turn on "Cover the panel" ("Cover the taskbar" on Windows) on the "Position and size" page of the settings. Its size and position are remembered for each side. On a short notch, the title and then the romaji are left out so that the lyrics fit.
+
+### Full lyrics
+
+Choose "Full lyrics" in the tray menu, or press "Open" on the "This song" page of the settings. The window follows the line being sung. Click a line to jump to it; this only works if the player allows it. "Copy lyrics" copies all of the lyrics.
+
+During long breaks, three dots in the notch fill up slowly until the next line starts. If the lyrics don't mark the break, Susur estimates it. To turn this off, use "Countdown during long breaks" on the "Lyrics" page.
 
 ### When the lyrics are wrong
 

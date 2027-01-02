@@ -71,6 +71,7 @@ async def baca(sesi):
     status = {Status.PLAYING: 'Playing', Status.PAUSED: 'Paused'}.get(info.playback_status, 'Stopped')
     pos, akhir = waktu.position.total_seconds(), waktu.end_time.total_seconds()
     return {'PlaybackStatus': status, 'sesi': sesi,
+            'CanSeek': bool(info.controls and info.controls.is_playback_position_enabled),
             'Metadata': {'xesam:title': md.title, 'xesam:artist': md.artist, 'xesam:album': md.album_title,
                          'mpris:length': (akhir - waktu.start_time.total_seconds()) * 1e6,
                          'susur:video': md.playback_type == MediaPlaybackType.VIDEO} if md else {},
@@ -140,6 +141,18 @@ def kendali(name, method):
     async def kirim():
         await {'Previous': sesi.try_skip_previous_async, 'Next': sesi.try_skip_next_async,
                'PlayPause': sesi.try_toggle_play_pause_async}[method]()
+
+    asyncio.run_coroutine_threadsafe(kirim(), loop)
+
+
+def lompat(name, detik):
+    """Pindahkan lagunya ke detik itu."""
+    isi = pemutar.get(name)
+    if not isi or not loop:
+        return
+
+    async def kirim():      # satuannya 100 nanodetik
+        await isi['sesi'].try_change_playback_position_async(round(detik * 1e7))
 
     asyncio.run_coroutine_threadsafe(kirim(), loop)
 

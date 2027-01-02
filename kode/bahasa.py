@@ -265,6 +265,29 @@ INGGRIS = {
     'Slot ini dikosongkan. Tampilan notch sekarang tidak berubah.':
         'This slot will be cleared. The notch keeps its current look.',
     'Hapus': 'Delete',
+    'Tutupi taskbar': 'Cover the taskbar',
+    'Tutupi panel': 'Cover the panel',
+    'Notch menempel tepat di batas layar di semua sisi, di atas taskbar. Klik biasa tetap sampai ke taskbar.':
+        'The notch sits right at the edge of the screen on every side, on top of the taskbar. Normal clicks still reach the '
+        'taskbar.',
+    'Notch menempel tepat di batas layar di semua sisi, di atas panel. Di sisi atas ini selalu berlaku. Klik biasa tetap '
+    'sampai ke panel.':
+        'The notch sits right at the edge of the screen on every side, on top of the panel. At the top this is always the '
+        'case. Normal clicks still reach the panel.',
+    # lirik lengkap, salin, dan hitung mundur
+    'Lirik lengkap': 'Full lyrics',
+    'Lirik lagu ini': 'Lyrics of this song',
+    'Lihat seluruh liriknya di satu jendela': 'See all of the lyrics in one window',
+    'Buka': 'Open',
+    'Salin lirik': 'Copy lyrics',
+    'Lirik saja': 'Lyrics only',
+    'Dengan romanisasi': 'With romanization',
+    'Disalin': 'Copied',
+    'Klik satu baris untuk melompat ke bagian itu.': 'Click a line to jump to that part.',
+    'Pemutar ini tidak bisa dipindahkan ke bagian lain dari Susur.': "Susur can't move this player to another part of the song.",
+    'Hitung mundur saat jeda panjang': 'Countdown during long breaks',
+    'Tiga titik terisi pelan-pelan selama tidak ada yang dinyanyikan, sampai lirik berikutnya mulai.':
+        'Three dots fill up slowly while nothing is being sung, until the next line starts.',
     # simpanan lirik
     'Simpanan lirik': 'Saved lyrics',
     '{} lagu, {}': '{} songs, {}',

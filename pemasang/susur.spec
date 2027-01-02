@@ -35,7 +35,7 @@ a = Analysis(['../susur.py'], pathex=[KODE], binaries=[(os.path.join(sys.base_pr
                                  'module-versions': {'Gtk': '3.0', 'Gdk': '3.0', 'PangoCairo': '1.0'}}},
              excludes=['tkinter', 'pykakasi', 'pypinyin', 'wrapt', 'deprecated', 'jaconv',
                        'sudachipy', 'sudachidict_small'])
-kurang = {'utama', 'romaji', 'pembaruan', 'windows', 'gaya_windows', 'pengaturan', 'sambutan'} - {n for n, *_ in a.pure}
+kurang = {'utama', 'romaji', 'pembaruan', 'windows', 'gaya_windows', 'pengaturan', 'sambutan', 'suara', 'lengkap'} - {n for n, *_ in a.pure}
 assert not kurang, f'tidak ikut terbungkus: {kurang}'
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name='susur', console=False, icon='../build/susur.ico',
           version=keterangan)

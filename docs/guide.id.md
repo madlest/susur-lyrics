@@ -87,7 +87,13 @@ Pada notch yang kecil, sebagian ikon tidak muat; semuanya juga ada di pengaturan
 
 Supaya notch tidak menutupi film atau game, centang "Sembunyikan saat layar penuh" di menu tray, atau di pengaturan bagian "Posisi dan ukuran". Notch menghilang selama ada aplikasi layar penuh di layar yang sama, lalu muncul lagi sendiri. Di GNOME Wayland pilihan ini tidak ada.
 
-Di atas, notch menutupi panel; di sisi lain ia menghindarinya. Ukuran dan posisi diingat untuk tiap sisi. Pada notch yang pendek, judul lalu romaji tidak ditampilkan supaya liriknya muat.
+Di atas, notch menutupi panel; di sisi lain ia menghindarinya. Supaya notch menempel tepat di batas layar di semua sisi, nyalakan "Tutupi panel" (di Windows "Tutupi taskbar") di pengaturan bagian "Posisi dan ukuran". Ukuran dan posisi diingat untuk tiap sisi. Pada notch yang pendek, judul lalu romaji tidak ditampilkan supaya liriknya muat.
+
+### Lirik lengkap
+
+Pilih "Lirik lengkap" di menu tray, atau tekan "Buka" di pengaturan bagian "Lagu ini". Jendelanya mengikuti baris yang dinyanyikan. Klik satu baris untuk melompat ke sana; ini hanya bisa kalau pemutarnya mengizinkan. "Salin lirik" menyalin seluruh liriknya.
+
+Selama jeda panjang, tiga titik di notch terisi pelan-pelan sampai lirik berikutnya mulai. Kalau liriknya tidak menandai jeda, Susur memperkirakannya. Matikan lewat "Hitung mundur saat jeda panjang" di halaman "Lirik".
 
 ### Kalau liriknya salah
 
