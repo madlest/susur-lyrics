@@ -12,7 +12,7 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/lisensi-MIT-5b6bc0" alt="lisensi: MIT"></a>
 <a href="https://trakteer.id/madlest"><img src="https://img.shields.io/badge/Trakteer-traktir%20saya-e50027?labelColor=b8001f&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABEAAAAcCAQAAAAt%2BpyvAAABNUlEQVQoz3VTK3bDMBCc9fMR5ENERwgK6wGCy4z6XoAvUVpWFhRRg8CyoLIa1jzYXExToL%2Ba7IBdr%2BZp9iOD4uEGGlpajjETgRR6gqV1uqZ0AABQ4egjzAAVSksy%2Fg7jNA0tjRueCDnNJZDHRgjghBkrgF1IHOJJHwPZ8EoFYIYGANzSCQWgwpAS%2B3Tvt6y53DE2XMO33wf%2BXLXppX6LWmRfajcxhEIl9%2FC1Bh%2B7mjnJ1lPJF4ATr2hMPnAUcALN%2F60kjLQc8Wi3BQyXrtqXqr23vIAdLnLHJflMS0KmGdzYCFGFcWU7NEKy4bNm8D3OKNdyRbmEk8Qxrl1%2BDJwS6YTzg44K0lxPuq9GvnGSG6%2ByPaUAsuEs7bK4cMmvvYbTtDTitPxgbVsO9gbwBZTix2hhnKb8AQuJNSK%2BLBWUAAAAAElFTkSuQmCC" alt="Traktir saya di Trakteer"></a>
 
-<img src="gambar/notch.gif" width="800" alt="Notch di atas desktop mewarnai lirik Jepang dan romajinya kata demi kata. Dengan Ctrl ia ditarik ke tepi kanan, ke bawah, lalu kembali ke atas, menghilang selama musik dijeda, dan memudar sehingga kotak centang di bawahnya bisa diklik">
+<img src="gambar/notch.gif" width="800" alt="Notch di atas desktop mewarnai lirik Jepang dan romajinya kata demi kata. Dengan Ctrl ia ditarik ke tepi kanan, ke bawah, lalu kembali ke atas, menghilang selama musik dijeda, dan memudar sehingga kotak centang di bawahnya bisa diklik. Lalu jendela lirik lengkap dibuka dari menu tray, dan klik pada satu baris melompat ke sana">
 
 </div>
 
@@ -62,7 +62,7 @@ Lalu buka "Susur" dari menu aplikasi. Mulai login berikutnya, Susur terbuka send
 
 ## Pakai
 
-<p align="center"><img src="gambar/atur.gif" width="560" alt="Selama Ctrl ditahan, notch digeser, dilebarkan, diperbesar hurufnya, lalu dikembalikan ke atas"></p>
+<p align="center"><img src="gambar/atur.gif" width="560" alt="Selama Ctrl ditahan, huruf notch diperbesar, notch ditinggikan, dipindah ke tepi kanan, lalu dikembalikan ke atas"></p>
 
 Tombol-tombol notch baru terlihat saat **Ctrl** ditahan. Tahan Ctrl dengan kursor di atas notch (di X11, Windows, dan Cinnamon Wayland), atau pilih "Atur posisi notch" di menu tray, lalu:
 
@@ -82,7 +82,7 @@ Liriknya berasal dari pihak ketiga, milik pemegang haknya masing-masing, dan bis
 
 ## Kebijakan tanda tangan kode
 
-Pemasang Windows belum bertanda tangan digital. Pemasang itu dibuat oleh GitHub Actions dari repositori ini. File resmi hanya ada di [halaman rilis](https://github.com/madlest/susur-lyrics/releases) dan di repositori apt Susur. [Selengkapnya](docs/guide.id.md#kebijakan-tanda-tangan-kode)
+Pemasang Windows belum bertanda tangan digital. Pemasang itu dibuat oleh GitHub Actions dari repositori ini. Situs resminya hanya [susur.madlest.my.id](https://susur.madlest.my.id). File resmi hanya ada di [halaman rilis](https://github.com/madlest/susur-lyrics/releases) dan di repositori apt Susur. [Selengkapnya](docs/guide.id.md#kebijakan-tanda-tangan-kode)
 
 ## Tentang proyek ini
 
