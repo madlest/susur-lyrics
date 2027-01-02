@@ -20,7 +20,7 @@ Synced lyrics on the edge of your screen, following the song that is playing. Th
 
 *Susur* is Indonesian for moving along an edge, which is what the notch does: you can slide it along any side of the screen.
 
-- Works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, and other players that support MPRIS (Linux) or the system media controls (Windows)
+- Works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC (Linux only), Celluloid, and other players that support MPRIS (Linux) or the system media controls (Windows)
 - The color follows each word as it is sung, for songs that have word timing
 - Romaji, pinyin, and Korean romanization below the original lyrics
 - Ready-made styles, or set your own colors, fonts, and size
@@ -82,7 +82,7 @@ Lyrics come from third parties, belong to their respective owners, and can be wr
 
 ## Code signing policy
 
-The Windows installers are not signed yet. Official files are only on the [releases page](https://github.com/madlest/susur-lyrics/releases), built by GitHub Actions from this repository. [Details](docs/guide.md#code-signing-policy)
+The Windows installers are not signed yet. They are built by GitHub Actions from this repository. Official files are only on the [releases page](https://github.com/madlest/susur-lyrics/releases) and in the Susur apt repository. [Details](docs/guide.md#code-signing-policy)
 
 ## About this project
 

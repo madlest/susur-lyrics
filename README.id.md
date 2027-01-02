@@ -20,7 +20,7 @@ Lirik berjalan di tepi layar, mengikuti lagu yang sedang diputar. Notch-nya munc
 
 Namanya dari kata *susur*, bergerak di sepanjang tepi, karena notch-nya bisa digeser menyusuri sisi layar mana pun.
 
-- Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC, Celluloid, dan pemutar lain yang mendukung MPRIS (Linux) atau kontrol media sistem (Windows)
+- Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC (hanya di Linux), Celluloid, dan pemutar lain yang mendukung MPRIS (Linux) atau kontrol media sistem (Windows)
 - Warna lirik mengikuti tiap kata yang dinyanyikan, untuk lagu yang punya waktu per kata
 - Romaji, pinyin, dan romanisasi Korea di bawah lirik aslinya
 - Gaya siap pakai, atau atur sendiri warna, huruf, dan ukurannya
@@ -82,7 +82,7 @@ Liriknya berasal dari pihak ketiga, milik pemegang haknya masing-masing, dan bis
 
 ## Kebijakan tanda tangan kode
 
-Pemasang Windows belum bertanda tangan digital. File resmi hanya ada di [halaman rilis](https://github.com/madlest/susur-lyrics/releases) dan dibuat oleh GitHub Actions dari repositori ini. [Selengkapnya](docs/guide.id.md#kebijakan-tanda-tangan-kode)
+Pemasang Windows belum bertanda tangan digital. Pemasang itu dibuat oleh GitHub Actions dari repositori ini. File resmi hanya ada di [halaman rilis](https://github.com/madlest/susur-lyrics/releases) dan di repositori apt Susur. [Selengkapnya](docs/guide.id.md#kebijakan-tanda-tangan-kode)
 
 ## Tentang proyek ini
 
