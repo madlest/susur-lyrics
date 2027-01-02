@@ -79,6 +79,15 @@ LUNAK = dict(zip('ハヒフヘホカキクケコ', 'バビブベボガギグゲ�
 LETUP = dict(zip('ハヒフヘホ', 'パピプペポ'))
 GABUNG = {('いつ', 'も'), ('で', 'も'), ('か', 'な'), ('ん', 'だ'),
           ('一昨', '日'), ('居', '場所'), ('飛行', '機')}        # dua kata menurut Sudachi, biasanya ditulis satu
+# kata kerja yang melengkapi kata kerja di depannya: 走り続ける hashiritsuzukeru, 歩き出せる arukidaseru
+PELENGKAP = set("""出す だす 出せる だせる 続ける つづける 続く つづく 始める はじめる 終わる おわる 終える おえる 切る きる 切れる きれる
+過ぎる すぎる 果てる はてる 合う あう 合える あえる 逢う 逢える 直す なおす 直せる 抜く ぬく 抜ける 尽くす つくす 尽くせる 尽きる 渡る わたる
+込む こむ 込める 掛ける かける 掛かる かかる 得る える うる まくる 去る さる 上げる あげる 上がる あがる 付く つく 付ける つける
+慣れる なれる 遂せる おおせる 遂げる 損ねる そこねる 損なう そこなう 忘れる かねる 兼ねる ゆく 行く 往く 逝く いく 来る""".split())
+# ungkapan yang dipecah kamus, tetapi lazim ditulis satu kata: itsuka, soredemo, dakara
+UNGKAPAN = {tuple(u.split('+')) for u in """いつ+か どこ+か どう+か 誰+か だれ+か 何+か なに+か なぜ+か 何故+か
+それ+でも いつ+でも どこ+でも 誰+でも だれ+でも 何+でも なん+でも なん+で 何+で なん+だ なん+て なん+か どう+して どう+しても どう+しよう もし+も
+何+も+か+も なに+も+か+も 何+も+かも なに+も+かも だ+から だ+けど だ+けれど だ+って と+か か+も""".split()}
 # aksara Mandarin yang bacaannya bergantung pada kata di sekitarnya; yang dibetulkan aksara terakhir di pola
 BACAAN_HAN = [(re.compile(pola), bunyi) for pola, bunyi in (
     (r'(.)\1地', 'de'),                                                     # 慢慢地
@@ -334,6 +343,34 @@ def baca_bilangan(s):
     return latin(''.join(bilangan(angka, s[n:], HITUNGAN[s[n:]])) + ke)
 
 
+def satukan(out):
+    """Sambung UNGKAPAN di antara pasangan (tulisan asli, romaji), yang terpanjang lebih dulu."""
+    jadi, i = [], 0
+    while i < len(out):
+        n = next((n for n in (4, 3, 2) if tuple(o for o, _ in out[i:i + n]) in UNGKAPAN), 1)
+        jadi.append((''.join(o for o, _ in out[i:i + n]), ''.join(r for _, r in out[i:i + n])))
+        i += n
+    return jadi
+
+
+def menempel(lama, sebelum, jenis, orig, dasar):
+    """Apakah kata ini akhiran dari kata sebelumnya, walaupun kamus menganggapnya kata sendiri?
+    lama: huruf terakhir kata sebelumnya; sebelum dan jenis: bagian kalimatnya; dasar: bentuk kamus kata ini."""
+    bentuk = sebelum[5]
+    if sebelum[0] == '動詞' and '音便' in bentuk and orig[0] in 'だで' and jenis[0] in ('助動詞', '助詞'):     # 繋いだ, 死んだら
+        return True
+    if sebelum[1] == '準体助詞' and lama == 'ん' and jenis[0] == '助動詞' and orig[0] in 'だで':     # んだろう, んです; bukan のだろう
+        return True
+    if jenis[1] == '準体助詞' and orig == 'ん' and lama == 'な' and sebelum[0] == '助動詞':     # なんだ
+        return True
+    if orig == 'たって' and jenis[0] == '助詞' and sebelum[0] in ('動詞', '形容詞', '助動詞'):     # 泣いたって
+        return True
+    if jenis[:2] == ('形状詞', '助動詞語幹') and orig == 'そう':       # 泣きそう, 悲しそう; bukan 泣くそう
+        return bentuk.startswith(('連用形', '語幹')) or sebelum[0] in ('形状詞', '接尾辞')
+    return (sebelum[0] == '動詞' and bentuk.startswith('連用形') and '音便' not in bentuk
+            and jenis[0] == '動詞' and dasar in PELENGKAP)
+
+
 def kelompok(morfem):
     """Pasangan (tulisan asli, romaji) per kata dari hasil Sudachi. Akhiran disambung ke kata sebelumnya."""
     teks = ''.join(m.surface() for m in morfem)
@@ -367,7 +404,8 @@ def kelompok(morfem):
             if topik:
                 orig, kana = orig[:-1], kana[:-1]
             sambung = sebelum and out[-1][1] is not None and (
-                hitung or jenis[0] == '助動詞' and m.dictionary_form() not in ('だ', 'です', 'じゃ', 'らしい', 'みたい')
+                hitung or menempel(out[-1][0][-1], sebelum, jenis, orig, m.dictionary_form())
+                or jenis[0] == '助動詞' and m.dictionary_form() not in ('だ', 'です', 'じゃ', 'らしい', 'みたい')
                 or jenis[0] == '接尾辞' and not (koreksi_ini and orig in '君海')
                 or jenis[1] == '接続助詞' and orig in ('て', 'で', 'ば', 'ちゃ', 'たり', 'だり')
                 or sebelum[0] == '動詞' and out[-1][0][-1] == 'ん' and orig in ('で', 'だ')      # 叫んだ
@@ -380,7 +418,7 @@ def kelompok(morfem):
                 out.append([orig, kana])
             if topik:
                 out.append(['は', None])
-    return [(o, PARTIKEL.get(o) or o.translate(TANDA).strip() if k is None else latin(k)) for o, k in out]
+    return satukan([(o, PARTIKEL.get(o) or o.translate(TANDA).strip() if k is None else latin(k)) for o, k in out])
 
 
 def pemisah(pakai_sudachi=True):

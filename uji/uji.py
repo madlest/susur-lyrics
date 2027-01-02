@@ -272,6 +272,7 @@ try:
         lain = sudachi.with_name('sudachipy-lain')
         for apa, baris, harapan in (('Sudachi', '\u660e\u65e5\u5341\u6642\u306b', 'ashita juuji ni'),
                                     ('Sudachi: bilangan', '\u3082\u3046\u4e00\u56de', 'mou ikkai'),
+                                    ('Sudachi: spasi', '\u8d70\u308a\u7d9a\u3051\u305f\u3044\u3060\u3051\u306a\u3093\u3060', 'hashiritsuzuketai dake nanda'),
                                     ('pykakasi', '\u591c\u7a7a\u306b\u661f\u304c\u5149\u308b', 'yozora ni hoshi ga hikaru'),
                                     ('pykakasi: bilangan', '\u4e8c\u5341\u56de\u306e', 'nijukkai no')):
             if apa == 'pykakasi':       # dipakai kalau Sudachi tidak ada
