@@ -215,7 +215,7 @@ These services can see your IP address and have their own privacy policies, incl
 
 The visualizer, if you turn it on, reads the sound the computer plays while lyrics are showing. The sound is turned into bar heights right away: it is not saved or sent.
 
-Your settings, your choices for individual songs, and the cached lyrics stay on your computer, in `~/.config/susur` and `~/.cache/susur`. They show which songs you have played, and you can delete them at any time.
+Your settings, your choices for individual songs, and the cached lyrics stay on your computer, in `~/.config/susur` and `~/.cache/susur`. They show which songs you have played, and you can delete them at any time. To delete only the cached lyrics, press "Delete" under "Saved lyrics" on the "Lyrics services" page of the settings.
 
 ## Code signing policy
 

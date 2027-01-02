@@ -19,6 +19,7 @@ KATA = re.compile(r'<\d+:\d+(?:[.:]\d+)?>\s?')         # waktu per kata di dalam
 KANA = re.compile('[\u3041-\u3096\u30a1-\u30fa]')     # pembeda lagu Jepang dari Mandarin
 BUKAN_LATIN = re.compile('[\u3041-\u3096\u30a1-\u30fa\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3]')     # Jepang, Mandarin, Korea
 HAN = re.compile('[\u3400-\u4dbf\u4e00-\u9fff]')
+FILE_SIMPANAN = re.compile(r'[0-9a-f]{32}\.(?:lrc|\w+\.json)')       # lihat simpanan()
 TERPANJANG = 3600       # detik; yang lebih panjang pasti bukan lagu, dan ditolak lrclib
 VIDEO = re.compile(r'\.(?:mp4|m4v|mkv|webm|avi|mov|wmv|flv|mpe?g|m2ts|mts|ts|vob|ogv|3gp)(?:[?#]|$)', re.I)
 SELISIH = 3             # beda durasi yang masih dianggap rekaman yang sama
@@ -560,6 +561,30 @@ def simpanan(kode, kunci):
     # lrclib memakai nama lama supaya simpanan yang sudah ada tetap terpakai
     nama = kode if kode in LAYANAN else hashlib.md5(kode.encode()).hexdigest()[:12]
     return os.path.join(CACHE, kunci + ('.lrc' if kode == 'lrclib' else f'.{nama}.json'))
+
+
+def file_simpanan():
+    """[(kunci lagu, path, ukuran)] semua lirik dan romaji yang disimpan. Isi lain di folder itu, misalnya unduhan
+    pembaruan, tidak termasuk."""
+    out = []
+    try:
+        with os.scandir(CACHE) as isi:
+            for f in isi:
+                if FILE_SIMPANAN.fullmatch(f.name) and f.is_file(follow_symlinks=False):
+                    out.append((f.name[:32], f.path, f.stat().st_size))
+    except OSError as e:
+        print(CACHE, e, file=sys.stderr)
+    return out
+
+
+def hapus_simpanan():
+    """Hapus lirik dan romaji yang disimpan. Yang tadinya tidak ditemukan juga boleh dicari lagi."""
+    for _, f, _ in file_simpanan():
+        try:
+            os.remove(f)
+        except OSError as e:        # di Windows, file yang sedang dibaca tidak bisa dihapus
+            print(f, e, file=sys.stderr)
+    nihil.clear()
 
 
 def seirama(a, b):

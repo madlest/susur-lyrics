@@ -122,7 +122,8 @@ HALAMAN = [
     ('Warna', 'applications-graphics-symbolic', ['Warna']),
     ('Posisi dan ukuran', 'view-fullscreen-symbolic', ['Posisi dan ukuran']),
     ('Pemutar yang diikuti', 'media-playback-start-symbolic', ['Pemutar yang diikuti', 'Kunci pemutar']),
-    ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik', 'Lirik per kata', 'Tambah server lirik', 'Folder lirik']),
+    ('Layanan lirik', 'network-workgroup-symbolic', ['Layanan lirik', 'Lirik per kata', 'Tambah server lirik', 'Folder lirik',
+                                                            'Simpanan lirik']),
 ]
 HALAMAN_PANDUAN = ('Panduan', 'help-browser-symbolic', ['Panduan'])
 HALAMAN_PEMBARUAN = ('Pembaruan', 'view-refresh-symbolic', ['Pembaruan'])     # hanya di Windows
@@ -820,6 +821,9 @@ class Pengaturan(Gtk.Window):
                 if judul != nama:
                     box.pack_start(berkelas(Gtk.Label(label=tr(judul), xalign=0, margin_top=14, margin_bottom=4),
                                             'bagian'), False, False, 0)
+                if judul == 'Simpanan lirik':
+                    self.kartu_simpanan(box)
+                    continue
                 if judul in ISIAN:
                     sembunyi = SEMBUNYI if romaji.ada('sudachipy') else (*SEMBUNYI, 'sudachi')
                     for isi in ISIAN[judul]:
@@ -935,6 +939,33 @@ class Pengaturan(Gtk.Window):
         segarkan()
         nomor = GLib.timeout_add(400, segarkan)
         self.connect('destroy', lambda _: GLib.source_remove(nomor))
+
+    def kartu_simpanan(self, box):
+        """Jumlah lirik yang disimpan dan tombol untuk menghapusnya."""
+        kartu = berkelas(Gtk.Box(spacing=24), 'kartu')
+        keadaan, tombol = Gtk.Label(xalign=0), Gtk.Button(label=tr('Hapus'), valign=Gtk.Align.CENTER)
+        kartu.pack_start(keadaan, True, True, 0)
+        kartu.pack_start(tombol, False, False, 0)
+        box.pack_start(kartu, False, False, 0)
+        self.catatan(box, tr('Lirik yang sudah ditemukan disimpan di komputer ini, supaya tidak perlu diunduh lagi. Isinya juga '
+                             'menunjukkan lagu yang pernah diputar.'))
+
+        def segarkan(*_):
+            file = sumber.file_simpanan()
+            besar = sum(b for _, _, b in file)
+            ukuran = f'{max(1, round(besar / 1000))} KB' if besar < 999500 else f'{besar / 1e6:.1f} MB'
+            if bahasa.kode == 'id':
+                ukuran = ukuran.replace('.', ',')
+            keadaan.set_text(tr('{} lagu, {}').format(len({k for k, _, _ in file}), ukuran) if file else
+                             tr('Belum ada yang disimpan'))
+            tombol.set_sensitive(bool(file))
+
+        tombol.connect('clicked', lambda _: tanya(
+            self, tr('Hapus simpanan lirik?'),
+            tr('Liriknya akan dicari lagi di internet saat lagunya diputar. Pilihan di halaman "Lagu ini", file .lrc Anda, '
+               'dan pengaturan tidak ikut terhapus.'), tr('Hapus'), lambda: (sumber.hapus_simpanan(), segarkan())))
+        kartu.connect('map', segarkan)      # dihitung tiap kali halamannya dibuka
+        segarkan()
 
     def kartu(self, nama, tulisan, jenis, *batas):
         """Satu isian: tulisannya di kiri, alatnya di kanan."""

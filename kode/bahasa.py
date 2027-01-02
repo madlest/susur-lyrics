@@ -265,6 +265,19 @@ INGGRIS = {
     'Slot ini dikosongkan. Tampilan notch sekarang tidak berubah.':
         'This slot will be cleared. The notch keeps its current look.',
     'Hapus': 'Delete',
+    # simpanan lirik
+    'Simpanan lirik': 'Saved lyrics',
+    '{} lagu, {}': '{} songs, {}',
+    'Belum ada yang disimpan': 'Nothing saved yet',
+    'Lirik yang sudah ditemukan disimpan di komputer ini, supaya tidak perlu diunduh lagi. Isinya juga menunjukkan lagu yang '
+    'pernah diputar.':
+        'Lyrics that were found are saved on this computer, so they don\'t have to be downloaded again. They also show '
+        'which songs were played.',
+    'Hapus simpanan lirik?': 'Delete saved lyrics?',
+    'Liriknya akan dicari lagi di internet saat lagunya diputar. Pilihan di halaman "Lagu ini", file .lrc Anda, dan '
+    'pengaturan tidak ikut terhapus.':
+        'The lyrics will be looked up on the internet again when the songs play. Your choices on the "This song" page, your '
+        '.lrc files, and the settings are not deleted.',
     # tombol dan konfirmasi
     'Batal': 'Cancel',
     'Kembalikan ke bawaan': 'Restore defaults',

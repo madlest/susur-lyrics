@@ -215,7 +215,7 @@ Layanan itu bisa melihat alamat IP Anda dan punya kebijakan privasi sendiri, ter
 
 Visualizer, kalau dinyalakan, membaca suara yang keluar dari komputer selama lirik tampil. Suaranya langsung diubah menjadi tinggi batang: tidak disimpan dan tidak dikirim.
 
-Pengaturan, pilihan untuk tiap lagu, dan simpanan lirik tetap di komputer Anda, di `~/.config/susur` dan `~/.cache/susur`. Isinya menunjukkan lagu yang pernah Anda putar, dan boleh dihapus kapan saja.
+Pengaturan, pilihan untuk tiap lagu, dan simpanan lirik tetap di komputer Anda, di `~/.config/susur` dan `~/.cache/susur`. Isinya menunjukkan lagu yang pernah Anda putar, dan boleh dihapus kapan saja. Untuk menghapus simpanan liriknya saja, tekan "Hapus" di pengaturan bagian "Simpanan lirik", di halaman "Layanan lirik".
 
 ## Kebijakan tanda tangan kode
 
