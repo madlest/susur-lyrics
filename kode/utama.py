@@ -731,6 +731,7 @@ class Clock:
 
     def reset(self):
         self.last, self.seen, self.samples, self.base = None, 0.0, [], None
+        self.left = None        # (posisi lama dikurangi jam, sampai kapan diabaikan), lihat jump()
 
     def pause(self, now):
         """Ingat posisi saat dijeda, karena laporan pertama setelah dilanjutkan bisa masih yang lama."""
@@ -739,6 +740,11 @@ class Clock:
     def feed(self, pos, now):
         if pos == self.last:
             return
+        if self.left:
+            if now < self.left[1] and abs(pos - now - self.left[0]) < 1.2 < abs(self.base - self.left[0]):
+                self.last, self.seen = pos, now
+                return
+            self.left = None
         gap, self.last, self.seen = now - self.seen, pos, now
         if self.base is None:
             if self.paused is not None and 0 < self.paused - pos < 4:
@@ -756,7 +762,8 @@ class Clock:
         self.base += (max(x[1] for x in self.samples) - self.base) * (1 if gap > 0.8 else 0.3)
 
     def jump(self, pos, now):
-        """Lagunya baru dipindahkan dari sini. Laporan lama yang belum berubah tetap diabaikan, karena self.last tidak dibuang."""
+        """Lagunya baru dipindahkan dari sini. Pemutar bisa masih melaporkan posisi lama beberapa saat, jadi itu diabaikan."""
+        self.left = None if self.base is None else (self.base, now + 4.5)
         self.samples, self.base, self.seen, self.paused = [(now, pos - now)], pos - now, now, None
 
     def now(self, now):
@@ -1210,12 +1217,13 @@ class Notch(Gtk.Window):
             # di XWayland kursor di atas jendela yang tembus klik tidak diketahui, jadi pegangannya selalu bisa diklik
             self.input_shape_combine_region(None if on or XWAYLAND and cfg.collapsed else cairo.Region())
 
-    def area(self):
-        """(layar, layar tanpa panel) tempat notch berada."""
+    def area(self, over_panel=None):
+        """(layar, daerah yang boleh ditempati) di layar tempat notch berada. Daerahnya tanpa panel, kecuali over_panel;
+        kalau tidak disebut, menurut pengaturan."""
         m = self.monitor if WAYLAND and self.drag else Gdk.Display.get_default().get_monitor_at_point(
             cfg.x + cfg.width // 2, cfg.y + cfg.height // 2)
         full = m.get_geometry()
-        if cfg.over_panel:
+        if cfg.over_panel if over_panel is None else over_panel:
             return full, full
         return full, self.desktop.free(full) if self.desktop else m.get_workarea()
 
@@ -2306,9 +2314,9 @@ def set_size(size):
     return new
 
 
-def settings_beside_notch():
-    """Taruh jendela pengaturan di tengah daerah layar yang tidak ditempati notch."""
-    free = win.area()[1]
+def beside_notch(window):
+    """Taruh jendela pengaturan atau lirik lengkap di tengah daerah layar yang tidak ditempati notch."""
+    free = win.area(False)[1]
     x1, y1, x2, y2 = free.x, free.y, free.x + free.width, free.y + free.height
     x, y, w, h = win.box
     if cfg.edge == 'top':
@@ -2319,9 +2327,9 @@ def settings_beside_notch():
         x1 = max(x1, x + w)
     elif cfg.edge == 'right':
         x2 = min(x2, x)
-    w, h = min(settings.LEBAR, x2 - x1 - 24), max(320, min(settings.TINGGI, y2 - y1 - 56))    # 56: kepala jendela dan jarak
-    settings.set_default_size(w, h)
-    settings.move(x1 + (x2 - x1 - w) // 2, max(free.y, y1 + (y2 - y1 - h - 32) // 2))
+    w, h = min(window.LEBAR, x2 - x1 - 24), max(320, min(window.TINGGI, y2 - y1 - 56))    # 56: kepala jendela dan jarak
+    window.set_default_size(w, h)
+    window.move(x1 + (x2 - x1 - w) // 2, max(free.y, y1 + (y2 - y1 - h - 32) // 2))
 
 
 def open_settings(when=0):
@@ -2390,7 +2398,7 @@ def open_settings(when=0):
                               lambda pid, on: put('players', follow(pid, on)), lambda: sumber.urutan(cfg.sources),
                               close_notch, forget, updater, song, addons)
         settings.connect('destroy', closed)
-        settings_beside_notch()
+        beside_notch(settings)
     settings.realize()
     if WINDOWS or WAYLAND:
         settings.present()
@@ -2477,6 +2485,7 @@ def open_lyrics(when=0):
     if not lyrics:
         lyrics = LirikLengkap(state, seek, song.copy, cfg.theme)
         lyrics.connect('destroy', closed)
+        beside_notch(lyrics)
     lyrics.realize()
     if WINDOWS or WAYLAND or not when:
         lyrics.present()

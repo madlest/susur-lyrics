@@ -405,6 +405,7 @@ finally:
             penuh = user32.FindWindowW(None, 'Lirik lengkap')
             foto('7-lirik-lengkap')
             cek('jendela lirik lengkap', penuh)
+            cek('lirik lengkap tidak tertutup notch', penuh and kotak(penuh).top >= kotak(notch).bottom)
             if penuh:
                 w = kotak(penuh)
                 klik(w.left + 100, w.top + 200)     # salah satu barisnya

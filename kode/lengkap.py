@@ -22,8 +22,6 @@ class LirikLengkap(Gtk.Window):
         self.teks = self.romaji = None
         self.kini, self.label, self.disentuh, self.gulung = None, [], 0.0, 0
         tata(self, tema)
-        self.set_default_size(self.LEBAR, self.TINGGI)
-        self.set_position(Gtk.WindowPosition.CENTER)     # jangan tertutup notch
         tegak = Gtk.Orientation.VERTICAL
         self.judul = berkelas(Gtk.Label(xalign=0, wrap=True, max_width_chars=30), 'bagian')
         self.artis = berkelas(Gtk.Label(xalign=0, wrap=True, max_width_chars=30), 'redup')
