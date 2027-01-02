@@ -22,7 +22,9 @@ Lirik berjalan di tepi layar, mengikuti lagu yang sedang diputar. Notch-nya munc
 
 Namanya dari kata *susur*, bergerak di sepanjang tepi, karena notch-nya bisa digeser menyusuri sisi layar mana pun.
 
-- Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC (hanya di Linux), Celluloid, dan pemutar lain yang mendukung MPRIS (Linux) atau kontrol media sistem (Windows)
+- Bisa dipakai dengan [Limusic](https://github.com/SimoHypers/limusic), Spotify, Rhythmbox, VLC (hanya di Linux), Celluloid, dan pemutar lain yang mendukung MPRIS (Linux) atau kontrol media sistem (Windows)
+- Bisa juga mengikuti browser, misalnya untuk YouTube Music, kalau dinyalakan
+- Aplikasi yang tidak perlu diikuti, seperti game, bisa diabaikan dari menu tray
 - Warna lirik mengikuti tiap kata yang dinyanyikan, untuk lagu yang punya waktu per kata
 - Romaji, pinyin, dan romanisasi Korea di bawah lirik aslinya
 - Gaya siap pakai, atau atur sendiri warna, huruf, dan ukurannya

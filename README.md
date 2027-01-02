@@ -22,7 +22,9 @@ Synced lyrics on the edge of your screen, following the song that is playing. Th
 
 *Susur* is Indonesian for moving along an edge, which is what the notch does: you can slide it along any side of the screen.
 
-- Works with [Limusic](https://github.com/SimoHypers/limusic), Rhythmbox, VLC (Linux only), Celluloid, and other players that support MPRIS (Linux) or the system media controls (Windows)
+- Works with [Limusic](https://github.com/SimoHypers/limusic), Spotify, Rhythmbox, VLC (Linux only), Celluloid, and other players that support MPRIS (Linux) or the system media controls (Windows)
+- Can follow your browser too, for example for YouTube Music, if you turn it on
+- Apps you don't want followed, such as games, can be ignored from the tray menu
 - The color follows each word as it is sung, for songs that have word timing
 - Romaji, pinyin, and Korean romanization below the original lyrics
 - Ready-made styles, or set your own colors, fonts, and size
