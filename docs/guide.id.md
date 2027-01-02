@@ -114,7 +114,7 @@ Beberapa yang sering dicari:
 
 Jendela pengaturan mengikuti tema terang atau gelap di sistem. Untuk memilih sendiri, pakai "Tema jendela pengaturan" di halaman "Tampilan".
 
-Visualizer kecil di belakang lirik bisa dinyalakan di halaman "Tampilan" (hanya Linux, lewat `parec` dari paket `pulseaudio-utils`). Batangnya memakai warna lirik yang sudah dinyanyikan dan mengikuti semua suara yang keluar dari komputer, bukan mikrofon.
+Visualizer kecil di belakang lirik bisa dinyalakan di halaman "Tampilan" (di Linux lewat `parec` dari paket `pulseaudio-utils`; di Windows masih percobaan). Batangnya memakai warna lirik yang sudah dinyanyikan dan mengikuti semua suara yang keluar dari komputer, bukan mikrofon.
 
 Halaman "Preset gaya" berisi gaya siap pakai dan tiga slot untuk gaya Anda sendiri. Gaya siap pakai tidak mengubah ukuran dan posisi notch. Preset Anda ikut menyimpan ukuran, yang dipakai kalau arah notch-nya sama.
 

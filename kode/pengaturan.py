@@ -10,7 +10,7 @@ WAYLAND = not WINDOWS and bool(os.environ.get('WAYLAND_DISPLAY'))      # juga ka
 # butuh Ctrl atau letak kursor, yang di Wayland hanya diketahui di Cinnamon
 CTRL = not WAYLAND or 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '')
 TANPA_WAYLAND = () if 'Cinnamon' in os.environ.get('XDG_CURRENT_DESKTOP', '') else ('movable', 'hover_alpha')
-SEMBUNYI = ('visualizer',) if WINDOWS else TANPA_WAYLAND if WAYLAND else ()     # isian yang tidak berlaku di sini
+SEMBUNYI = TANPA_WAYLAND if WAYLAND and not WINDOWS else ()     # isian yang tidak berlaku di sini
 if WAYLAND and type(Gdk.Display.get_default()).__name__ != 'GdkWaylandDisplay':     # lewat XWayland
     SEMBUNYI = *SEMBUNYI, 'hide_fullscreen'
 if not mulai.bisa():

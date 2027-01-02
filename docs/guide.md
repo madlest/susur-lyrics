@@ -114,7 +114,7 @@ A few that people often look for:
 
 The settings window follows the light or dark theme of your system. To choose one yourself, use "Settings window theme" on the "Appearance" page.
 
-You can turn on a small visualizer behind the lyrics on the "Appearance" page (Linux only, through `parec` from the `pulseaudio-utils` package). The bars use the color of sung lyrics and follow all sound the computer plays, not the microphone.
+You can turn on a small visualizer behind the lyrics on the "Appearance" page (on Linux through `parec` from the `pulseaudio-utils` package; still experimental on Windows). The bars use the color of sung lyrics and follow all sound the computer plays, not the microphone.
 
 The "Style presets" page has ready-made styles and three slots for your own. The ready-made ones don't change the size or position of the notch. Your presets also store the size, which is applied when the notch has the same orientation.
 

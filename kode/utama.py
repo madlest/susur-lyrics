@@ -50,10 +50,9 @@ try:
 except (ImportError, ValueError):       # hanya dipakai saat pin dilepas
     Wnck = None
 import bahasa, gaya, lagu, mulai, pemutar, sumber, tray
+import suara
 if WINDOWS:
     import pembaruan, windows
-else:
-    import suara
 from bahasa import tr
 from pengaturan import Pengaturan
 from romaji import HANGUL
@@ -147,7 +146,7 @@ SETTINGS = {
     'hide_fullscreen': (False, saklar),     # menghilang selama ada aplikasi layar penuh di layar yang sama
     'pinned': (True, saklar),               # False: menghilang saat tertutup jendela lain
     'tray': (True, saklar),                 # ikon di tray
-    'visualizer': (False, saklar),          # batang kecil di belakang lirik yang mengikuti suara; hanya Linux
+    'visualizer': (False, saklar),          # batang kecil di belakang lirik yang mengikuti suara
     'always_show': (False, saklar),         # tetap tampil saat dijeda, tanpa lagu, atau tanpa lirik
 }
 
@@ -736,7 +735,7 @@ class Clock:
 
 
 clock = Clock()
-sound = None if WINDOWS else suara.Suara()       # untuk visualizer; baru membaca suara kalau diminta
+sound = suara.Suara()       # untuk visualizer; baru membaca suara kalau diminta
 
 
 def ease(t):
@@ -1667,7 +1666,7 @@ class Notch(Gtk.Window):
         if self.head != (st['title'], st['artist']):
             self.head, self.head_at = (st['title'], st['artist']), now
         bars = ()
-        if cfg.visualizer and sound and st['status'] == 'Playing' and st['texts'] and self.alpha:
+        if cfg.visualizer and st['status'] == 'Playing' and st['texts'] and self.alpha:
             sound.perlu()
             bars = sound.tinggi
         # gambar ulang hanya kalau ada yang berubah

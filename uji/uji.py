@@ -118,6 +118,16 @@ if nama == 'sumber':        # browser dikenali dari pendaftarannya di Windows, b
                         'w.browser("Spotify.exe"), w.kenali("308046B0AF4A39CB;PrivateBrowsingAUMID")[0])'],
                        capture_output=True, text=True, timeout=30, env={**os.environ, 'PYTHONPATH': 'kode'})
     cek('mengenali browser', r.stdout.split() == ['True', 'False', 'False', 'firefox'], (r.stdout, r.stderr[-500:]))
+    # di GitHub Actions tidak ada speaker; yang teruji lalu hanya sampai Windows menjawab bahwa speakernya tidak ada
+    r = subprocess.run([sys.executable, '-c', '''
+import suara
+try:
+    for n, data in zip(range(5), suara.rekam_windows()):
+        print('suara', len(data or ()))
+except OSError as e:
+    print('tanpa speaker' if e.winerror == -2147023728 else repr(e))
+'''], capture_output=True, text=True, timeout=30, env={**os.environ, 'PYTHONPATH': 'kode'})
+    cek('visualizer: WASAPI', r.stdout.startswith(('suara', 'tanpa speaker')), (r.stdout, r.stderr[-500:]))
 log = open(hasil / f'{nama}.log', 'w', encoding='utf-8')
 putar = subprocess.Popen([sys.executable, 'uji/uji_pemutar.py'], stdout=subprocess.PIPE, stderr=log, text=True)
 susur = None
