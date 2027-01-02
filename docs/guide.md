@@ -126,11 +126,13 @@ The "Style presets" page has ready-made styles and three slots for your own. The
 
 ## Players
 
-The notch follows the player that started last. You can turn each player off in the settings. Other apps are added to the list the first time they play a song.
+The notch follows the player that started last. Other apps are added to the list the first time they play something.
+
+**If Susur picks up the wrong app,** such as a game, choose "Don't follow …" in the tray menu while that app is being followed, or turn it off under "Players to follow" in the settings. It stays ignored after Susur restarts, until you turn it on again in the settings. While it is off, Susur doesn't read what it is playing.
 
 **To keep the lyrics from switching** when another app plays something, check "Lock to …" in the tray menu, or under "Players to follow" in the settings. While locked, other players are ignored, even when the song is paused. The lock is released when the player is closed or Susur restarts. Tabs in the same browser can't be told apart, so play your music in a music app or a separate browser.
 
-Tested: Limusic, Rhythmbox, VLC, Celluloid, and Brave. Not yet: Spotify and Firefox.
+Tested: Limusic, Spotify, Rhythmbox, VLC, Celluloid, Brave, and Firefox.
 
 **Browsers** are off by default, because the titles you play are sent to the lyrics services. While a browser is off, Susur doesn't read what it is playing.
 
@@ -151,7 +153,7 @@ If a song has word timing, the color follows each word as it is sung. Only Limus
 
 You can add other servers that are compatible with LRCLIB on the same page. The address must use `https`, unless the server is on your own computer.
 
-Songs without tags are identified from their file name, such as `03 - Artist - Title.mp3`. Radio streams, recordings longer than one hour, and videos without an artist tag are not looked up, so that the names of personal videos are not sent. You can still search for their lyrics with the button on the "This song" page.
+Songs without tags are identified from their file name, such as `03 - Artist - Title.mp3`. Radio streams, recordings longer than one hour, videos without an artist tag, and anything in a browser without an artist or channel name are not looked up, so that the names of personal videos are not sent. Ads in the Spotify app, and anything up to 30 seconds long in a browser because it is usually an ad, are not looked up either. Previews that play by themselves on the YouTube home page are ignored if the browser reports the page address, as Firefox does on Linux. In private windows Firefox hides the title, so lyrics can't be shown there. You can still search for their lyrics with the button on the "This song" page.
 
 ### Disclaimer
 

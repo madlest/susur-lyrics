@@ -65,9 +65,10 @@ def browser(aumid):
     return bool(terdaftar & {*kata, ''.join(kata), ''.join(kata[:2])})
 
 
-async def baca(sesi):
+async def baca(sesi, judul):
+    """judul: apakah yang diputarnya boleh dibaca."""
     info, waktu = sesi.get_playback_info(), sesi.get_timeline_properties()
-    md = await sesi.try_get_media_properties_async()
+    md = await sesi.try_get_media_properties_async() if judul else None
     status = {Status.PLAYING: 'Playing', Status.PAUSED: 'Paused'}.get(info.playback_status, 'Stopped')
     pos, akhir = waktu.position.total_seconds(), waktu.end_time.total_seconds()
     return {'PlaybackStatus': status, 'sesi': sesi,
@@ -80,7 +81,7 @@ async def baca(sesi):
             if pos > 0 or akhir > 0 else None}
 
 
-async def pantau():
+async def pantau(boleh):
     global pemutar
     manager = await Manager.request_async()
     while True:
@@ -88,10 +89,11 @@ async def pantau():
         for sesi in manager.get_sessions():
             try:
                 kode, nama = kenali(sesi.source_app_user_model_id)
-                isi = await baca(sesi)
+                peramban = browser(sesi.source_app_user_model_id)
+                isi = await baca(sesi, boleh(kode, peramban))
             except OSError:         # pemutarnya baru saja ditutup
                 continue
-            isi['Identity'], isi['browser'] = nama, browser(sesi.source_app_user_model_id)
+            isi['Identity'], isi['browser'] = nama, peramban
             kunci, n = AWALAN + kode, 2
             while kunci in baru:
                 kunci, n = f'{AWALAN}{kode}.instance{n}', n + 1
@@ -100,14 +102,14 @@ async def pantau():
         await asyncio.sleep(0.25)
 
 
-def mulai():
-    """Jalankan pemantau pemutar di utasnya sendiri."""
+def mulai(boleh):
+    """Jalankan pemantau pemutar di utasnya sendiri. boleh(id, browser): apakah judul dari pemutar ini boleh dibaca."""
     def jalan():
         global loop, pemutar
         while True:
             loop = asyncio.new_event_loop()
             try:
-                loop.run_until_complete(pantau())
+                loop.run_until_complete(pantau(boleh))
             except Exception as e:      # layanan media Windows bisa berhenti sebentar
                 print('SMTC:', repr(e), file=sys.stderr)
             loop.close()

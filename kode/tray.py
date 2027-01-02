@@ -26,17 +26,18 @@ GAMBAR = os.path.join(getattr(sys, '_MEIPASS', ''), 'susur.png')      # dibuat p
 
 
 class Tray:
-    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, lengkap, diatur, atur, panduan, terkunci, kunci, penuh,
+    def __init__(self, buka, tersembunyi, sembunyikan, keluar, salah, lengkap, diatur, atur, panduan, terkunci, kunci, abaikan, penuh,
                  periksa=None):
         """buka(waktu): jendela pengaturan. tersembunyi() dan sembunyikan(ya): notch.
         salah(waktu): halaman untuk lirik yang salah. lengkap(waktu): jendela seluruh lirik. diatur() dan atur(ya): mode atur tanpa Ctrl.
         terkunci(): (pemutar, namanya, dikunci). kunci(pemutar): hanya ikuti pemutar itu, None untuk melepasnya.
+        abaikan(pemutar): jangan ikuti pemutar itu lagi.
         penuh: (keadaan, atur(ya)) untuk bersembunyi saat layar penuh, atau None kalau tidak bisa di sini.
         panduan(waktu): halaman panduan. periksa(): cari pembaruan, kalau Susur bisa memperbarui dirinya."""
         self.buka, self.tersembunyi, self.sembunyikan = buka, tersembunyi, sembunyikan
         self.keluar, self.salah, self.lengkap, self.periksa = keluar, salah, lengkap, periksa
         self.diatur, self.atur, self.panduan = diatur, atur, panduan
-        self.terkunci, self.kunci, self.penuh = terkunci, kunci, penuh
+        self.terkunci, self.kunci, self.abaikan, self.penuh = terkunci, kunci, abaikan, penuh
         self.bahasa, self.busy = None, False
         self.terlihat = None
         if XApp:
@@ -70,6 +71,8 @@ class Tray:
                 (tr('Atur posisi notch'), self.atur, self.diatur),
                 (tr('Kunci ke {}').format(nama) if pemutar else tr('Kunci ke pemutar'),
                  pemutar and (lambda ya: self.kunci(pemutar if ya else None)), lambda: dikunci),
+                (tr('Jangan ikuti {}').format(nama) if pemutar else tr('Jangan ikuti pemutar'),
+                 pemutar and (lambda: self.abaikan(pemutar)), None),
                 *([(tr('Periksa pembaruan'), self.periksa, None)] if self.periksa else []),
                 (tr('Panduan'), lambda: self.panduan(Gtk.get_current_event_time()), None),
                 None, (tr('Keluar dari Susur'), self.keluar, None)]
@@ -80,27 +83,29 @@ class Tray:
             return
         if self.bahasa != bahasa.kode:
             self.bahasa = bahasa.kode
-            self.menu, self.saklar = Gtk.Menu(), []
+            self.menu, self.baris = Gtk.Menu(), []
             for i, isi in enumerate(self.butir()):
                 if not isi:
                     w = Gtk.SeparatorMenuItem()
                 elif not isi[2]:
                     w = Gtk.MenuItem(label=isi[0])
-                    w.connect('activate', lambda _, lakukan=isi[1]: lakukan())
+                    w.connect('activate', lambda _, i=i: self.kini[i][1]())
                 else:
                     w = Gtk.CheckMenuItem(label=isi[0])
                     w.connect('toggled', lambda w, i=i: self.busy or self.kini[i][1](w.get_active()))
-                    self.saklar.append((w, i))
+                if isi:
+                    self.baris.append((w, i))
                 self.menu.append(w)
             self.menu.show_all()
             if XApp:
                 self.ikon.set_secondary_menu(self.menu)
         self.busy, self.kini = True, self.butir()
-        for w, i in self.saklar:        # tulisannya bisa berubah, misalnya nama pemutar
+        for w, i in self.baris:        # tulisannya bisa berubah, misalnya nama pemutar
             tulisan, lakukan, keadaan = self.kini[i]
             w.set_label(tulisan)
             w.set_sensitive(bool(lakukan))
-            w.set_active(keadaan())
+            if keadaan:
+                w.set_active(keadaan())
         self.busy = False
 
     def popup(self, ikon, tombol, waktu):

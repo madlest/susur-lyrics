@@ -294,7 +294,8 @@ PEMUTAR = {'limusic': ('Limusic', 'limusic'), 'spotify': ('Spotify', 'spotify'),
 
 def player_id(name):
     """org.mpris.MediaPlayer2.brave.instance123 menjadi brave."""
-    return re.sub(r'\.instance.*$', '', name[len(MPRIS):].lower())
+    pid = re.sub(r'\.instance.*$', '', name[len(MPRIS):].lower())
+    return pemutar.sebutan.get(pid, pid)
 
 
 def enabled(pid, players):
@@ -466,10 +467,31 @@ def radio(track):
     return not track.dur and track.url.startswith('http') and not pemutar.browser(track.pid)
 
 
+def advert(track):
+    """Iklan. Di aplikasi Spotify dikenali dari alamatnya, atau dari artis dan album yang kosong karena Windows tidak memberi
+    alamatnya. Di YouTube hanya durasinya yang berbeda, jadi yang dikenali hanya iklan pendek."""
+    if pemutar.browser(track.pid):
+        return 0 < track.dur <= 30
+    return track.pid == 'spotify' and ('open.spotify.com/ad/' in track.url or
+                                       not track.album and track.artist.strip().lower() in ('', 'spotify'))
+
+
+# halaman YouTube yang bukan halaman video. YouTube Music tidak termasuk, karena lagunya tetap jalan di halaman mana pun
+BERANDA = re.compile(r'https?://(?:www|m)\.youtube\.com/(?!watch|shorts/|live/|embed/|clip/)')
+opened = {}         # {id browser: judul terakhir yang diputar di luar halaman seperti itu}; diisi scout()
+
+
+def preview(track):
+    """Video yang jalan sendiri saat kursor melewatinya di YouTube. Yang dipindah ke pemutar mini tetap diikuti.
+    Hanya dikenali kalau browsernya melaporkan alamatnya, seperti Firefox di Linux."""
+    return bool(BERANDA.match(track.url)) and opened.get(track.pid) != track.title
+
+
 def private(track):
-    """Video tanpa artis bisa berupa rekaman pribadi, jadi nama filenya tidak dikirim ke layanan lirik,
-    kecuali pengguna sendiri yang menekan tombol cari di halaman "Lagu ini"."""
-    return track.video and sumber.tanpa_artis(track.artist)
+    """Yang tidak dikirim ke layanan lirik, kecuali pengguna sendiri yang menekan tombol cari di halaman "Lagu ini":
+    video dan apa pun di browser yang tanpa artis, karena bisa berupa rekaman atau jendela pribadi, iklan, dan pratinjau."""
+    return bool((track.video or pemutar.browser(track.pid)) and sumber.tanpa_artis(track.artist)
+                or advert(track) or preview(track))
 
 
 def skipped(track):
@@ -503,7 +525,7 @@ def fetch(turn, key, track, settle, choice):
                 print(tr('Gagal membaca lirik Limusic:'), e, file=sys.stderr)
         elif track.url:
             got = sumber.di_sebelah(track.url)
-        if not got and cfg.lyrics_folder and not radio(track):
+        if not got and cfg.lyrics_folder and not radio(track) and not advert(track):
             got = sumber.di_folder(cfg.lyrics_folder, sumber.Lagu(*track[1:5]))
         if not got and not shown and failed and n < 8:      # yang gagal dihubungi dicoba lagi
             if settle and not n:
@@ -822,7 +844,9 @@ def scout():
         for n in found:
             if n not in names:
                 try:
-                    names[n] = str(prop(n, 'Identity', 'org.mpris.MediaPlayer2')) or player_id(n)
+                    name = str(prop(n, 'Identity', 'org.mpris.MediaPlayer2'))
+                    pemutar.kenali(player_id(n), name)
+                    names[n] = name or player_id(n)
                 except GLib.Error:      # belum siap; ditanya lagi nanti
                     pass
                 check_browser(n)
@@ -831,8 +855,14 @@ def scout():
                 continue
             try:
                 new = prop(n, 'PlaybackStatus')
+                track = read_track(n, prop(n, 'Metadata')) if not WINDOWS and pemutar.browser(player_id(n)) else None
             except GLib.Error:          # sedang sibuk: anggap belum berubah
                 continue
+            if track and preview(track):        # jangan sampai menggeser pemutar yang sedang diikuti
+                status.pop(n, None)
+                continue
+            if track and not BERANDA.match(track.url):
+                opened[track.pid] = track.title
             now, old = time.monotonic(), status.get(n)
             # berhenti sekejap di antara dua lagu tidak dihitung mulai lagi
             if new == 'Playing' != old and now - stop.get(n, -9) > 1.5:
@@ -850,7 +880,8 @@ def scout():
             GLib.idle_add(set_lock, None, lock)
             lock, lost = None, 0.0
         else:
-            lost = lost or time.monotonic()
+            # yang masih berjalan, misalnya browser yang sedang memutar pratinjau, belum hilang
+            lost = 0.0 if locked(lock, found) else lost or time.monotonic()
         st['name'] = mine if lock else pick(st['name'], status, start, stop)
         now_running = {player_id(n): names.get(n, player_id(n)) for n in found}
         if now_running != running:
@@ -2278,6 +2309,20 @@ def follow(pid, on):
     return rest if enabled(pid, rest) == on else rest + [pid if on else '-' + pid]
 
 
+def unfollow(name):
+    """Dari menu tray: pemutar ini tidak diikuti lagi, sampai dinyalakan di pengaturan."""
+    players = follow(player_id(name), False)
+    change(players=players)
+    win.save_later({'players': players})
+
+
+def readable(pid, browser):
+    """Di Windows, dipanggil dari utas pembaca pemutar: bolehkah judul yang diputarnya dibaca?"""
+    if browser:
+        pemutar.ketahuan.add(pid)
+    return enabled(pid, cfg.players)
+
+
 def forget(pid):
     """Hapus pemutar yang tidak berjalan dari daftar. Kalau dibuka lagi, ia muncul lagi."""
     pemutar.lupakan(pid)
@@ -2549,7 +2594,7 @@ def welcome():
 
 icon = tray.Tray(open_settings, lambda: cfg.collapsed, hide_notch, close_notch, open_song, open_lyrics,
                  lambda: win.arrange, win.set_arrange, open_guide,
-                 lambda: (*lock_target(), bool(st['lock'])), set_lock,
+                 lambda: (*lock_target(), bool(st['lock'])), set_lock, unfollow,
                  None if XWAYLAND else (lambda: cfg.hide_fullscreen, hide_on_fullscreen),
                  check_update if DIPERBARUI else None)
 icon.tampil(cfg.tray)
@@ -2560,7 +2605,7 @@ monitor = Gio.File.new_for_path(os.path.realpath(CONFIG)).monitor_file(Gio.FileM
 monitor.connect('changed', config_changed)
 win.get_screen().connect('monitors-changed', lambda *_: win.place())
 if WINDOWS:
-    windows.mulai()
+    windows.mulai(readable)
     GLib.timeout_add(300, lambda: windows.diminta() and open_settings() or True)
     if DIPERBARUI:      # dipasang saat tidak ada lagu, supaya liriknya tidak mendadak hilang
         updater = pembaruan.Pembaruan(lambda: cfg.auto_update,
@@ -2575,6 +2620,11 @@ if pertama:
     GLib.idle_add(welcome)
 elif BUKA_PENGATURAN:
     GLib.idle_add(open_settings)
+renamed = list(dict.fromkeys(('-' if p.startswith('-') else '') + pemutar.sebutan.get(p.lower().lstrip('-'), p.lstrip('-'))
+                             for p in cfg.players))
+if renamed != cfg.players:      # pilihan lama untuk KDE Connect, yang masih memakai id acaknya
+    cfg.players = renamed
+    win.save_later({'players': renamed})
 threading.Thread(target=scout, daemon=True).start()
 threading.Thread(target=watch, daemon=True).start()
 Gtk.main()

@@ -125,13 +125,17 @@ INGGRIS = {
     'Pilih warna': 'Choose a color',
     'Ambil warna dari layar (Esc untuk batal)': 'Pick a color from the screen (Esc to cancel)',
     'Pemutar yang diikuti': 'Players to follow',
-    'Aplikasi lain muncul di sini setelah memutar lagu, kalau ia melapor ke kontrol media sistem. '
+    'Matikan aplikasi yang tidak boleh diambil lagunya, misalnya game; apa yang diputarnya lalu tidak dibaca. '
+    'Aplikasi lain muncul di sini setelah memutar sesuatu, kalau ia melapor ke kontrol media sistem. '
     'Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik yang menyala.':
-        'Other apps appear here after they play a song, if they report to the system media controls. '
+        'Turn off apps that Susur should ignore, such as games; what they play is then not read. '
+        'Other apps appear here after they play something, if they report to the system media controls. '
         'Browsers are off by default, because the titles you play are sent to the lyrics services that are on.',
     'Kunci pemutar': 'Player lock',
     'Kunci ke {}': 'Lock to {}',
     'Kunci ke pemutar': 'Lock to player',
+    'Jangan ikuti {}': "Don't follow {}",
+    'Jangan ikuti pemutar': "Don't follow player",
     'Selama dikunci, lirik tidak berpindah ke pemutar lain, juga saat lagunya dijeda. Kuncinya lepas sendiri '
     'kalau pemutarnya ditutup atau Susur dibuka ulang. Tab di browser yang sama dihitung satu pemutar.':
         'While locked, the lyrics do not switch to another player, even when the song is paused. The lock is released when '

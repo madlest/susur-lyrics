@@ -101,6 +101,10 @@ def bab(ctrl=True, penuh=True):
                   'centang "Kunci ke" dengan nama pemutarnya. Kuncinya lepas sendiri kalau pemutar itu ditutup.',
                   'The notch follows the player that started last. To keep it from switching, right-click the Susur icon near the '
                   'clock and check "Lock to" with the name of the player. The lock is released when that player is closed.'),
+            pilih('Kalau Susur mengambil dari aplikasi yang salah, misalnya game, pilih "Jangan ikuti" di menu yang sama selama '
+                  'aplikasi itu yang diikuti. Untuk mengikutinya lagi, nyalakan di halaman "Pemutar yang diikuti".',
+                  'If Susur picks up the wrong app, such as a game, choose "Don\'t follow" in the same menu while that app is '
+                  'being followed. To follow it again, turn it on under "Players to follow".'),
             pilih('Kunci ini tidak membedakan tab di browser yang sama. Kalau sering membuka video lain, putar musiknya di '
                   'aplikasi musik atau di browser terpisah.',
                   'The lock cannot tell tabs in the same browser apart. If you often open other videos, play your music in a '

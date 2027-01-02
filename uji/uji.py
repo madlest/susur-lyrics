@@ -424,6 +424,16 @@ finally:
             klik(r.left + 60, r.top + 146)
             time.sleep(5)
             cek('kunci pemutar dilepas: berpindah', any('Lagukedua' in p for p in Lrclib.diminta), Lrclib.diminta)
+            klik_tray(0x204)
+            foto('7-jangan-ikuti')
+            klik(r.left + 60, r.top + 168)      # baris kedelapan: jangan ikuti pemutar yang sekarang
+            cek('jangan ikuti: tersimpan', '"-kedua-musik"' in config.read_text(encoding='utf-8'), config.read_text(encoding='utf-8'))
+            dua.pop().kill()
+            time.sleep(2)
+            dua.append(subprocess.Popen([sys.executable, 'uji/uji_pemutar.py', 'Kedua.Musik', 'Laguketiga'],
+                                        stdout=subprocess.DEVNULL, stderr=log))
+            time.sleep(6)
+            cek('jangan ikuti: judulnya tidak dicari', not any('Laguketiga' in p for p in Lrclib.diminta), Lrclib.diminta)
             for p in dua:
                 p.kill()
             time.sleep(2)

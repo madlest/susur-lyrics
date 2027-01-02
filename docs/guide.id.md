@@ -126,11 +126,13 @@ Halaman "Preset gaya" berisi gaya siap pakai dan tiga slot untuk gaya Anda sendi
 
 ## Pemutar
 
-Notch mengikuti pemutar yang terakhir mulai. Tiap pemutar bisa dimatikan di pengaturan. Aplikasi lain masuk ke daftar saat pertama kali memutar lagu.
+Notch mengikuti pemutar yang terakhir mulai. Aplikasi lain masuk ke daftar saat pertama kali memutar sesuatu.
+
+**Kalau Susur mengambil dari aplikasi yang salah,** misalnya game, pilih "Jangan ikuti …" di menu tray selama aplikasi itu yang diikuti, atau matikan di pengaturan bagian "Pemutar yang diikuti". Aplikasi itu tetap diabaikan setelah Susur dibuka ulang, sampai Anda menyalakannya lagi di pengaturan. Selama mati, Susur tidak membaca apa yang diputarnya.
 
 **Supaya liriknya tidak berpindah** saat aplikasi lain memutar sesuatu, centang "Kunci ke …" di menu tray, atau di pengaturan bagian "Pemutar yang diikuti". Selama dikunci, pemutar lain diabaikan, juga saat lagunya dijeda. Kuncinya lepas sendiri kalau pemutarnya ditutup atau Susur dibuka ulang. Tab di browser yang sama tidak bisa dibedakan, jadi putar musiknya di aplikasi musik atau browser terpisah.
 
-Sudah diuji: Limusic, Rhythmbox, VLC, Celluloid, dan Brave. Belum: Spotify dan Firefox.
+Sudah diuji: Limusic, Spotify, Rhythmbox, VLC, Celluloid, Brave, dan Firefox.
 
 **Browser** mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik. Selama mati, Susur tidak membaca apa yang diputar browser.
 
@@ -151,7 +153,7 @@ Kalau lagunya punya waktu per kata, warna liriknya mengikuti tiap kata yang diny
 
 Server lain yang kompatibel dengan LRCLIB bisa ditambahkan di halaman yang sama. Alamatnya harus `https`, kecuali server di komputer sendiri.
 
-Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul.mp3`. Siaran radio, rekaman di atas satu jam, dan video tanpa tag artis tidak dicari, supaya nama video pribadi tidak terkirim. Liriknya tetap bisa dicari dengan tombol di halaman "Lagu ini".
+Lagu tanpa tag dikenali dari nama filenya, misalnya `03 - Artis - Judul.mp3`. Siaran radio, rekaman di atas satu jam, video tanpa tag artis, dan apa pun di browser yang tanpa nama artis atau kanal tidak dicari, supaya nama video pribadi tidak terkirim. Iklan di aplikasi Spotify, dan apa pun yang paling lama 30 detik di browser karena biasanya iklan, juga tidak dicari. Pratinjau yang jalan sendiri di beranda YouTube diabaikan kalau browsernya melaporkan alamat halamannya, seperti Firefox di Linux. Di jendela privat, Firefox menyembunyikan judulnya, jadi liriknya tidak bisa ditampilkan. Liriknya tetap bisa dicari dengan tombol di halaman "Lagu ini".
 
 ### Penafian
 

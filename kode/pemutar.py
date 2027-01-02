@@ -14,12 +14,22 @@ FILE = os.path.expanduser('~/.config/susur/pemutar.json')
 NAMA = re.compile(r'chrom|firefox|brave|vivaldi|browser|kdeconnect|\b(?:ms)?edge\b|\bopera\b')
 # hanya ada di folder browser, tidak di aplikasi lain yang memakai Chromium seperti Spotify atau VS Code
 MESIN = 'MEIPreload', 'browser/omni.ja'
+ACAK = re.compile(r'kdeconnect\.mpris_[0-9a-f]+')
+sebutan = {}        # {id acak dari KDE Connect: id yang tetap}
+
+
+def kenali(pid, nama):
+    """KDE Connect membuat id baru tiap kali pemutar di HP muncul, jadi yang dipakai nama pemutar dan HP-nya."""
+    tetap = re.sub(r'\W+', '-', nama.lower()).strip('-')
+    if tetap and ACAK.fullmatch(pid):
+        sebutan[pid] = 'kdeconnect.' + tetap
+    return sebutan.get(pid, pid)
 
 
 def muat():
     try:
         with open(FILE, encoding='utf-8') as h:
-            return {str(k): (str(v['nama']), v['browser'] is True) for k, v in json.load(h).items()}
+            return {kenali(str(k), str(v['nama'])): (str(v['nama']), v['browser'] is True) for k, v in json.load(h).items()}
     except FileNotFoundError:
         return {}
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:

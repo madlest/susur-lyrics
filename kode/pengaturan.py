@@ -794,7 +794,8 @@ class Pengaturan(Gtk.Window):
         self.isi['sources'] = lambda _: self.layanan.sync()
         self.daftar = (
                 (tr('Pemutar yang diikuti'), self.pemutar, tr(
-                    'Aplikasi lain muncul di sini setelah memutar lagu, kalau ia melapor ke kontrol media sistem. '
+                    'Matikan aplikasi yang tidak boleh diambil lagunya, misalnya game; apa yang diputarnya lalu tidak dibaca. '
+                    'Aplikasi lain muncul di sini setelah memutar sesuatu, kalau ia melapor ke kontrol media sistem. '
                     'Browser mati secara bawaan, karena judul yang diputar dikirim ke layanan lirik yang menyala.')),
                 (tr('Layanan lirik'), self.layanan, tr(
                     'Ditanya dari atas kalau lirik tidak ada di Limusic atau di file .lrc. Judul, artis, '
