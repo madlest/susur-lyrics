@@ -56,6 +56,7 @@ else:
     import suara
 from bahasa import tr
 from pengaturan import Pengaturan
+from romaji import HANGUL
 from sambutan import Sambutan
 
 CONFIG = os.path.expanduser('~/.config/susur/config.toml')
@@ -398,6 +399,14 @@ def word_times(words, text, shift):
         return None
 
 
+def per_suku(texts, roman):
+    """Apakah romanisasi Korea ini dipisah per suku kata (neo ui i reum), bukan per kata seperti aslinya (neoui ireum)?"""
+    if any(map(sumber.KANA.search, texts)):
+        return False
+    pairs = [(len(t.split()), len(r.split())) for t, r in zip(texts, roman) if r and HANGUL.search(t)]
+    return sum(r for _, r in pairs) > 1.3 * sum(t for t, _ in pairs)
+
+
 def limusic_lyrics(artist, title, dur):
     """Lirik yang disimpan Limusic: (waktu, teks, romaji, waktu per kata), atau None kalau belum ada.
     Waktu per kata tiap baris: (untuk teksnya, untuk romajinya), masing-masing dari word_times()."""
@@ -438,6 +447,8 @@ def limusic_lyrics(artist, title, dur):
     shift = data.get('offset_ms') or 0      # koreksi per lagu di Limusic; positif = lebih lambat
     words = [(word_times(x.get('words'), x['text'], shift),
               word_times(x.get('romanized_words'), x.get('romanized') or '', shift)) for x in lines]
+    if per_suku(texts, roman):      # dibuat sendiri nanti, di fetch()
+        roman, words = [''] * len(roman), [(asli, None) for asli, _ in words]
     return ([(x['time_ms'] + shift) / 1000 for x in lines], texts,
             ['' if r.lower() == t.lower() else r for r, t in zip(roman, texts)], words)
 
